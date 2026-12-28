@@ -31,7 +31,7 @@ void main() {
     w.y += (a * .6 + c * .6) * 120. * push;
   #else
     vec2 dir = normalize(d + (seed.xy - .5) * 14. + .001);
-    w.xy += dir * a * 62. * push + (l - m) * c * .22 * push;
+    w.xy += dir * a * radius * .85 * push + (l - m) * c * .22 * push;
     w.z += (a * 150. + c * 60.) * push * (.4 + seed.z);
   #endif
   float ring = length(w.xy - burstAt) - burst * 1500., k = exp(-ring * ring / 5000.) * (1. - burst);
@@ -79,7 +79,7 @@ function start() {
     renderer.setSize(W, H, false); cam.aspect = W / H; cam.position.z = H / 2 / Math.tan((25 * Math.PI) / 180); cam.updateProjectionMatrix();
     const box = $('#robot').getBoundingClientRect(), k = Math.min(box.width / 600, box.height / 480);
     home.set(box.left + box.width / 2 - W / 2, H / 2 - (box.top + scrollY + box.height / 2), 0); robot.scale.setScalar(k);
-    robot.material.uniforms.px = { value: dpr * k };
+    robot.material.uniforms.px = { value: dpr * k }; robot.material.uniforms.radius.value = 58 * k;
     for (const o of [dust, ground]) if (o) { scene.remove(o); o.geometry.dispose(); o.material.dispose(); }
     const hero = $('.hero').offsetHeight, gp = [], gs = [], dp = [], ds = [], step = W < 700 ? 36 : 42;
     for (let z = 260; z > -2400; z -= step) for (let x = -W * 0.62 - (260 - z) * 0.75; x < W * 0.62 + (260 - z) * 0.75; x += step) { gp.push(x, H / 2 - hero * 0.965, z); gs.push(3.1); }
