@@ -61,9 +61,9 @@ function start() {
     if (obs.length > 9) scene.remove(obs.shift().g);
   }
 
-  // 17 candidate arcs, the same number the real robot checks
+  // 18 candidate arcs like the real robot: 17 spread evenly, plus one aimed exactly at the ball (pure pursuit)
   const N = 17, STEPS = 14, LOOK = 5.2, KMAX = 0.5, arcs = [];
-  for (let i = 0; i < N; i++) {
+  for (let i = 0; i <= N; i++) {
     const geo = new T.BufferGeometry(); geo.setAttribute('position', new T.BufferAttribute(new Float32Array((STEPS + 1) * 3), 3));
     const l = new T.Line(geo, new T.LineBasicMaterial({ transparent: true, opacity: 0.3, color: 0x6f93cc })); l.frustumCulled = false; scene.add(l); arcs.push(l);
   }
@@ -138,7 +138,9 @@ function start() {
     }
     const dist = Math.hypot(B.x - S.x, B.z - S.z), ang = Math.abs(wrap(Math.atan2(B.z - S.z, B.x - S.x) - S.th));
     const fwd = [], back = []; let pick = null;
-    for (let i = 0; i < N; i++) for (const d of [1, -1]) { const p = rollout((i / (N - 1) * 2 - 1) * KMAX, d); (d > 0 ? fwd : back).push(p); if (!pick || p.cost < pick.cost) pick = p; }
+    const consider = (k, d) => { const p = rollout(k, d); (d > 0 ? fwd : back).push(p); if (!pick || p.cost < pick.cost) pick = p; };
+    for (let i = 0; i < N; i++) for (const d of [1, -1]) consider((i / (N - 1) * 2 - 1) * KMAX, d);
+    consider(clamp((2 * Math.sin(wrap(Math.atan2(B.z - S.z, B.x - S.x) - S.th))) / Math.max(dist, 0.5), -KMAX, KMAX), 1);
     // stop 30 cm from the ball (measured from the camera at the front)
     const gap = dist - 1.3 - R;
     // inside its turning circle it can't face the ball by driving on, so it settles after a moment
@@ -184,6 +186,7 @@ function start() {
     ball.rotation.z -= (B.x - ox) / R; ball.rotation.x += (B.z - oz) / R;
     for (const o of obs) if (o.g.position.y > 0) { o.vy -= 30 * dt; o.g.position.y += o.vy * dt; if (o.g.position.y < 0) { o.g.position.y = 0; o.vy = Math.abs(o.vy) > 3 ? -o.vy * 0.28 : 0; if (o.vy) o.g.position.y = 0.001; } }
 
+    arcs.forEach((l) => { l.visible = false; });
     p.plans.forEach((q, i) => { const a = arcs[i].geometry.attributes.position; q.pts.forEach((c, j) => a.setXYZ(j, c[0], 0.05, c[1])); a.needsUpdate = true; arcs[i].visible = !p.arrived; });
     best.visible = !p.arrived; const a = best.geometry.attributes.position;
     p.pick.pts.forEach(([x, z, th], j) => { const nx = -Math.sin(th) * 0.05, nz = Math.cos(th) * 0.05; a.setXYZ(2 * j, x + nx, 0.07, z + nz); a.setXYZ(2 * j + 1, x - nx, 0.07, z - nz); }); a.needsUpdate = true;
