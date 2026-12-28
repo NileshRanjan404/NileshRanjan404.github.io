@@ -49,7 +49,7 @@ const frag = `
 uniform vec3 base; uniform float alpha; varying float glow; varying float fade;
 void main() {
   float r = length(gl_PointCoord - .5); float s = smoothstep(.5, .36, r); if (s <= 0.) discard;
-  gl_FragColor = vec4(mix(base, vec3(1., .824, .247), glow), s * fade * mix(alpha, 1., glow));
+  gl_FragColor = vec4(mix(base, vec3(1., .831, .231), glow), s * fade * mix(alpha, 1., glow));
 }`;
 
 function start() {

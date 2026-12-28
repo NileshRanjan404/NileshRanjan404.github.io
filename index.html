@@ -9,27 +9,27 @@
 <style>
 :root{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
-body{margin:0;background:#0b0f17;color:#f3f7fc;font:17px/1.55 Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,Arial,sans-serif;overflow-x:clip}
+body{margin:0;background:#0b0f17;color:#e6edf3;font:17px/1.55 Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,Arial,sans-serif;overflow-x:clip}
 #field{position:fixed;inset:0;width:100%;height:100%;pointer-events:none}
 .hero{position:relative;min-height:min(100svh,940px);display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);align-items:center;gap:20px;max-width:1280px;margin:auto;padding:30px 5vw 110px}
 .intro{position:relative;will-change:transform}
 #robot{height:min(66vh,600px)}
 h1{margin:0 0 14px;font-size:clamp(36px,4.6vw,60px);line-height:1.04;letter-spacing:-.025em}
-.intro p{margin:0 0 26px;max-width:34ch;font-size:19px;color:#b9cde8}
+.intro p{margin:0 0 26px;max-width:34ch;font-size:19px;color:#a9b9d0}
 dl{display:flex;flex-wrap:wrap;gap:14px 34px;margin:0 0 32px}
 dl div{display:flex;flex-direction:column-reverse}
-dt{color:#b9cde8;font-size:15px}dd{margin:0;font-size:25px;font-weight:700;line-height:1.2}
+dt{color:#a9b9d0;font-size:15px}dd{margin:0;font-size:25px;font-weight:700;line-height:1.2}
 .links{display:flex;flex-wrap:wrap;gap:12px}
-.button{font-weight:600;font-size:16px;min-height:48px;padding:0 22px;border-radius:10px;border:1px solid #4a648d;background:#151d2b;color:#f3f7fc;text-decoration:none;display:inline-flex;align-items:center;transition:transform .16s ease-out,border-color .16s}
-.button:hover{border-color:#ffd23f}
-.main{background:#ffd23f;border-color:#ffd23f;color:#0b0f17}
-:focus-visible{outline:3px solid #ffd23f;outline-offset:3px}
+.button{font-weight:600;font-size:16px;min-height:48px;padding:0 22px;border-radius:10px;border:1px solid #4a648d;background:#151c28;color:#e6edf3;text-decoration:none;display:inline-flex;align-items:center;transition:transform .16s ease-out,border-color .16s}
+.button:hover{border-color:#ffd43b}
+.main{background:#ffd43b;border-color:#ffd43b;color:#0b0f17}
+:focus-visible{outline:3px solid #ffd43b;outline-offset:3px}
 main{position:relative;max-width:1180px;margin:auto;padding:30px 20px 90px}
 h2{margin:0 0 10px;font-size:clamp(28px,3.2vw,40px);line-height:1.1;letter-spacing:-.02em}
-main>p{margin:0 0 30px;max-width:60ch;color:#b9cde8}
+main>p{margin:0 0 30px;max-width:60ch;color:#a9b9d0}
 .cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:26px;margin-bottom:44px}
 .cards>div{perspective:1000px}
-.card{display:block;position:relative;border-radius:14px;overflow:hidden;background:#151d2b;transition:transform .16s ease-out;box-shadow:0 18px 44px #0007}
+.card{display:block;position:relative;border-radius:14px;overflow:hidden;background:#151c28;transition:transform .16s ease-out;box-shadow:0 18px 44px #0007}
 .card img{display:block;width:100%;height:auto;aspect-ratio:848/741}
 .card::after{content:"";position:absolute;inset:0;opacity:0;transition:opacity .2s;background:radial-gradient(380px at var(--x,50%) var(--y,50%),#ffffff38,#fff0)}
 .card:hover::after{opacity:1}
@@ -49,7 +49,7 @@ main>p{margin:0 0 30px;max-width:60ch;color:#b9cde8}
     <dl>
       <div><dt>obstacle planner</dt><dd>20 Hz</dd></div>
       <div><dt>Kalman filter</dt><dd>35 Hz</dd></div>
-      <div><dt>stopping distance</dt><dd>30 cm</dd></div>
+      <div><dt>target gap to ball</dt><dd>30 cm</dd></div>
     </dl>
     <div class="links">
       <a class="button main" href="https://github.com/NileshRanjan404">See my code</a>
@@ -62,12 +62,12 @@ main>p{margin:0 0 30px;max-width:60ch;color:#b9cde8}
   <h2>Projects</h2>
   <p>I'm a second-year B.Tech. student in Metallurgical Engineering and Materials Science, with a minor in Electrical Engineering. The robot above is my ball follower, drawn in dots from a photo.</p>
   <div class="cards">
-    <div><a class="card" href="https://github.com/NileshRanjan404/obstacle-avoidance-target-following"><img src="assets/card-robot.gif" alt="Ball-following robot: follows a moving ball, stops 30 cm behind it and steers around what its LiDAR sees. ROS 2 on a Raspberry Pi 5."></a></div>
+    <div><a class="card" href="https://github.com/NileshRanjan404/obstacle-avoidance-target-following"><img src="assets/card-robot.gif" alt="Ball-following robot: follows a moving ball, aims to stop 30 cm behind it and steers around what its LiDAR sees. ROS 2 on a Raspberry Pi 5."></a></div>
     <div><a class="card" href="https://github.com/NileshRanjan404/terrarover-ros2"><img src="assets/card-terrarover.gif" alt="TerraROVER: a six-wheel rover in Gazebo. A Kalman filter fuses odometry and IMU data, and Nav2 drives it to goals."></a></div>
     <div><a class="card" href="https://github.com/NileshRanjan404/SLAM-and-Manipulation"><img src="assets/card-arm.svg" alt="Navigation and arm control: a Nav2 waypoint patrol, and an inverse kinematics solver derived by hand for a 4-joint arm."></a></div>
     <div><a class="card" href="https://github.com/NileshRanjan404/Eureka-lite-WiDS"><img src="assets/card-hopper.svg" alt="Eureka-lite: students train MuJoCo robots with reward functions written by an LLM."></a></div>
   </div>
 </main>
-<script src="assets/main.js?v=2" defer></script>
+<script src="assets/main.js?v=3" defer></script>
 </body>
 </html>

@@ -34,7 +34,7 @@ export function buildRobot() {
   const lidar = new T.Group(); lidar.position.set(0.1, 1.5, 0); g.add(lidar);
   cyl(M.black, 0.385, 0.34, 0, 0, 0, lidar, 40);
   cyl(M.metal, 0.14, 0.012, 0, 0.176, 0, lidar);
-  const eye = box(new T.MeshBasicMaterial({ color: 0xffd23f }), 0.02, 0.07, 0.2, 0.38, 0.02, 0, lidar);
+  const eye = box(new T.MeshBasicMaterial({ color: 0xffd43b }), 0.02, 0.07, 0.2, 0.38, 0.02, 0, lidar);
   eye.castShadow = false;
 
   // camera

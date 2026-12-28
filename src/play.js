@@ -46,7 +46,7 @@ function start() {
   const S = { x: -1, z: 2.5, th: 0, v: 0, k: 0, dir: 1, close: 0, slow: 0, px: 0, pz: 0, esc: 0, ek: 0, ed: 1 };
 
   const R = 0.34;
-  const ball = new T.Mesh(new T.SphereGeometry(R, 32, 24), new T.MeshStandardMaterial({ color: 0xffd23f, roughness: 0.45, emissive: 0x4a3200 }));
+  const ball = new T.Mesh(new T.SphereGeometry(R, 32, 24), new T.MeshStandardMaterial({ color: 0xffd43b, roughness: 0.45, emissive: 0x4a3200 }));
   ball.castShadow = true; scene.add(ball);
   const B = { x: 3, z: 1, tx: 3, tz: 1 };
 
@@ -67,14 +67,14 @@ function start() {
     const geo = new T.BufferGeometry(); geo.setAttribute('position', new T.BufferAttribute(new Float32Array((STEPS + 1) * 3), 3));
     const l = new T.Line(geo, new T.LineBasicMaterial({ transparent: true, opacity: 0.3, color: 0x6f93cc })); l.frustumCulled = false; scene.add(l); arcs.push(l);
   }
-  const best = new T.Mesh(new T.BufferGeometry(), new T.MeshBasicMaterial({ color: 0xffd23f, side: T.DoubleSide, transparent: true, opacity: 0.85 }));
+  const best = new T.Mesh(new T.BufferGeometry(), new T.MeshBasicMaterial({ color: 0xffd43b, side: T.DoubleSide, transparent: true, opacity: 0.85 }));
   best.geometry.setAttribute('position', new T.BufferAttribute(new Float32Array((STEPS + 1) * 6), 3));
   best.geometry.setIndex(Array.from({ length: STEPS }, (_, i) => [2 * i, 2 * i + 1, 2 * i + 2, 2 * i + 1, 2 * i + 3, 2 * i + 2]).flat()); best.frustumCulled = false; scene.add(best);
 
   // LiDAR hits
   const RAYS = 240, hp = new Float32Array(RAYS * 3), lp = new Float32Array(RAYS * 6);
-  const hits = new T.Points(new T.BufferGeometry(), new T.PointsMaterial({ color: 0xffd23f, size: 0.13, sizeAttenuation: true })); hits.geometry.setAttribute('position', new T.BufferAttribute(hp, 3));
-  const rays = new T.LineSegments(new T.BufferGeometry(), new T.LineBasicMaterial({ color: 0xffd23f, transparent: true, opacity: 0.13, depthWrite: false })); rays.geometry.setAttribute('position', new T.BufferAttribute(lp, 3));
+  const hits = new T.Points(new T.BufferGeometry(), new T.PointsMaterial({ color: 0xffd43b, size: 0.13, sizeAttenuation: true })); hits.geometry.setAttribute('position', new T.BufferAttribute(hp, 3));
+  const rays = new T.LineSegments(new T.BufferGeometry(), new T.LineBasicMaterial({ color: 0xffd43b, transparent: true, opacity: 0.13, depthWrite: false })); rays.geometry.setAttribute('position', new T.BufferAttribute(lp, 3));
   hits.frustumCulled = rays.frustumCulled = false; scene.add(hits, rays);
 
   let A = { x: 9, z0: -5, z1: 5 }, ride = false, mouse = { x: 0, y: 0 }, lastMove = -1e9;
