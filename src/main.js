@@ -1,5 +1,6 @@
 // Cursor effects: one dot field behind the whole page, in plain WebGL. World units are CSS pixels at z = 0.
 import DOTS from './dots.js';
+import { startUi } from './ui.js';
 
 const $ = (s) => document.querySelector(s), $$ = (s) => [...document.querySelectorAll(s)];
 const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -54,7 +55,7 @@ void main() {
 }`;
 
 function start() {
-  const canvas = $('#field'), gl = canvas.getContext('webgl', { antialias: false, depth: false });
+  const canvas = $('#field'), gl = canvas.getContext('webgl', { antialias: false, depth: false, preserveDrawingBuffer: true });
   if (!gl) throw new Error('WebGL is not available');
   canvas.addEventListener('webglcontextlost', () => document.body.classList.add('flat'));
   gl.enable(gl.BLEND); gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
@@ -124,7 +125,7 @@ function start() {
   document.documentElement.addEventListener('pointerleave', () => { P.seen = -1e9; });
 
   const mark = $('#mark'), intro = $('.intro');
-  let last = performance.now();
+  let last = performance.now(), gone = 0, skip = false;
   function frame(now) {
     const dt = Math.min(0.05, (now - last) / 1000); last = now;
     const active = now - P.seen < (hover ? 60000 : 1400);
@@ -141,27 +142,41 @@ function start() {
     eye[0] = still ? 0 : tilt.x * 26;
     if (hover) {
       mark.style.opacity = P.on; mark.style.transform = `translate(${M.x}px,${M.y}px) rotate(${(P.x - L.x) * 0.12}deg)`;
-      if (!still) intro.style.transform = `perspective(1000px) rotateY(${tilt.x * 5}deg) rotateX(${-tilt.y * 4}deg) translate3d(${-tilt.x * 10}px,${-tilt.y * 7}px,0)`;
+      if (!still) intro.style.transform = `perspective(1000px) rotateY(${tilt.x * 2}deg) rotateX(${-tilt.y * 1.6}deg) translate3d(${-tilt.x * 6}px,${-tilt.y * 4}px,0)`;
     }
-    gl.clear(gl.COLOR_BUFFER_BIT); draw(ground); draw(dust); draw(robot);
+    // The dots stand in for the robot until the 3D model is ready, then clear away.
+    if (document.body.classList.contains('ready')) gone = Math.min(1, gone + dt / 0.9);
+    robot.alpha = 1 - gone;
+    // Dots move at half rate while a 3D scene is being drawn, which keeps that scene smooth.
+    if (gone < 1 || (skip = !skip)) { gl.clear(gl.COLOR_BUFFER_BIT); draw(ground); draw(dust); if (gone < 1) draw(robot); }
     requestAnimationFrame(frame);
   }
   requestAnimationFrame(frame);
 }
 
+startUi();
 try { start(); } catch (err) { console.error(err); document.body.classList.add('flat'); }
+
+// The cursor mark would cover what you point at in the 3D scenes.
+document.addEventListener('pointerover', (e) => document.body.classList.toggle('on3d', !!e.target.closest?.('.view')), { passive: true });
+
+// The 3D scenes are a separate, larger file. It is fetched once the page itself is up.
+if (!document.body.classList.contains('flat')) {
+  const load = () => { const s = document.createElement('script'); s.src = 'assets/lab.js?v=1'; s.onerror = () => document.body.classList.add('flat'); document.body.append(s); };
+  if (document.readyState === 'complete') load(); else addEventListener('load', load);
+}
 
 // Cards lean toward the cursor, with a highlight that follows it. Buttons are pulled slightly.
 if (hover && !still) {
   for (const c of $$('.card')) {
     c.addEventListener('pointermove', (e) => {
       const r = c.parentElement.getBoundingClientRect(), x = (e.clientX - r.left) / r.width, y = (e.clientY - r.top) / r.height;
-      c.style.transform = `rotateX(${(0.5 - y) * 16}deg) rotateY(${(x - 0.5) * 20}deg) translateZ(26px)`;
+      c.style.transform = `rotateX(${(0.5 - y) * 7}deg) rotateY(${(x - 0.5) * 9}deg) translateZ(14px)`;
       c.style.setProperty('--x', `${x * 100}%`); c.style.setProperty('--y', `${y * 100}%`);
     });
     c.addEventListener('pointerleave', () => { c.style.transform = ''; });
   }
-  for (const b of $$('.button')) {
+  for (const b of $$('.links .button')) {
     b.addEventListener('pointermove', (e) => { const r = b.getBoundingClientRect(); b.style.transform = `translate(${(e.clientX - r.left - r.width / 2) * 0.16}px,${(e.clientY - r.top - r.height / 2) * 0.25}px)`; });
     b.addEventListener('pointerleave', () => { b.style.transform = ''; });
   }
@@ -169,7 +184,7 @@ if (hover && !still) {
 
 // One clip plays at a time, because two at once halve the frame rate of the effects in Chrome.
 // It is the clip under the cursor, or else the one nearest the middle of the screen.
-const clips = $$('video'), toggle = $('#clips');
+const clips = $$('.card video'), toggle = $('#clips');
 let playing = !still, over = null, wait;
 function update() {
   const middle = innerHeight / 2;

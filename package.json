@@ -1,5 +1,12 @@
 {
   "private": true,
-  "scripts": { "build": "esbuild main=src/main.js play=src/play.js --bundle --minify --outdir=assets" },
-  "devDependencies": { "esbuild": "0.28.2", "three": "0.188.0" }
+  "type": "module",
+  "scripts": {
+    "build": "esbuild main=src/main.js play=src/play.js lab=src/lab.js --bundle --minify --outdir=assets",
+    "test": "node --test test/sim.test.js"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2",
+    "three": "0.188.0"
+  }
 }

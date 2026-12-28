@@ -15,55 +15,20 @@
 <meta property="og:image:height" content="627">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="assets/robot.png">
-<style>
-:root{color-scheme:dark}
-*{box-sizing:border-box;min-width:0}
-body{margin:0;background:#0b0f17;color:#e6edf3;font:17px/1.55 Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,Arial,sans-serif;overflow-x:clip}
-#field{position:fixed;inset:0;width:100%;height:100%;pointer-events:none}
-.hero{position:relative;min-height:min(100svh,940px);display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);align-items:center;gap:20px;max-width:1280px;margin:auto;padding:30px 5vw 110px}
-.intro{position:relative;will-change:transform}
-#robot{height:min(66vh,600px)}
-h1{margin:0 0 14px;font-size:clamp(36px,4.6vw,60px);line-height:1.04;letter-spacing:-.025em}
-.intro p{margin:0 0 26px;max-width:34ch;font-size:19px;color:#a9b9d0}
-dl{display:flex;flex-wrap:wrap;gap:14px 34px;margin:0 0 32px}
-dl div{display:flex;flex-direction:column-reverse}
-dt{color:#a9b9d0;font-size:15px}dd{margin:0;font-size:25px;font-weight:700;line-height:1.2}
-.links{display:flex;flex-wrap:wrap;gap:12px}
-.button{font-weight:600;font-size:16px;min-height:48px;padding:0 22px;border-radius:10px;border:1px solid #4a648d;background:#151c28;color:#e6edf3;text-decoration:none;display:inline-flex;align-items:center;transition:transform .16s ease-out,border-color .16s}
-.button:hover{border-color:#ffd43b}
-.main{background:#ffd43b;border-color:#ffd43b;color:#0b0f17}
-:focus-visible{outline:3px solid #ffd43b;outline-offset:3px}
-main{position:relative;max-width:1180px;margin:auto;padding:30px 20px 90px}
-h2{margin:0 0 10px;font-size:clamp(28px,3.2vw,40px);line-height:1.1;letter-spacing:-.02em}
-section>p{margin:0 0 28px;max-width:60ch;color:#a9b9d0}
-.top{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:0 20px}
-#clips{font:inherit;font-size:15px;min-height:44px;padding:0 16px;border-radius:10px;border:1px solid #4a648d;background:#151c28;color:#e6edf3;cursor:pointer}
-#clips:hover{border-color:#ffd43b}
-.cards{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:26px}
-.cards>div{perspective:1000px;grid-column:span 2}
-.card{display:flex;flex-direction:column;height:100%;position:relative;border-radius:14px;overflow:hidden;background:#151c28;padding-bottom:20px;transition:transform .16s ease-out;box-shadow:0 18px 44px #0007}
-.card video,.card img{display:block;width:100%;height:auto;aspect-ratio:16/9;object-fit:cover;background:#000}
-.wide video{aspect-ratio:2}
-h3{margin:18px 22px 6px;font-size:21px;line-height:1.25}
-h3 a{color:inherit;text-decoration:none}h3 a::before{content:"";position:absolute;inset:0;z-index:1;border-radius:14px}
-h3 a:focus-visible{outline:0}h3 a:focus-visible::before{outline:3px solid #ffd43b;outline-offset:-3px}
-.card:hover h3{color:#ffd43b}
-.card p{margin:0 22px 12px;color:#c3cfdf;font-size:16px}
-.card .tools{margin:auto 22px 0;color:#93a5bf;font-size:14.5px}
-.card::after{content:"";position:absolute;inset:0;opacity:0;pointer-events:none;transition:opacity .2s;background:radial-gradient(380px at var(--x,50%) var(--y,50%),#ffffff24,#fff0)}
-.card:hover::after{opacity:1}
-.about{margin-top:84px}.about p{margin-bottom:16px;font-size:18px}.about .links{margin-top:28px}
-#mark{position:fixed;left:-25px;top:-25px;width:50px;height:50px;opacity:0;pointer-events:none;z-index:9}
-@media(hover:none){#mark{display:none}}
-.flat #field,.flat #mark{display:none}.flat #robot{background:url(assets/robot.png) center/contain no-repeat}
-@media(max-width:760px){.cards>div{grid-column:1/-1}.hero{grid-template-columns:minmax(0,1fr);align-content:start;gap:6px;padding:34px 20px 90px}.intro p{font-size:17px;margin-bottom:18px}dl{margin-bottom:22px;gap:10px 24px}dd{font-size:21px}dt{font-size:14px}#robot{height:min(42vh,340px)}}
-</style>
-<script type="application/ld+json">{"@context": "https://schema.org", "@type": "Person", "name": "Nilesh Ranjan Bharti", "url": "https://nileshranjan404.github.io/", "description": "Metallurgical Engineering student at IIT Bombay who builds robots", "affiliation": {"@type": "CollegeOrUniversity", "name": "Indian Institute of Technology Bombay"}, "knowsAbout": ["ROS 2", "Motion planning", "Robot perception", "State estimation", "Reinforcement learning"], "sameAs": ["https://github.com/NileshRanjan404", "https://www.linkedin.com/in/nilesh-ranjan-bharti-792163369/"]}</script>
+<link rel="stylesheet" href="assets/site.css?v=1">
+<link rel="preload" href="assets/models/robot.glb" as="fetch" crossorigin>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "Person", "name": "Nilesh Ranjan Bharti", "url": "https://nileshranjan404.github.io/", "description": "Metallurgical Engineering student at IIT Bombay who builds robots", "affiliation": {"@type": "CollegeOrUniversity", "name": "Indian Institute of Technology Bombay"}, "knowsAbout": ["ROS 2", "Motion planning", "Robot perception", "State estimation", "Reinforcement learning"], "email": "mailto:25b2498@iitb.ac.in", "sameAs": ["https://github.com/NileshRanjan404", "https://www.linkedin.com/in/nilesh-ranjan-bharti-792163369/"]}</script>
 </head>
 <body>
+<a class="skip" href="#main">Skip to content</a>
 <canvas id="field" aria-hidden="true"></canvas>
 <svg id="mark" viewBox="-25 -25 50 50" fill="none" stroke="#ee5a47" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M-23-12V-23H-12M12-23H23V-12M23 12V23H12M-12 23H-23V12"/></svg>
-<header class="hero">
+<nav class="bar" aria-label="Main">
+  <a class="me" href="#top">Nilesh Ranjan Bharti</a>
+  <div><a href="#explorer">Robot</a><a href="#avoid">LiDAR</a><a href="#follow">Following</a><a href="#architecture">How it works</a><a href="#projects">Projects</a><a href="#about">About</a></div>
+</nav>
+<header class="hero" id="top">
+  <div id="hero3d" class="stage3d"></div>
   <div class="intro">
     <h1>Nilesh Ranjan Bharti</h1>
     <p>I study Metallurgical Engineering at IIT Bombay and build robots. This one follows a ball.</p>
@@ -75,64 +40,312 @@ h3 a:focus-visible{outline:0}h3 a:focus-visible::before{outline:3px solid #ffd43
     <div class="links">
       <a class="button main" href="https://github.com/NileshRanjan404">See my code</a>
       <a class="button" href="https://www.linkedin.com/in/nilesh-ranjan-bharti-792163369/">LinkedIn</a>
+      <a class="button" href="mailto:25b2498@iitb.ac.in">Email</a>
       <a class="button" href="play/">Drive my robot</a>
     </div>
   </div>
-  <div id="robot" role="img" aria-label="My ball-following robot, drawn in dots from a photo. It turns toward the cursor."></div>
+  <div id="robot" role="img" aria-label="My ball-following robot, drawn in dots from a photo until the 3D model loads."></div>
+  <div class="only3d hero-tools"><div class="tools-3d"><button type="button" data-do="in" aria-label="Zoom in">+</button><button type="button" data-do="out" aria-label="Zoom out">−</button><button type="button" data-do="home">Reset view</button></div><p>Drag to turn it. Click a part to see what it does.</p></div>
+  <aside id="hero-part" class="panel" aria-live="polite" hidden></aside>
 </header>
-<main>
-  <section>
+<main id="main">
+  <section id="explorer">
+    <h2>Take my robot apart</h2>
+    <p>Pick a part, or pull the whole robot open. The plates, wheels, servo and printed steering parts are my real Fusion 360 files. The other parts are simple shapes, sized from photos and marked as stand-ins.</p>
+    <div class="lab explorer">
+      <div class="stage3d" id="explorer3d"><p class="wait only3d">Loading the 3D robot…</p><div class="tools-3d"><button type="button" data-do="in" aria-label="Zoom in">+</button><button type="button" data-do="out" aria-label="Zoom out">−</button></div></div>
+      <div class="side">
+        <div class="only3d row"><label for="apart">Pull apart</label><input id="apart" type="range" min="0" max="100" value="0"><button type="button" id="explorer-reset">Reset</button></div>
+        <ul id="parts">
+        <li data-part="lidar">
+          <button type="button" class="pick" aria-pressed="false"><b>LiDAR</b><span>YDLidar TG15</span></button>
+          <button type="button" class="eye" aria-pressed="true" aria-label="Show lidar" title="Show or hide"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12Z"/><circle cx="12" cy="12" r="2.8"/><path class="slash" d="M4 20 20 4"/></svg></button>
+          <div class="more"><p>It spins and measures the distance to whatever is around the robot. The planner checks every steering curve against these points. It only sees at its own height, so thin netting and low things are invisible to it.</p><p class="origin">Stand-in shape</p></div>
+        </li>
+        <li data-part="camera">
+          <button type="button" class="pick" aria-pressed="false"><b>Camera</b><span>Logitech C270 webcam</span></button>
+          <button type="button" class="eye" aria-pressed="true" aria-label="Show camera" title="Show or hide"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12Z"/><circle cx="12" cy="12" r="2.8"/><path class="slash" d="M4 20 20 4"/></svg></button>
+          <div class="more"><p>It looks for the yellow ball in 640 × 480 pictures. Its view is only about 38° wide, so the ball leaves it easily while the robot turns.</p><p class="origin">Stand-in shape</p></div>
+        </li>
+        <li data-part="chassis">
+          <button type="button" class="pick" aria-pressed="false"><b>Chassis</b><span>Laser-cut acrylic plates</span></button>
+          <button type="button" class="eye" aria-pressed="true" aria-label="Show chassis" title="Show or hide"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12Z"/><circle cx="12" cy="12" r="2.8"/><path class="slash" d="M4 20 20 4"/></svg></button>
+          <div class="more"><p>Two plates hold the drive and the electronics, and a third carries the LiDAR. The outlines and holes here come straight from the drawings I had cut. The grey clamps that hold the motor are 3D printed.</p><p class="origin cad">From my CAD</p></div>
+        </li>
+        <li data-part="wheels">
+          <button type="button" class="pick" aria-pressed="false"><b>Wheels</b><span>7 cm wheels with rubber tyres</span></button>
+          <button type="button" class="eye" aria-pressed="true" aria-label="Show wheels" title="Show or hide"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12Z"/><circle cx="12" cy="12" r="2.8"/><path class="slash" d="M4 20 20 4"/></svg></button>
+          <div class="more"><p>The rear pair is driven. The front pair runs on two KFL08 bearings and turns with the steering. The robot is 28 cm wide across the wheels.</p><p class="origin cad">From my CAD</p></div>
+        </li>
+        <li data-part="steering">
+          <button type="button" class="pick" aria-pressed="false"><b>Steering</b><span>Servo and 3D-printed Ackermann linkage</span></button>
+          <button type="button" class="eye" aria-pressed="true" aria-label="Show steering" title="Show or hide"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12Z"/><circle cx="12" cy="12" r="2.8"/><path class="slash" d="M4 20 20 4"/></svg></button>
+          <div class="more"><p>A TowerPro MG946R servo moves the red printed links, so the front wheels turn together like a car's. The linkage gives only about 11° at the wheels, so the robot needs a circle about 1.4 m across.</p><p class="origin cad">From my CAD</p></div>
+        </li>
+        <li data-part="motor">
+          <button type="button" class="pick" aria-pressed="false"><b>Motor</b><span>One DC gear motor with an encoder</span></button>
+          <button type="button" class="eye" aria-pressed="true" aria-label="Show motor" title="Show or hide"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12Z"/><circle cx="12" cy="12" r="2.8"/><path class="slash" d="M4 20 20 4"/></svg></button>
+          <div class="more"><p>It drives the rear axle. The encoder gives 2,340 counts for each turn of the wheel, which is how the robot knows its speed and how far it has gone.</p><p class="origin">Stand-in shape</p></div>
+        </li>
+        <li data-part="driver">
+          <button type="button" class="pick" aria-pressed="false"><b>Motor driver</b><span>BTS7960</span></button>
+          <button type="button" class="eye" aria-pressed="true" aria-label="Show motor driver" title="Show or hide"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12Z"/><circle cx="12" cy="12" r="2.8"/><path class="slash" d="M4 20 20 4"/></svg></button>
+          <div class="more"><p>It takes the speed signal from the Arduino and switches the battery's current to the motor. It hangs at the back, with its heatsink underneath.</p><p class="origin">Stand-in shape</p></div>
+        </li>
+        <li data-part="controllers">
+          <button type="button" class="pick" aria-pressed="false"><b>Controllers</b><span>Raspberry Pi 5 and Arduino GIGA R1</span></button>
+          <button type="button" class="eye" aria-pressed="true" aria-label="Show controllers" title="Show or hide"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12Z"/><circle cx="12" cy="12" r="2.8"/><path class="slash" d="M4 20 20 4"/></svg></button>
+          <div class="more"><p>The Pi runs ROS 2 and makes the decisions. The Arduino runs my firmware, which controls motor speed and steering 50 times a second and stops the robot if commands stop arriving for 0.3 s.</p><p class="origin">Stand-in shape</p></div>
+        </li>
+        <li data-part="battery">
+          <button type="button" class="pick" aria-pressed="false"><b>Battery</b><span>14.8 V, 2,800 mAh Li-ion pack</span></button>
+          <button type="button" class="eye" aria-pressed="true" aria-label="Show battery" title="Show or hide"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12Z"/><circle cx="12" cy="12" r="2.8"/><path class="slash" d="M4 20 20 4"/></svg></button>
+          <div class="more"><p>Four cells in series power the motor, and a step-down converter powers the servo. The Pi has its own 5 V supply, because it kept resetting when it shared one.</p><p class="origin">Stand-in shape</p></div>
+        </li>
+        </ul>
+      </div>
+    </div>
+    <div class="photos">
+      <figure><img src="assets/robot-front.jpg" width="800" height="720" alt="Front of the real robot, with the webcam below the LiDAR" loading="lazy"></figure>
+      <figure><img src="assets/robot-top.jpg" width="800" height="720" alt="Top view of the real robot, showing the LiDAR, the Arduino and the wiring" loading="lazy"></figure>
+      <figure><img src="assets/robot-side.jpg" width="800" height="720" alt="Back of the real robot, showing the motor driver and its heatsink" loading="lazy"></figure>
+      <figure><img src="assets/robot-steering.jpg" width="800" height="720" alt="The red 3D-printed steering linkage on the workbench" loading="lazy"></figure>
+    </div>
+  </section>
+
+  <section id="avoid">
+    <h2>Put a box in its way</h2>
+    <p>The robot is driving laps. Drag a box into its path and it picks another curve. Click the empty floor to add a box.</p>
+    <div class="lab">
+      <div class="stage3d tall" id="avoid3d"><p class="wait only3d">Loading the simulation…</p><div class="tools-3d"><button type="button" data-do="in" aria-label="Zoom in">+</button><button type="button" data-do="out" aria-label="Zoom out">−</button><button type="button" data-do="top">Top view</button><button type="button" data-do="ride">Ride along</button><button type="button" data-do="home">Reset view</button></div>
+        <p class="fallback">This simulation needs WebGL, which this browser has turned off. The robot video in Projects shows the real thing.</p></div>
+      <div class="only3d controls"><button type="button" class="main" id="avoid-play">Pause</button><button type="button" id="avoid-add">Add a box in its path</button><button type="button" id="avoid-remove">Remove a box</button><button type="button" id="avoid-reset">Reset</button></div>
+      <dl class="hud only3d" id="avoid-hud"></dl>
+      <p class="key only3d"><span style="--c:#ffd43b">Chosen curve</span><span style="--c:#7f9cc9">Curve with room</span><span style="--c:#ee5a47">Rejected, would hit something</span><span class="dot" style="--c:#6b9ef2">LiDAR point</span></p>
+    </div>
+    <p class="note"><b>Educational simulation.</b> It runs in your browser and is not connected to my robot. The planner is my robot's own Python code, rewritten in JavaScript with the same settings and the same 18 curves. Like the real robot, it cannot reverse, so you can box it in.</p>
+  </section>
+
+  <section id="follow">
+    <h2>Move the ball</h2>
+    <p>Drag the ball, or click where it should go. The small picture is what the robot's camera sees, and the robot only knows what it finds in there.</p>
+    <div class="lab">
+      <div class="stage3d tall" id="follow3d"><p class="wait only3d">Loading the simulation…</p><div class="tools-3d"><button type="button" data-do="in" aria-label="Zoom in">+</button><button type="button" data-do="out" aria-label="Zoom out">−</button><button type="button" data-do="ride">Ride along</button><button type="button" data-do="home">Reset view</button></div>
+        <figure class="eye-view only3d"><canvas id="eye" width="320" height="240" role="img" aria-label="Picture from the robot's camera, with the detected ball circled"></canvas><figcaption>Robot's camera</figcaption></figure>
+        <p class="fallback">This simulation needs WebGL, which this browser has turned off. The robot video in Projects shows the real thing.</p></div>
+      <div class="only3d controls"><button type="button" class="main" id="follow-track">Stop tracking</button><button type="button" id="follow-hop">Move the ball</button><button type="button" id="follow-reset">Reset</button></div>
+      <dl class="hud only3d" id="follow-hud"></dl>
+      <p class="key only3d"><span class="dot" style="--c:#6fd3a2">Where the tracker thinks the ball is</span><span style="--c:#6fd3a240">What the camera can see</span><span style="--c:#ffd43b">Chosen curve</span></p>
+    </div>
+    <ol class="chain">
+      <li><b>Vision</b> finds the yellow blob in the picture.</li>
+      <li><b>Distance</b> comes from its size: a 7 cm ball looks half as big when it is twice as far.</li>
+      <li><b>Tracking</b> turns noisy positions into a steady position and speed, and guesses on when the ball leaves the picture.</li>
+      <li><b>Motion</b> steers toward where the ball will be, and slows to stop 30 cm away.</li>
+    </ol>
+    <p class="note"><b>Educational simulation.</b> The camera picture is really rendered and searched for yellow, but lighting, motion blur and wheel slip are missing. The real robot sees and drives less perfectly than this.</p>
+  </section>
+
+  <section id="architecture">
+    <h2>How it works</h2>
+    <p>ROS 2 connects the parts: each node does one job and passes messages to the next. Click a step to read what happens there.</p>
+    <div class="tabs" role="tablist" aria-label="Diagram"><button type="button" role="tab" id="tab-avoid" aria-controls="flow-avoid" aria-selected="true">Avoiding obstacles</button><button type="button" role="tab" id="tab-follow" aria-controls="flow-follow" aria-selected="false" tabindex="-1">Following the ball</button></div>
+    <div class="flows">
+      <div class="flow" id="flow-avoid" role="tabpanel" aria-labelledby="tab-avoid"><ol>
+        <li><button type="button" aria-expanded="false"><span class="node">lidar node</span><b>LiDAR</b></button><p>The YDLidar TG15 turns and publishes a full ring of distances. My calibration tools found that it is mounted rotated by about 135° and counts its angles clockwise, so the code corrects for both.</p><i>/scan</i></li>
+        <li><button type="button" aria-expanded="false"><span class="node">follower</span><b>Obstacle detection</b></button><p>Each distance becomes a point around the robot. Hits on the robot's own body are removed, and so are points on the ball's carrier.</p></li>
+        <li><button type="button" aria-expanded="false"><span class="node">follower</span><b>Trajectory generation</b></button><p>The robot steers like a car, so it can only drive arcs. The planner makes 18 of them: 17 spread evenly across the steering range and one aimed straight at the target.</p></li>
+        <li><button type="button" aria-expanded="false"><span class="node">follower</span><b>Collision evaluation</b></button><p>The robot's outline, plus a safety margin, is moved along each arc in 5 cm steps. An arc that hits a LiDAR point too soon to stop is rejected.</p></li>
+        <li><button type="button" aria-expanded="false"><span class="node">follower</span><b>Safe steering selection</b></button><p>The remaining arcs are scored on how close they get to the target, how much room they leave, and whether they lead into a dead end. The best one wins, at a speed that still lets the robot stop in time.</p><i>/cmd_vel</i></li>
+        <li><button type="button" aria-expanded="false"><span class="node">base_driver + Arduino</span><b>Motor control</b></button><p>A ROS 2 node turns the command into wheel counts and a servo angle and sends it over USB. The Arduino firmware holds that speed with a PI controller at 50 Hz.</p></li>
+      </ol></div>
+      <div class="flow" id="flow-follow" role="tabpanel" aria-labelledby="tab-follow"><ol>
+        <li><button type="button" aria-expanded="false"><span class="node">ball_detector</span><b>Camera</b></button><p>A webcam at the front takes 640 × 480 pictures.</p></li>
+        <li><button type="button" aria-expanded="false"><span class="node">ball_detector</span><b>OpenCV detection</b></button><p>The picture is searched for yellow in HSV colour. Gaps from the smiley's eyes and mouth are filled, and the roundest large blob is kept.</p></li>
+        <li><button type="button" aria-expanded="false"><span class="node">ball_detector</span><b>Target position estimation</b></button><p>The ball is 7 cm wide, so its size in pixels gives its distance. Its position in the picture gives its direction.</p><i>/ball</i></li>
+        <li><button type="button" aria-expanded="false"><span class="node">follower</span><b>Kalman tracking</b></button><p>A Kalman filter keeps the ball's position and velocity. It smooths noisy readings, ignores single wild ones, and predicts where the ball went when it leaves the picture.</p></li>
+        <li><button type="button" aria-expanded="false"><span class="node">follower</span><b>Motion planning</b></button><p>The same 18-arc planner drives toward a point 0.4 s ahead of a moving ball. It slows down as it gets close and stops 30 cm away.</p><i>/cmd_vel</i></li>
+        <li><button type="button" aria-expanded="false"><span class="node">base_driver + Arduino</span><b>Steering and motor control</b></button><p>The same firmware as before drives the motor and the servo. Wheel counts come back as odometry, so the filter knows how the robot itself has moved.</p></li>
+      </ol></div>
+    </div>
+    <p class="after"><a class="button" href="https://github.com/NileshRanjan404/obstacle-avoidance-target-following">Read the code</a></p>
+  </section>
+
+  <section id="numbers">
+    <h2>The numbers</h2>
+    <p>Three kinds, kept apart. Only the first column was measured on the real robot.</p>
+    <div class="board">
+      <div><h3>Measured on my robot</h3><dl>
+        <div><dt>Wheelbase</dt><dd>14 cm</dd></div><div><dt>Width</dt><dd>28 cm</dd></div><div><dt>Steering at the wheels</dt><dd>about 11°</dd></div><div><dt>Turning circle</dt><dd>about 1.4 m</dd></div><div><dt>Camera view</dt><dd>37.7°</dd></div><div><dt>LiDAR mounting angle</dt><dd>about 135°</dd></div><div><dt>Ball width</dt><dd>7 cm</dd></div></dl></div>
+      <div class="live"><h3>Simulated in your browser</h3><p class="only3d" id="live-source">Scroll through a simulation above to fill this in.</p><dl id="live"></dl><p class="fallback">Needs WebGL.</p></div>
+      <div><h3>Set by the design</h3><dl>
+        <div><dt>Planner</dt><dd>20 times a second</dd></div><div><dt>Steering curves</dt><dd>18</dd></div><div><dt>Motor control loop</dt><dd>50 Hz</dd></div><div><dt>Camera picture</dt><dd>640 × 480</dd></div><div><dt>Encoder</dt><dd>2,340 counts a turn</dd></div><div><dt>Stops from the ball</dt><dd>30 cm</dd></div><div><dt>Stops without commands</dt><dd>after 0.3 s</dd></div></dl></div>
+    </div>
+  </section>
+
+  <section id="projects">
     <div class="top"><h2>Projects</h2><button id="clips" type="button" hidden>Pause clips</button></div>
-    <p>Each card opens its code on GitHub. Most clips are sped up.</p>
+    <p>Each card says whether it is real hardware, a simulation or software. Most clips are sped up.</p>
     <div class="cards">
     <div class="wide"><article class="card">
       <video src="assets/ball-follower.mp4" poster="assets/ball-follower.jpg" width="1000" height="500" aria-label="The real robot following a yellow ball carried by an RC car" muted loop playsinline preload="none"></video>
-      <h3><a href="https://github.com/NileshRanjan404/obstacle-avoidance-target-following">Ball-following robot</a></h3>
+      <p class="kind hw">Real hardware</p>
+      <h3><a href="#ball-following-robot">Ball-following robot</a></h3>
       <p>A real car-like robot that follows a moving ball and steers around obstacles. It scores 18 possible paths, 20 times a second, against live LiDAR data.</p>
       <p class="tools">ROS 2, Python, C++, OpenCV, Raspberry Pi</p>
+      <p class="go"><a href="#ball-following-robot" aria-label="Details of Ball-following robot">Details</a><a href="https://github.com/NileshRanjan404/obstacle-avoidance-target-following" aria-label="Ball-following robot code on GitHub">Code on GitHub</a></p>
     </article></div>
-    <div class="wide"><article class="card">
+    <div class=""><article class="card">
       <video src="assets/terrarover.mp4" poster="assets/terrarover.jpg" width="1000" height="500" aria-label="The simulated rover driving to a goal, with its map and front camera" muted loop playsinline preload="none"></video>
-      <h3><a href="https://github.com/NileshRanjan404/terrarover-ros2">TerraROVER</a></h3>
+      <p class="kind sim">Simulation</p>
+      <h3><a href="#terrarover">TerraROVER</a></h3>
       <p>A six-wheel Mars rover in simulation that maps the terrain and drives itself to a goal. A 35 Hz Kalman filter combines odometry and IMU data.</p>
       <p class="tools">ROS 2, Nav2, Gazebo, RViz</p>
+      <p class="go"><a href="#terrarover" aria-label="Details of TerraROVER">Details</a><a href="https://github.com/NileshRanjan404/terrarover-ros2" aria-label="TerraROVER code on GitHub">Code on GitHub</a></p>
     </article></div>
-    <div><article class="card">
+    <div class=""><article class="card">
       <video src="assets/rover-arm.mp4" poster="assets/rover-arm.jpg" width="800" height="450" aria-label="A simulated arm reaching for a target, then a rover patrolling a mapped house" muted loop playsinline preload="none"></video>
-      <h3><a href="https://github.com/NileshRanjan404/SLAM-and-Manipulation">Rover navigation and arm control</a></h3>
+      <p class="kind sim">Simulation</p>
+      <h3><a href="#rover-arm">Rover navigation and arm control</a></h3>
       <p>A waypoint patrol for a simulated rover, and an inverse kinematics solver I derived by hand for a 4-joint arm.</p>
       <p class="tools">ROS 2, Nav2, Gazebo, Python</p>
+      <p class="go"><a href="#rover-arm" aria-label="Details of Rover navigation and arm control">Details</a><a href="https://github.com/NileshRanjan404/SLAM-and-Manipulation" aria-label="Rover navigation and arm control code on GitHub">Code on GitHub</a></p>
     </article></div>
-    <div><article class="card">
+    <div class=""><article class="card">
       <video src="assets/space-invaders.mp4" poster="assets/space-invaders.jpg" width="800" height="450" aria-label="The trained agent playing Space Invaders" muted loop playsinline preload="none"></video>
-      <h3><a href="https://github.com/NileshRanjan404/deep-rl-space-invaders">Learning to play Space Invaders</a></h3>
+      <p class="kind ai">Software / AI</p>
+      <h3><a href="#space-invaders">Learning to play Space Invaders</a></h3>
       <p>A DQN agent that learns from the screen. After 150,000 steps it averaged 261 points in training, against 142 for random play.</p>
       <p class="tools">PyTorch, Gymnasium, Python</p>
+      <p class="go"><a href="#space-invaders" aria-label="Details of Learning to play Space Invaders">Details</a><a href="https://github.com/NileshRanjan404/deep-rl-space-invaders" aria-label="Learning to play Space Invaders code on GitHub">Code on GitHub</a></p>
     </article></div>
-    <div><article class="card">
+    <div class=""><article class="card">
       <video src="assets/yolo.mp4" poster="assets/yolo.jpg" width="800" height="450" aria-label="The robot's camera view as it finds a fire hydrant and drives up to it" muted loop playsinline preload="none"></video>
-      <h3><a href="https://github.com/NileshRanjan404/yolov8-object-seeking-robot">Object-seeking robot</a></h3>
+      <p class="kind sim">Simulation</p>
+      <h3><a href="#object-seeking-robot">Object-seeking robot</a></h3>
       <p>A simulated robot that searches for an object you name, measures its distance with a depth camera, drives to it and stops. It builds on a course YOLOv8 detector.</p>
       <p class="tools">ROS 2, YOLOv8, OpenCV, Gazebo</p>
+      <p class="go"><a href="#object-seeking-robot" aria-label="Details of Object-seeking robot">Details</a><a href="https://github.com/NileshRanjan404/yolov8-object-seeking-robot" aria-label="Object-seeking robot code on GitHub">Code on GitHub</a></p>
     </article></div>
-    <div><article class="card">
+    <div class=""><article class="card">
       <img src="assets/eureka.svg" alt="Drawing of a one-legged robot learning to hop" width="800" height="450" loading="lazy">
-      <h3><a href="https://github.com/NileshRanjan404/Eureka-lite-WiDS">Eureka-lite</a></h3>
+      <p class="kind ai">Software / AI</p>
+      <h3><a href="#eureka-lite">Eureka-lite</a></h3>
       <p>A four-week project I designed and mentor, where students train simulated robots with reward functions written by an LLM.</p>
       <p class="tools">MuJoCo, Gymnasium, Python</p>
+      <p class="go"><a href="#eureka-lite" aria-label="Details of Eureka-lite">Details</a><a href="https://github.com/NileshRanjan404/Eureka-lite-WiDS" aria-label="Eureka-lite code on GitHub">Code on GitHub</a></p>
     </article></div>
     </div>
   </section>
-  <section class="about">
+
+  <section id="eureka">
+    <h2>Teaching robots with rewards an LLM writes</h2>
+    <p>Eureka-lite is a four-week project I designed and mentor for WiDS. A robot learns from a reward, and writing that reward is usually the annoying part: the robot finds a loophole, you patch it, and it finds another. So students let an LLM write it, following NVIDIA's <a href="https://arxiv.org/abs/2310.12931">Eureka</a> paper.</p>
+    <div class="loop">
+      <ol class="ring"><li><b>Write</b>An LLM reads the environment's code and writes a reward.</li><li><b>Train</b>A simulated robot trains on it with PPO.</li><li><b>Check</b>The training results show what went wrong.</li><li><b>Improve</b>The LLM gets the results and rewrites the reward.</li></ol>
+      <ol class="weeks"><li><b>Week 1</b>Write Q-learning, then break a robot on purpose with a bad reward.</li><li><b>Week 2</b>Train Reacher, Hopper and Ant in MuJoCo, and learn to read the curves.</li><li><b>Week 3</b>Run the loop above.</li><li><b>Week 4</b>Build a project and compare it with a hand-written reward.</li></ol>
+    </div>
+    <p class="after"><a class="button" href="https://github.com/NileshRanjan404/Eureka-lite-WiDS">See the course</a></p>
+  </section>
+
+  <section class="about" id="about">
     <h2>About me</h2>
     <p>I'm a second-year B.Tech. student at IIT Bombay, in Metallurgical Engineering and Materials Science with a minor in Electrical Engineering. I build robots and the software that drives them.</p>
     <p>I'm most interested in planning and control, state estimation and sensor fusion, robot perception, and reinforcement learning that carries over from simulation to real robots.</p>
+    <p>My projects cover robotics and autonomous systems, ROS 2, embedded systems, computer vision, control, reinforcement learning and mechanical design.</p>
     <div class="links">
       <a class="button main" href="https://www.linkedin.com/in/nilesh-ranjan-bharti-792163369/">Message me on LinkedIn</a>
       <a class="button" href="https://github.com/NileshRanjan404">GitHub</a>
+      <a class="button" href="mailto:25b2498@iitb.ac.in">25b2498@iitb.ac.in</a>
     </div>
   </section>
 </main>
-<script src="assets/main.js?v=5" defer></script>
+
+<dialog id="ball-following-robot" aria-labelledby="ball-following-robot-title">
+  <button class="close" type="button" aria-label="Close">×</button>
+  <video src="assets/ball-follower.mp4" poster="assets/ball-follower.jpg" width="1000" height="500" data-detail aria-label="The real robot following a yellow ball carried by an RC car" muted loop playsinline controls preload="none"></video>
+  <div class="body">
+    <p class="kind hw">Real hardware</p>
+    <h2 id="ball-following-robot-title">Ball-following robot</h2>
+    <h3>The problem</h3><p>Follow a moving ball through a room without hitting anything, on a robot that steers like a car, turns wide and cannot reverse.</p>
+    <h3>How it works</h3><ul><li>ROS 2 Jazzy on a Raspberry Pi 5 runs ball detection, tracking and planning. An Arduino GIGA R1 runs custom firmware for motor speed and steering.</li><li>I designed the chassis and the Ackermann steering in Fusion 360, then had the plates laser cut and the linkage 3D printed.</li><li>I tuned the 24 planner and tracker settings in a fast simulator before trying them on the robot. Separate tools calibrate the steering, motor, LiDAR and camera.</li></ul>
+    <h3>My main contribution</h3><p>The planner. It only considers arcs the car can really drive, and it avoids places the robot could not turn out of.</p>
+    <h3>What is real</h3><p>Real hardware, tested in a lab. The settings were tuned in simulation.</p>
+    <h3>Built with</h3><p>ROS 2, Python, C++, OpenCV, Raspberry Pi</p>
+    <p class="jump"><a class="button main" href="https://github.com/NileshRanjan404/obstacle-avoidance-target-following">Code on GitHub</a></p><p class="jump"><a class="button" href="#explorer">Take the robot apart</a><a class="button" href="#avoid">Try the planner</a><a class="button" href="play/">Drive it</a></p>
+  </div>
+</dialog>
+<dialog id="terrarover" aria-labelledby="terrarover-title">
+  <button class="close" type="button" aria-label="Close">×</button>
+  <video src="assets/terrarover.mp4" poster="assets/terrarover.jpg" width="1000" height="500" data-detail aria-label="The simulated rover driving to a goal, with its map and front camera" muted loop playsinline controls preload="none"></video>
+  <div class="body">
+    <p class="kind sim">Simulation</p>
+    <h2 id="terrarover-title">TerraROVER</h2>
+    <h3>The problem</h3><p>Get a six-wheel rover with four steerable corners to find its position on rough ground and drive to a goal by itself.</p>
+    <h3>How it works</h3><ul><li>The steering code turns one speed command into six wheel speeds and four steering angles, so the inner wheels turn slower than the outer ones.</li><li>The filter uses only forward speed from odometry and only rotation from the IMU, because the rest drifts on rough terrain.</li><li>The project started from assignment code. I also restored a robot description that had lost its body, and found the costmap setting that stopped Nav2 from starting.</li></ul>
+    <h3>My main contribution</h3><p>Steering and motor control for all six wheels, and a navigation setup that respects how tightly the rover can turn.</p>
+    <h3>What is real</h3><p>Simulation only, in Gazebo. No physical rover was built.</p>
+    <h3>Built with</h3><p>ROS 2, Nav2, Gazebo, RViz</p>
+    <p class="jump"><a class="button main" href="https://github.com/NileshRanjan404/terrarover-ros2">Code on GitHub</a></p>
+  </div>
+</dialog>
+<dialog id="rover-arm" aria-labelledby="rover-arm-title">
+  <button class="close" type="button" aria-label="Close">×</button>
+  <video src="assets/rover-arm.mp4" poster="assets/rover-arm.jpg" width="800" height="450" aria-label="A simulated arm reaching for a target, then a rover patrolling a mapped house" muted loop playsinline controls preload="none"></video>
+  <div class="body">
+    <p class="kind sim">Simulation</p>
+    <h2 id="rover-arm-title">Rover navigation and arm control</h2>
+    <h3>The problem</h3><p>Send a rover through three waypoints on a map, and move an arm to any reachable point without a planning library.</p>
+    <h3>How it works</h3><ul><li>The patrol sends three goals, each with its own heading, to Nav2 and reports any it missed.</li><li>The arm solver points the base at the target, solves the shoulder and elbow with the law of cosines, and keeps the wrist level.</li><li>It rejects targets the arm cannot reach before anything moves.</li></ul>
+    <h3>My main contribution</h3><p>The closed-form arm solver, which works without MoveIt 2.</p>
+    <h3>What is real</h3><p>Simulation only, in Gazebo. The robot models, worlds and launch files come from the Summer of Robotics course.</p>
+    <h3>Built with</h3><p>ROS 2, Nav2, Gazebo, Python</p>
+    <p class="jump"><a class="button main" href="https://github.com/NileshRanjan404/SLAM-and-Manipulation">Code on GitHub</a></p>
+  </div>
+</dialog>
+<dialog id="space-invaders" aria-labelledby="space-invaders-title">
+  <button class="close" type="button" aria-label="Close">×</button>
+  <video src="assets/space-invaders.mp4" poster="assets/space-invaders.jpg" width="800" height="450" aria-label="The trained agent playing Space Invaders" muted loop playsinline controls preload="none"></video>
+  <div class="body">
+    <p class="kind ai">Software / AI</p>
+    <h2 id="space-invaders-title">Learning to play Space Invaders</h2>
+    <h3>The problem</h3><p>Learn to play an Atari game from its pixels alone, with no rules written in.</p>
+    <h3>How it works</h3><ul><li>The agent sees the last four frames in grey at 84 × 84 pixels, so it can tell which way things move.</li><li>Four copies of the game run at once and feed a memory of the last 50,000 steps.</li><li>Training took about 9 minutes on a Colab T4 GPU.</li></ul>
+    <h3>My main contribution</h3><p>Setting up the environment, choosing the settings, and training and testing the agent. Stable-Baselines3 provides the DQN itself.</p>
+    <h3>What is real</h3><p>Software only. The scores are from training games with 2% random moves, not a separate evaluation.</p>
+    <h3>Built with</h3><p>PyTorch, Gymnasium, Python</p>
+    <p class="jump"><a class="button main" href="https://github.com/NileshRanjan404/deep-rl-space-invaders">Code on GitHub</a></p>
+  </div>
+</dialog>
+<dialog id="object-seeking-robot" aria-labelledby="object-seeking-robot-title">
+  <button class="close" type="button" aria-label="Close">×</button>
+  <video src="assets/yolo.mp4" poster="assets/yolo.jpg" width="800" height="450" aria-label="The robot's camera view as it finds a fire hydrant and drives up to it" muted loop playsinline controls preload="none"></video>
+  <div class="body">
+    <p class="kind sim">Simulation</p>
+    <h2 id="object-seeking-robot-title">Object-seeking robot</h2>
+    <h3>The problem</h3><p>Find any object by name, then drive to it and stop in front of it.</p>
+    <h3>How it works</h3><ul><li>The robot turns on the spot until YOLOv8 sees the object, then keeps it in the middle of the picture while it drives.</li><li>Distance is the median of a small patch of the depth image. If there is no valid reading, the robot stops and waits.</li><li>In the recorded run it found a fire hydrant and stopped at 0.72 m.</li></ul>
+    <h3>My main contribution</h3><p>The search, distance, approach and stopping logic, on top of the course's detection code.</p>
+    <h3>What is real</h3><p>Simulation only, in Gazebo. It does not avoid obstacles.</p>
+    <h3>Built with</h3><p>ROS 2, YOLOv8, OpenCV, Gazebo</p>
+    <p class="jump"><a class="button main" href="https://github.com/NileshRanjan404/yolov8-object-seeking-robot">Code on GitHub</a></p>
+  </div>
+</dialog>
+<dialog id="eureka-lite" aria-labelledby="eureka-lite-title">
+  <button class="close" type="button" aria-label="Close">×</button>
+  <img src="assets/eureka.svg" alt="Drawing of a one-legged robot learning to hop" width="800" height="450" loading="lazy">
+  <div class="body">
+    <p class="kind ai">Software / AI</p>
+    <h2 id="eureka-lite-title">Eureka-lite</h2>
+    <h3>The problem</h3><p>Writing a good reward is often the hardest part of training a robot, because the robot finds loopholes in it.</p>
+    <h3>How it works</h3><ul><li>Students start with Q-learning, then train MuJoCo robots with PPO, then let an LLM write and improve the reward.</li><li>Every week has reading, notebooks and an assignment that checks its own answers.</li><li>It ends with a project in each student's own repo.</li></ul>
+    <h3>My main contribution</h3><p>I designed the four weeks and I mentor the students.</p>
+    <h3>What is real</h3><p>Software and simulated robots only.</p>
+    <h3>Built with</h3><p>MuJoCo, Gymnasium, Python</p>
+    <p class="jump"><a class="button main" href="https://github.com/NileshRanjan404/Eureka-lite-WiDS">Code on GitHub</a></p>
+  </div>
+</dialog>
+<noscript><style>.only3d{display:none!important}</style></noscript>
+<script src="assets/main.js?v=6" defer></script>
 </body>
 </html>
