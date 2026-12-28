@@ -84,8 +84,9 @@ export function plan(obs, [gx, gy], wanted, prevSteer = 0, margin = PLAN.margin,
     }
     const sCheck = Math.max(P.step, Math.floor(Math.min(free, P.escapeCheck) / P.step) * P.step);
     const trap = Math.max(0, 1 - escapeRoom(arcPose(sCheck, steer), near, margin) / P.escapeLen);
-    arc.cost = P.wGoal * goal + (P.wClear * Math.max(0, P.clearRef - clear)) / P.clearRef
-      + (P.wSmooth * Math.abs(steer - prevSteer)) / (2 * maxd) + P.wTrap * trap;
+    // kept apart so that the page can say why a curve won
+    arc.why = { goal: P.wGoal * goal, clear: (P.wClear * Math.max(0, P.clearRef - clear)) / P.clearRef, smooth: (P.wSmooth * Math.abs(steer - prevSteer)) / (2 * maxd), trap: P.wTrap * trap };
+    arc.cost = arc.why.goal + arc.why.clear + arc.why.smooth + arc.why.trap;
     const allowed = Math.sqrt(Math.max(0, 2 * P.decel * (free - buffer)));
     arc.speed = Math.max(P.minSpeed, Math.min(wanted, allowed) * (1 - (0.3 * Math.abs(steer)) / maxd));
     if (best < 0 || arc.cost < bestCost) { best = index; bestCost = arc.cost; }

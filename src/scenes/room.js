@@ -15,6 +15,18 @@ export function walls(scene, room) {
   }
 }
 
+// The turning LiDAR beam: a thin fan that fades behind its leading edge.
+export function beam(radius, strength) {
+  const fan = new THREE.Mesh(new THREE.CircleGeometry(radius, 24, -0.5, 0.5), new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, uniforms: { radius: { value: radius }, strength: { value: strength } },
+    vertexShader: 'varying vec2 p; void main(){ p = position.xy; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
+    fragmentShader: 'varying vec2 p; uniform float radius, strength; void main(){ float a = -atan(p.y, p.x) / .5; gl_FragColor = vec4(.35, .55, 1., strength * pow(max(1. - a, 0.), 2.) * (1. - length(p) / radius)); }',
+  }));
+  fan.rotation.x = -Math.PI / 2;
+  const spin = new THREE.Group(); spin.add(fan);
+  return spin;
+}
+
 // LiDAR points, each lit up as the beam passes it and fading until the next turn.
 export class Cloud {
   constructor(scene, max = 400) {
@@ -35,14 +47,7 @@ export class Cloud {
     });
     this.uniforms.flatAge = this.uniforms.flat; delete this.uniforms.flat;
     this.points = new THREE.Points(g, m); this.points.frustumCulled = false; scene.add(over(this.points));
-    // the beam itself: a thin fan that fades behind the leading edge
-    const fan = new THREE.CircleGeometry(4 * S, 24, -0.5, 0.5);
-    this.fan = new THREE.Mesh(fan, new THREE.ShaderMaterial({
-      transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending,
-      vertexShader: 'varying vec2 p; void main(){ p = position.xy; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
-      fragmentShader: 'varying vec2 p; void main(){ float a = -atan(p.y, p.x) / .5; gl_FragColor = vec4(.35, .55, 1., .16 * pow(max(1. - a, 0.), 2.) * (1. - length(p) / 40.)); }',
-    }));
-    this.fan.rotation.x = -Math.PI / 2; this.spin = new THREE.Group(); this.spin.add(this.fan); scene.add(over(this.spin));
+    this.spin = beam(4 * S, 0.16); scene.add(over(this.spin));
   }
   set(car, scan, height = 1.4) {
     const { position, angle, box } = this.geometry.attributes, n = Math.min(this.max, scan.points.length / 2);

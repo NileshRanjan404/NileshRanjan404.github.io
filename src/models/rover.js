@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 let cad;
 export function loadCad(url) {
@@ -27,7 +28,7 @@ const LOOK = {
 
 // Where each part moves in the exploded view.
 const APART = {
-  lidar: [0, 1.75, 0], controllers: [-0.25, 1.05, 0], chassis: [0, 0, 0], camera: [1.0, 0.75, 0], steering: [0.95, 0.12, 0],
+  lidar: [0, 1.75, 0], pi: [0.1, 0.92, 0], arduino: [-0.35, 1.15, -0.1], chassis: [0, 0, 0], camera: [1.0, 0.75, 0], steering: [0.95, 0.12, 0],
   battery: [0, -0.02, 1.35], motor: [-0.45, 0.1, 0], driver: [-1.15, 0.25, 0], wheels: [0, 0, 0],
 };
 
@@ -74,16 +75,17 @@ export function buildRover(parts) {
   wire('camera', 'wireBlack', 0.022, [[1.8, 0.9, 0.1], [1.6, 0.95, 0.3], [1.5, 0.8, 0.42], [1.35, 0.78, 0.3], [1.22, 0.82, 0.14]]);
 
   // Raspberry Pi 5 under the LiDAR plate, Arduino GIGA on the perfboard behind it
-  box('controllers', 'pcbGreen', [0.85, 0.016, 0.56], [0.86, 0.76, 0]);
-  for (const [z, look, h] of [[-0.19, 'steel', 0.135], [0.0, 'steel', 0.16], [0.18, 'steel', 0.16]]) box('controllers', look, [0.21, h, 0.15], [1.22, 0.768 + h / 2, z]);
-  box('controllers', 'steel', [0.15, 0.025, 0.15], [0.82, 0.785, 0]); box('controllers', 'black', [0.5, 0.085, 0.05], [0.74, 0.81, 0.245]);
-  box('controllers', 'perf', [1.0, 0.016, 1.25], [-0.02, 0.73, 0]);
-  box('controllers', 'pcbBlue', [0.53, 0.016, 1.01], [0.08, 0.86, -0.06]);
-  for (const x of [-0.16, 0.32]) box('controllers', 'black', [0.05, 0.085, 0.86], [x, 0.91, -0.04]);
-  box('controllers', 'black', [0.14, 0.02, 0.14], [0.08, 0.88, 0.05]); box('controllers', 'steel', [0.09, 0.05, 0.09], [0.0, 0.89, -0.5]);
-  box('controllers', 'pcbBlue', [0.22, 0.016, 0.5], [-0.38, 0.77, -0.3]); rod('controllers', 'steel', 0.05, 0.11, [-0.38, 0.83, -0.47]); rod('controllers', 'steel', 0.05, 0.11, [-0.38, 0.83, -0.13]);
-  box('controllers', 'green', [0.12, 0.1, 0.22], [-0.4, 0.79, 0.4]);
-  wire('controllers', 'wireBlue', 0.026, [[1.3, 0.85, -0.02], [1.56, 0.86, -0.12], [1.6, 0.78, -0.42], [1.25, 0.76, -0.58], [0.6, 0.78, -0.62], [0.1, 0.84, -0.62], [0.0, 0.89, -0.54]]);
+  box('pi', 'pcbGreen', [0.85, 0.016, 0.56], [0.86, 0.76, 0]);
+  for (const [z, look, h] of [[-0.19, 'steel', 0.135], [0.0, 'steel', 0.16], [0.18, 'steel', 0.16]]) box('pi', look, [0.21, h, 0.15], [1.22, 0.768 + h / 2, z]);
+  box('pi', 'steel', [0.15, 0.025, 0.15], [0.82, 0.785, 0]); box('pi', 'black', [0.5, 0.085, 0.05], [0.74, 0.81, 0.245]);
+  box('arduino', 'perf', [1.0, 0.016, 1.25], [-0.02, 0.73, 0]);
+  box('arduino', 'pcbBlue', [0.53, 0.016, 1.01], [0.08, 0.86, -0.06]);
+  for (const x of [-0.16, 0.32]) box('arduino', 'black', [0.05, 0.085, 0.86], [x, 0.91, -0.04]);
+  box('arduino', 'black', [0.14, 0.02, 0.14], [0.08, 0.88, 0.05]); box('arduino', 'steel', [0.09, 0.05, 0.09], [0.0, 0.89, -0.5]);
+  box('arduino', 'green', [0.12, 0.1, 0.22], [-0.4, 0.79, 0.4]);
+  wire('arduino', 'wireBlue', 0.026, [[1.3, 0.85, -0.02], [1.56, 0.86, -0.12], [1.6, 0.78, -0.42], [1.25, 0.76, -0.58], [0.6, 0.78, -0.62], [0.1, 0.84, -0.62], [0.0, 0.89, -0.54]]);
+  // the step-down converter belongs with the power parts
+  box('battery', 'pcbBlue', [0.22, 0.016, 0.5], [-0.38, 0.77, -0.3]); rod('battery', 'steel', 0.05, 0.11, [-0.38, 0.83, -0.47]); rod('battery', 'steel', 0.05, 0.11, [-0.38, 0.83, -0.13]);
 
   // battery, motor, driver
   rounded('battery', 'orange', [0.4, 0.36, 0.74], 0.06, [0.73, 0.25, 0]);
@@ -121,9 +123,18 @@ export function buildRover(parts) {
     wheels.push(outer);
   }
 
+  // Where the clickable dot of each part sits.
+  const spot = (parent, x, y, z) => { const o = new THREE.Object3D(); o.position.set(x, y, z); parent.add(o); return o; };
+  const anchors = {
+    lidar: spot(groups.lidar, 0.845, 1.6, 0), camera: spot(groups.camera, 2.04, 0.93, 0.12), chassis: spot(groups.chassis, 0.3, 0.05, 0.62), wheels: spot(wheels[2], 0, 0, 0.86),
+    steering: spot(groups.steering, 1.66, 0.42, -0.1), motor: spot(groups.motor, 0, 0.5, 0.72), driver: spot(groups.driver, -0.86, 0.36, 0.1), pi: spot(groups.pi, 0.62, 0.86, 0.26),
+    arduino: spot(groups.arduino, 0.08, 0.93, -0.35), battery: spot(groups.battery, 0.73, 0.28, 0.38),
+  };
+
+  for (const [id, g] of Object.entries(groups)) merge(g, id);
   const lifted = []; groups.chassis.children.forEach((m) => { if (m.userData.lift) lifted.push([m, m.position.y]); });
   const rover = {
-    root, groups, ids: Object.keys(APART),
+    root, groups, anchors, ids: Object.keys(APART),
     // steer in degrees, positive = left
     pose(steer, rolled) {
       const a = (steer * Math.PI) / 180;
@@ -149,4 +160,21 @@ export function buildRover(parts) {
   };
   rover.pose(0, 0);
   return rover;
+}
+
+// Joins the simple shapes of one part that share a material, so that the robot takes far fewer draw calls.
+function merge(group, id) {
+  const sets = new Map();
+  for (const m of [...group.children]) {
+    if (!m.isMesh || m.userData.lift || !/^(Box|RoundedBox|Cylinder|Tube)Geometry$/.test(m.geometry.type)) continue;
+    m.updateMatrix();
+    const g = (m.geometry.index ? m.geometry.toNonIndexed() : m.geometry.clone()).applyMatrix4(m.matrix);
+    for (const name of Object.keys(g.attributes)) if (name !== 'position' && name !== 'normal') g.deleteAttribute(name);
+    sets.set(m.material, [...(sets.get(m.material) ?? []), g]);
+    m.geometry.dispose(); group.remove(m);
+  }
+  for (const [material, list] of sets) {
+    const m = new THREE.Mesh(mergeGeometries(list), material);
+    m.castShadow = m.receiveShadow = true; m.userData.part = id; group.add(m);
+  }
 }

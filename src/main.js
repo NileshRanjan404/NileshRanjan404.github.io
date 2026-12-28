@@ -125,16 +125,20 @@ function start() {
   document.documentElement.addEventListener('pointerleave', () => { P.seen = -1e9; });
 
   const mark = $('#mark'), intro = $('.intro');
-  let last = performance.now(), gone = 0, skip = false;
+  let last = performance.now(), gone = 0, skip = false, used = last;
+  for (const e of ['pointermove', 'pointerdown', 'scroll', 'keydown', 'resize']) addEventListener(e, () => { used = performance.now(); }, { passive: true });
   function frame(now) {
     const dt = Math.min(0.05, (now - last) / 1000); last = now;
+    // With nobody there for a while, the dots slow down and stop, which saves battery.
+    const pace = Math.max(0, Math.min(1, 1 - (now - used - 45000) / 2000));
+    if (!pace) { requestAnimationFrame(frame); return; }
     const active = now - P.seen < (hover ? 60000 : 1400);
     P.on += ((active ? 1 : 0) - P.on) * ease(dt, 5);
     M.x += (P.x - M.x) * ease(dt, 16); M.y += (P.y - M.y) * ease(dt, 16); L.x += (P.x - L.x) * ease(dt, 4); L.y += (P.y - L.y) * ease(dt, 4);
     const sy = scrollY; eye[1] = -sy;
     shared.mouse = [M.x - W / 2, H / 2 - M.y - sy]; shared.slow = [L.x - W / 2, H / 2 - L.y - sy];
     shared.push = P.on * (still ? 0.35 : 1);
-    if (!still) { shared.time += dt; shared.build = Math.min(1, shared.build + dt / 1.9); shared.burst = Math.min(1, shared.burst + dt / 1.1); }
+    if (!still) { shared.time += dt * pace; shared.build = Math.min(1, shared.build + dt / 1.9); shared.burst = Math.min(1, shared.burst + dt / 1.1); }
     const nx = active ? (P.x / W) * 2 - 1 : still ? 0 : Math.sin(now / 1700) * 0.6, ny = active ? (P.y / H) * 2 - 1 : still ? 0 : Math.sin(now / 2300) * 0.35;
     tilt.x += (nx - tilt.x) * ease(dt, 4); tilt.y += (ny - tilt.y) * ease(dt, 4);
     const cx = Math.cos(tilt.y * 0.32) * scale, sx = Math.sin(tilt.y * 0.32) * scale, cy = Math.cos(tilt.x * 0.62), sn = Math.sin(tilt.x * 0.62);
@@ -162,7 +166,7 @@ document.addEventListener('pointerover', (e) => document.body.classList.toggle('
 
 // The 3D scenes are a separate, larger file. It is fetched once the page itself is up.
 if (!document.body.classList.contains('flat')) {
-  const load = () => { const s = document.createElement('script'); s.src = 'assets/lab.js?v=3'; s.onerror = () => document.body.classList.add('flat'); document.body.append(s); };
+  const load = () => { const s = document.createElement('script'); s.src = 'assets/lab.js?v=7'; s.onerror = () => document.body.classList.add('flat'); document.body.append(s); };
   if (document.readyState === 'complete') load(); else addEventListener('load', load);
 }
 

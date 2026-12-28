@@ -7,7 +7,7 @@ Live at https://nileshranjan404.github.io/
 ## What is where
 
 - `index.html`, `assets/site.css`: the page. It reads fine without JavaScript or WebGL.
-- `src/main.js`, `src/ui.js`: the dot background, project windows and diagrams.
+- `src/main.js`, `src/ui.js`: the dot background, project case studies and diagrams.
 - `src/lab.js`, `src/scenes/`, `src/lib/`, `src/models/`: the 3D scenes. All scenes share one renderer and pause when off screen.
 - `src/sim/`: the planner, ball tracker and room, with no graphics in them. The planner and tracker are ported from my [robot's code](https://github.com/NileshRanjan404/obstacle-avoidance-target-following) and use its settings. The rooms, boxes and sensor readings are simulated.
 - `tools/build_robot_model.py`: makes `assets/models/robot.glb` from the robot's CAD files. The plates, clamps, wheels, servo and steering come from the CAD. The electronics are simple stand-ins drawn in `src/models/rover.js`.

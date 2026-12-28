@@ -5,7 +5,7 @@ export function startUi() {
   document.documentElement.classList.add('js');
 
   // Project details open as dialogs with their own address, so they can be linked to and the Back button closes them.
-  const dialogs = $$('dialog');
+  const dialogs = $$('dialog'), tabs = $$('[role=tab]');
   let came = null, pushed = false;
   const show = () => {
     const want = dialogs.find((d) => `#${d.id}` === location.hash);
@@ -20,6 +20,8 @@ export function startUi() {
   document.addEventListener('click', (e) => {
     const a = e.target.closest('a[href^="#"]');
     if (!a) return;
+    const tab = tabs.find((t) => `#${t.getAttribute('aria-controls')}` === a.hash);
+    if (tab) pick(tab);
     if (dialogs.some((d) => `#${d.id}` === a.getAttribute('href'))) {
       e.preventDefault(); came = a; history.pushState(null, '', a.getAttribute('href')); pushed = true; show();
     } else if (a.closest('dialog')) { came = null; pushed = false; document.body.style.overflow = ''; a.closest('dialog').close(); }
@@ -34,14 +36,13 @@ export function startUi() {
   show();
 
   // Diagrams
-  const tabs = $$('[role=tab]');
-  for (const flow of $$('.flow')) {
+  for (const flow of $$('.flow, .cycle')) {
     const out = document.createElement('p'); out.className = 'explain'; out.setAttribute('aria-live', 'polite'); flow.append(out);
     const steps = $$('li button', flow);
     const open = (b) => {
       steps.forEach((x) => x.setAttribute('aria-expanded', x === b));
       const title = document.createElement('b'); title.textContent = $('b', b).textContent;
-      out.replaceChildren(title, b.nextElementSibling.textContent);
+      out.replaceChildren(title, ...[...b.nextElementSibling.childNodes].map((n) => n.cloneNode(true)));
     };
     steps.forEach((b) => b.addEventListener('click', () => open(b)));
     open(steps[0]);
@@ -52,7 +53,7 @@ export function startUi() {
   };
   tabs.forEach((t, i) => {
     t.addEventListener('click', () => pick(t));
-    t.addEventListener('keydown', (e) => { if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') pick(tabs[(i + 1) % tabs.length], true); });
+    t.addEventListener('keydown', (e) => { const step = { ArrowRight: 1, ArrowLeft: tabs.length - 1 }[e.key]; if (step) pick(tabs[(i + step) % tabs.length], true); });
   });
   pick(tabs[0]);
 
@@ -61,6 +62,8 @@ export function startUi() {
   const io = new IntersectionObserver((entries) => {
     for (const e of entries) seen.set(e.target.id, e.isIntersecting);
     const now = menu.filter((a) => seen.get(a.hash.slice(1))).at(-1);
+    const strip = menu[0].parentElement;                // on phones the menu scrolls sideways, so keep the current item in view
+    if (now && strip.scrollWidth > strip.clientWidth) strip.scrollTo({ left: now.offsetLeft - strip.offsetLeft - 20 });
     menu.forEach((a) => (a === now ? a.setAttribute('aria-current', 'true') : a.removeAttribute('aria-current')));
   }, { rootMargin: '-45% 0px -50% 0px' });
   menu.forEach((a) => { const s = $(a.hash); if (s) io.observe(s); });

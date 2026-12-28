@@ -1,7 +1,7 @@
 // A small version of ball_detector.py: a yellow threshold in HSV, then the biggest round blob.
 // px is RGBA, bottom row first (as WebGL returns it). Same colour range as the robot: H 20-35 (of 180), S and V over 100 (of 255).
-export function findBall(px, w, h) {
-  const mask = new Uint8Array(w * h);
+export function findBall(px, w, h, mask = new Uint8Array(w * h)) {
+  mask.fill(0);
   for (let i = 0, p = 0; i < mask.length; i++, p += 4) {
     const r = px[p], g = px[p + 1], b = px[p + 2], v = Math.max(r, g, b), d = v - Math.min(r, g, b);
     if (v < 100 || (d * 255) / v < 100 || v !== r) continue;

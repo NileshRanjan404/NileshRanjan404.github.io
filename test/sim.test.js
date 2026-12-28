@@ -5,6 +5,7 @@ import { ROBOT, PLAN } from '../src/sim/config.js';
 import { plan, candidates, arcPose } from '../src/sim/planner.js';
 import { BallTracker } from '../src/sim/tracker.js';
 import { AvoidSim, MAX_BOXES } from '../src/sim/avoid.js';
+import { explain, scores } from '../src/sim/explain.js';
 import { FollowSim, projectBall, blobToPoint } from '../src/sim/follow.js';
 
 const DT = 1 / 60;
@@ -99,4 +100,14 @@ test('the planner runs 20 times a second at any frame rate', () => {
     for (let i = 0; i < fps * 10; i++) sim.step(1 / fps);
     assert.ok(Math.abs(n - 200) <= 2, `${n / 10} Hz at ${fps} frames a second`);
   }
+});
+
+test('the planner\'s decision is explained from its own numbers', () => {
+  const clear = plan([], [2, 0], PLAN.maxSpeed);
+  assert.match(explain(clear, 'DRIVE'), /aimed at the target has room/);
+  assert.equal(Math.max(...scores(clear)), scores(clear)[clear.best]);
+  const box = []; for (let y = -0.25; y <= -0.12; y += 0.03) box.push(0.4, y);
+  const blocked = plan(box, [2, 0], PLAN.maxSpeed);
+  assert.ok(blocked.arcs[17].rejected); assert.match(explain(blocked, 'DRIVE'), /would hit something .*, so it steers .* right/);
+  for (const a of clear.arcs) assert.ok(Math.abs(Object.values(a.why).reduce((x, y) => x + y) - a.cost) < 1e-9);
 });

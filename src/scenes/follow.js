@@ -13,6 +13,7 @@ const VW = 320, VH = 240;
 
 export class FollowScene {
   constructor(host, cad, view, onChange) {
+    this.mask = new Uint8Array(VW * VH); this.showMask = false;
     this.sim = new FollowSim(); this.sim.enabled = !still; this.rolled = 0; this.clock = 0; this.onChange = onChange; this.view = view.getContext('2d'); view.width = VW; view.height = VH;
     const s = (this.stage = new Stage(host, {
       from: [-8, 40, 42], target: [0, 0, 2], fov: 30, min: 9, max: 130, floor: 0, light: 0.62,
@@ -65,16 +66,28 @@ export class FollowScene {
     sim.step(dt); this.rolled += car.v * 10 * dt; this.clock += dt;
     place(this.rover.root, car.x, car.y, car.yaw); this.rover.pose(car.steer, this.rolled); place(this.wedge, car.x, car.y, car.yaw);
     place(this.ball, ...sim.ball, 0, 0.35); place(this.handle, ...sim.ball, 0, 0.6); place(this.halo, ...sim.ball);
-    const known = sim.tracker.x && sim.enabled && sim.tracker.age(sim.t) < 5 ? sim.tracker.position(sim.t) : null;
+    const known = this.estimate()?.at;
     this.guess.visible = !!known; if (known) place(this.guess, ...known, 0, 0.03);
     this.curves.set(car, sim.plan);
     return sim.enabled || car.v > 0.001;
+  }
+  // What is left of the picture after the colour threshold: white where the detector sees yellow.
+  drawMask() {
+    const img = (this.maskImage ??= this.view.createImageData(VW, VH)), d = new Uint32Array(img.data.buffer);
+    for (let y = 0; y < VH; y++) for (let x = 0; x < VW; x++) d[(VH - 1 - y) * VW + x] = this.mask[y * VW + x] ? 0xffffffff : 0xff1a120c;
+    this.view.putImageData(img, 0, 0);
+  }
+  // Where the tracker thinks the ball is, and how far off that is in centimetres.
+  estimate() {
+    const { sim } = this, at = sim.enabled && sim.tracker.x && sim.tracker.age(sim.t) < 5 ? sim.tracker.position(sim.t) : null;
+    return at && { at, error: Math.hypot(at[0] - sim.ball[0], at[1] - sim.ball[1]) * 100 };
   }
   // The robot's camera: rendered 15 times a second, searched for yellow, then drawn with the result.
   look() {
     if (this.clock < 1 / 15 && !this.first) return;
     this.first = false; this.clock = 0; this.eye.updateWorldMatrix(true, false);
-    const px = snapshot(this.stage.scene, this.eye, VW, VH, this.view), found = findBall(px, VW, VH), g = this.view;
+    const px = snapshot(this.stage.scene, this.eye, VW, VH, this.view), found = findBall(px, VW, VH, this.mask), g = this.view;
+    if (this.showMask) this.drawMask();
     this.sim.see(found && { u: found.u * (ROBOT.imageW / VW), r: found.r * (ROBOT.imageW / VW) });
     g.strokeStyle = '#ffffff55'; g.lineWidth = 1; g.beginPath(); g.moveTo(VW / 2, 0); g.lineTo(VW / 2, VH); g.stroke();
     g.font = '600 15px -apple-system, "Segoe UI", sans-serif'; g.fillStyle = found ? '#6fd3a2' : '#ff8b7a';

@@ -2,11 +2,12 @@
 import * as THREE from 'three';
 import { Stage, still } from '../lib/stage.js';
 import { buildRover } from '../models/rover.js';
+import { Spots } from '../lib/spots.js';
 
 const caster = new THREE.Raycaster();
 
 export class Explorer {
-  constructor(host, cad, { onSelect, onHover, ...options }) {
+  constructor(host, cad, { onSelect, onHover, spots, ...options }) {
     const stage = (this.stage = new Stage(host, options));
     this.rover = buildRover(cad); stage.scene.add(this.rover.root);
     this.rover.root.position.x = -0.7;                 // turn about the middle, not the rear axle
@@ -14,6 +15,7 @@ export class Explorer {
     Object.assign(this, { onSelect, onHover, selected: null, hovered: null, hidden: new Set(), apart: 0, wanted: 0, time: 0, paint: {} });
     for (const id of this.rover.ids) this.paint[id] = [0, 0];
     stage.update = (dt) => this.update(dt);
+    if (spots) { this.spots = new Spots(spots.el, stage, spots.items, { anchor: (id) => this.rover.anchors[id], onPick: (id) => this.select(this.selected === id ? null : id), focusable: spots.focusable }); stage.after = () => this.spots.place(); }
 
     let down = null;
     stage.canvas.addEventListener('pointermove', (e) => {
@@ -51,7 +53,7 @@ export class Explorer {
   select(id, focus = true) {
     if (id && this.hidden.has(id)) this.toggle(id);
     this.selected = id; this.stage.dirty = true;
-    this.onSelect?.(id);
+    this.spots?.mark(id, this.hidden); this.onSelect?.(id);
     if (!focus) return;
     if (id) this.focus(id); else this.stage.goHome();
   }
@@ -67,7 +69,7 @@ export class Explorer {
   toggle(id) {
     if (this.hidden.has(id)) this.hidden.delete(id); else { this.hidden.add(id); if (this.selected === id) this.select(null, false); }
     this.rover.groups[id].visible = !this.hidden.has(id);
-    this.stage.dirty = true;
+    this.stage.dirty = true; this.spots?.mark(this.selected, this.hidden);
     return !this.hidden.has(id);
   }
   setApart(k) { this.wanted = k; this.stage.dirty = true; }
