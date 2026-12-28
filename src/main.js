@@ -162,7 +162,7 @@ document.addEventListener('pointerover', (e) => document.body.classList.toggle('
 
 // The 3D scenes are a separate, larger file. It is fetched once the page itself is up.
 if (!document.body.classList.contains('flat')) {
-  const load = () => { const s = document.createElement('script'); s.src = 'assets/lab.js?v=1'; s.onerror = () => document.body.classList.add('flat'); document.body.append(s); };
+  const load = () => { const s = document.createElement('script'); s.src = 'assets/lab.js?v=2'; s.onerror = () => document.body.classList.add('flat'); document.body.append(s); };
   if (document.readyState === 'complete') load(); else addEventListener('load', load);
 }
 

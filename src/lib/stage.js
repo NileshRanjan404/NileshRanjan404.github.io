@@ -3,10 +3,11 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { Quality } from './quality.js';
 
 export const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
-const stages = [];
-let renderer, env, quality = Math.min(devicePixelRatio, 2), slow = 0, fast = 0, last = 0, bufW = 1, bufH = 1, stale = false;
+const stages = [], quality = new Quality(Math.min(devicePixelRatio, 2));
+let renderer, env, last = 0, bufW = 1, bufH = 1, stale = false;
 
 export function initRenderer() {
   renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
@@ -33,13 +34,7 @@ function loop(now) {
   if (stale) { stale = false; stages.forEach((s) => s.resize()); }   // here, so the cleared canvas is redrawn in the same frame
   let drew = false;
   for (const s of visible) drew = s.frame(dt) || drew;
-  // Lower the resolution when frames are slow, and raise it again when there is room.
-  if (drew && gap < 250) {
-    if (gap > 26) { slow++; fast = 0; } else if (gap < 18) { fast++; slow = Math.max(0, slow - 1); }
-    const top = Math.min(devicePixelRatio, 2);
-    if (slow > 24 && quality > 0.6) { quality = Math.max(0.6, quality * 0.8); slow = 0; stale = true; }
-    if (fast > 400 && quality < top) { quality = Math.min(top, quality * 1.2); fast = 0; stale = true; }
-  }
+  if (drew && quality.frame(gap)) stale = true;
 }
 
 const smooth = (t) => t * t * (3 - 2 * t);
@@ -112,7 +107,7 @@ export class Stage {
 
   resize() {
     const w = this.host.clientWidth, h = this.host.clientHeight;
-    const W = Math.round(w * quality), H = Math.round(h * quality);
+    const W = Math.round(w * quality.value), H = Math.round(h * quality.value);
     if (!W || !H) { this.w = this.h = 0; return; }
     if (W === this.w && H === this.h && this.canvas.width === W) { this.onResize?.(w, h); this.camera.updateProjectionMatrix(); this.dirty = true; return; }
     this.w = W; this.h = H;
