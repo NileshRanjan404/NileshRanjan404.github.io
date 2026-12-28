@@ -91,3 +91,12 @@ test('following: reaches a still ball, stops about 30 cm away, follows it when i
   sim.enabled = false; run(1);
   assert.equal(sim.mode, 'STOPPED'); assert.ok(sim.car.v < 0.01);
 });
+
+test('the planner runs 20 times a second at any frame rate', () => {
+  for (const fps of [30, 50, 60, 120]) {
+    const sim = new AvoidSim(), think = sim.think.bind(sim);
+    let n = 0; sim.think = () => { n++; think(); };
+    for (let i = 0; i < fps * 10; i++) sim.step(1 / fps);
+    assert.ok(Math.abs(n - 200) <= 2, `${n / 10} Hz at ${fps} frames a second`);
+  }
+});

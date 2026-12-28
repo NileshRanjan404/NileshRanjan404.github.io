@@ -98,7 +98,7 @@ export class FollowSim {
   set(mode, speed, steer, p = { arcs: [], best: -1 }) { this.mode = mode; this.command = [speed, steer]; this.plan = p; }
   step(dt) {
     this.t += dt;
-    if (this.t >= this.next) { this.next = this.t + 1 / PLAN.rate - 1e-6; this.think(); }
+    if (this.t >= this.next) { this.next = Math.max(this.next + 1 / PLAN.rate, this.t); this.think(); }
     this.car.step(dt, ...this.command);
   }
 }

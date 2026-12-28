@@ -41,8 +41,12 @@ export class AvoidSim {
     box.x = x; box.y = y;
     return true;
   }
-  // A spot on the car's current path, for the "Add a box" button.
+  // A spot on the car's current path, for the "Add a box" button. Spots that leave a way past come first.
   addBoxAhead() {
+    return this.boxAhead(true) || this.boxAhead(false);
+  }
+  boxAhead(wayPast) {
+    const { goal, laps, command } = this;
     const arc = this.plan.arcs[this.plan.best], steer = arc ? arc.steer : 0;
     for (const s of [0.95, 1.2, 0.75, 1.5, 0.6]) {
       const k = Math.tan((steer * Math.PI) / 180) / ROBOT.wheelbase, th = k * s;
@@ -51,7 +55,11 @@ export class AvoidSim {
       if (Math.abs(x) > this.room.halfX - 0.3 || Math.abs(y) > this.room.halfY - 0.3) continue;
       if (this.room.boxes.some((b) => Math.hypot(b.x - x, b.y - y) < 0.4)) continue;
       const box = this.addBox(x, y, this.car.yaw);
-      if (box) { this.think(); return box; }
+      if (!box) continue;
+      this.think();
+      if (!wayPast || this.mode !== 'BLOCKED') return box;
+      Object.assign(this, { goal, laps, command });
+      this.removeBox(box);
     }
     return null;
   }
@@ -76,7 +84,7 @@ export class AvoidSim {
   }
   step(dt) {
     this.t += dt;
-    if (this.t >= this.next) { this.next = this.t + 1 / PLAN.rate - 1e-6; this.think(); }
+    if (this.t >= this.next) { this.next = Math.max(this.next + 1 / PLAN.rate, this.t); this.think(); }
     this.car.step(dt, ...this.command);
   }
 }

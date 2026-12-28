@@ -3,7 +3,7 @@
   "type": "module",
   "scripts": {
     "build": "esbuild main=src/main.js play=src/play.js lab=src/lab.js --bundle --minify --outdir=assets",
-    "test": "node --test test/sim.test.js"
+    "test": "node --test test/*.test.js"
   },
   "devDependencies": {
     "esbuild": "0.28.2",
