@@ -42,7 +42,7 @@ async function hero(cad) {
     const side = w > 760;
     const tall = side && w / h < 1.35;                  // tablets: below the text instead
     if (side) stage.camera.setViewOffset(w, h, tall ? 0 : -w * 0.225, tall ? -h * 0.19 : h * 0.01, w, h); else stage.camera.clearViewOffset();
-    const k = side ? Math.max(tall ? 1.35 : 1.06, 1.62 / (w / h)) : 1.05;
+    const k = side ? Math.max(tall ? 1.35 : 1.06, 1.62 / (w / h), tall ? 0 : 1400 / w) : 1.05;
     stage.home.from.set(4.6, 2.35, 4.7).multiplyScalar(k);
     if (!stage.touched && !stage.tween) stage.camera.position.copy(stage.home.from);
   };
