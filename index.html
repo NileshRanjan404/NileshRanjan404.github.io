@@ -15,7 +15,7 @@
 <meta property="og:image:height" content="627">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="assets/robot.png">
-<link rel="stylesheet" href="assets/site.css?v=6">
+<link rel="stylesheet" href="assets/site.css?v=7">
 <link rel="preload" href="assets/models/robot.glb" as="fetch" crossorigin>
 <script type="application/ld+json">{"@context": "https://schema.org", "@type": "Person", "name": "Nilesh Ranjan Bharti", "url": "https://nileshranjan404.github.io/", "description": "Metallurgical Engineering student at IIT Bombay who builds robots", "affiliation": {"@type": "CollegeOrUniversity", "name": "Indian Institute of Technology Bombay"}, "knowsAbout": ["ROS 2", "Motion planning", "Robot perception", "State estimation", "Reinforcement learning"], "email": "mailto:25b2498@iitb.ac.in", "sameAs": ["https://github.com/NileshRanjan404", "https://www.linkedin.com/in/nilesh-ranjan-bharti-792163369/"]}</script>
 </head>
@@ -28,24 +28,22 @@
   <div><a href="#explorer">Robot</a><a href="#avoid">LiDAR</a><a href="#follow">Following</a><a href="#architecture">How it works</a><a href="#projects">Projects</a><a href="#about">About</a></div>
 </nav>
 <header class="hero" id="top">
-  <div id="hero3d" class="stage3d"><div id="hero-spots" class="spots"></div></div>
+  <div id="hero3d" class="stage3d"><div id="hero-spots" class="spots"></div><div id="places" class="spots places"></div></div>
   <div class="intro">
     <h1>Nilesh Ranjan Bharti</h1>
-    <p>I study Metallurgical Engineering at IIT Bombay and build robots. This one follows a ball.</p>
+    <p class="lead">I build robots. Explore how they work.</p>
+    <p>I study Metallurgical Engineering at IIT Bombay, with a minor in Electrical Engineering. The robot here follows a ball.</p>
     <div class="links">
-      <a class="button main" href="#explorer">Explore my robots</a>
+      <button type="button" class="main only3d" id="scan">Scan the lab</button>
+      <a class="button" href="#explorer">Explore my robots</a>
       <a class="button" href="#projects">View projects</a>
     </div>
     <p class="also"><a href="https://github.com/NileshRanjan404">GitHub</a><a href="https://www.linkedin.com/in/nilesh-ranjan-bharti-792163369/">LinkedIn</a><a href="mailto:25b2498@iitb.ac.in">Email</a><a href="play/">Drive my robot</a></p>
-    <dl>
-      <div><dt>obstacle planner<span>ball-following robot</span></dt><dd>20 Hz</dd></div>
-      <div><dt>Kalman filter<span>TerraROVER, simulated</span></dt><dd>35 Hz</dd></div>
-      <div><dt>target gap to ball<span>ball-following robot</span></dt><dd>30 cm</dd></div>
-    </dl>
   </div>
-  <div id="robot" role="img" aria-label="My ball-following robot, drawn in dots from a photo until the 3D model loads."></div>
-  <div class="only3d hero-tools"><div class="tools-3d"><button type="button" data-do="in" aria-label="Zoom in">+</button><button type="button" data-do="out" aria-label="Zoom out">−</button><button type="button" data-do="home">Reset view</button></div><p><b>Interactive 3D</b>Drag to turn it. Click a part to see what it does.</p></div>
-  <p id="hero-load" class="only3d load" role="status">Loading the 3D robot<i></i></p>
+  <div id="robot" role="img" aria-label="My ball-following robot standing in the laboratory."></div>
+  <button type="button" class="only3d" id="skip-intro">Skip intro</button>
+  <div class="only3d hero-tools"><p>The robot is built from its CAD files. The lab is imagined.</p><div class="tools-3d"><button type="button" id="tour" class="main" hidden>Take the tour</button><button type="button" data-do="in" aria-label="Zoom in">+</button><button type="button" data-do="out" aria-label="Zoom out">−</button><button type="button" data-do="home">Reset view</button><button type="button" id="replay">Replay intro</button></div></div>
+  <p id="hero-load" class="only3d load" role="status"><i></i>Powering up the lab</p>
   <aside id="hero-part" class="panel" aria-live="polite" hidden></aside>
 </header>
 <main id="main">
@@ -242,10 +240,10 @@
       <p class="go"><a href="#rover-arm" aria-label="Case study: Rover navigation and arm control">Case study</a><a href="https://github.com/NileshRanjan404/SLAM-and-Manipulation" aria-label="Rover navigation and arm control code on GitHub">Code on GitHub</a></p>
     </article></div>
     <div class=""><article class="card">
-      <video src="assets/space-invaders.mp4" poster="assets/space-invaders.jpg" width="800" height="450" aria-label="The trained agent playing Space Invaders" muted loop playsinline preload="none"></video>
+      <video src="assets/space-invaders.mp4?v=2" poster="assets/space-invaders.jpg?v=2" width="800" height="450" aria-label="The trained agent playing Space Invaders" muted loop playsinline preload="none"></video>
       <p class="kind ai">Software / AI</p>
       <h3><a href="#space-invaders">Learning to play Space Invaders</a></h3>
-      <p>A DQN agent that learns from the screen. After 150,000 steps it averaged 261 points in training, against 142 for random play.</p>
+      <p>A DQN agent that learns from the screen. After a million steps it averages 684 points a game, against 152 for random play.</p>
       <p class="tools">PyTorch, Gymnasium, Python</p>
       <p class="go"><a href="#space-invaders" aria-label="Case study: Learning to play Space Invaders">Case study</a><a href="https://github.com/NileshRanjan404/deep-rl-space-invaders" aria-label="Learning to play Space Invaders code on GitHub">Code on GitHub</a></p>
     </article></div>
@@ -348,17 +346,17 @@ alive = 1.0 if (height &gt; 0.7 and abs(angle) &lt; 0.2) else 0.0</code></p></li
 </dialog>
 <dialog id="space-invaders" aria-labelledby="space-invaders-title">
   <button class="close" type="button" aria-label="Close">×</button>
-  <video src="assets/space-invaders.mp4" poster="assets/space-invaders.jpg" width="800" height="450" data-detail aria-label="The trained agent playing Space Invaders" muted loop playsinline controls preload="none"></video>
+  <video src="assets/space-invaders.mp4?v=2" poster="assets/space-invaders.jpg?v=2" width="800" height="450" data-detail aria-label="The trained agent playing Space Invaders" muted loop playsinline controls preload="none"></video>
   <div class="body">
     <p class="kind ai">Software / AI</p>
     <h2 id="space-invaders-title">Learning to play Space Invaders</h2>
     <p class="lead">An agent that starts with no idea what the game is and learns to play it from the screen.</p>
     <h3>The problem</h3><p>Learn to play an Atari game from its pixels alone, with no rules written in.</p>
-    <h3>How I approached it</h3><ul><li>The agent sees the last four frames in grey at 84 × 84 pixels, so it can tell which way things move.</li><li>Four copies of the game run at once and feed a memory of the last 50,000 steps. The agent learns from random samples of it.</li><li>It starts with fully random moves and drops to 2% over the first 15% of training.</li></ul>
+    <h3>How I approached it</h3><ul><li>The agent sees the last four frames in grey at 84 × 84 pixels, so it can tell which way things move.</li><li>Four copies of the game run at once and feed a memory of the last 100,000 steps. The agent learns from random samples of it.</li><li>It starts with fully random moves and drops to 1% over the first 10% of training.</li></ul>
     <h3>How it fits together</h3><ol class="path"><li><span>Four games</span></li><li><span>Last 4 frames</span></li><li><span>Neural network</span></li><li><span>Move or shoot</span></li><li><span>Score</span></li><li><span>Memory</span></li></ol>
-    <h3>Challenges and what I did</h3><dl class="fixes"><div><dt>One picture can’t show movement</dt><dd>The last four frames are stacked into one input.</dd></div><div><dt>Learning from only the latest frames is unstable</dt><dd>A replay buffer mixes old and new experience.</dd></div><div><dt>The agent acts too rarely</dt><dd>I found that two settings both repeat each action, so it acts once every 16 frames and not the usual 4. Fixing that is the first change for a longer run.</dd></div></dl>
-    <h3>Results</h3><p>After 150,000 steps, about 9 minutes on a Colab T4 GPU, it averaged 261 points a game over the last 100 training games. Random play averaged 142 over 300 games.</p><div class="figs"><figure><img src="assets/space-invaders-scores.jpg" width="1000" height="524" alt="Chart of the average score per game in the second half of training, between 228 and 269, above the random-play average of 142" loading="lazy"><figcaption>Chart of the average score per game in the second half of training, between 228 and 269, above the random-play average of 142</figcaption></figure></div>
-    <h3>Limits</h3><p>These are scores from training games with 2% random moves, not a separate evaluation, and 150,000 steps is a short run. Stable-Baselines3 provides the DQN itself. I set up the environment, chose the settings, and trained and tested the agent.</p>
+    <h3>Challenges and what I did</h3><dl class="fixes"><div><dt>One picture can’t show movement</dt><dd>The last four frames are stacked into one input.</dd></div><div><dt>Learning from only the latest frames is unstable</dt><dd>A replay buffer mixes old and new experience.</dd></div><div><dt>The first agent acted too rarely</dt><dd>Two settings both repeated each action, so it acted once every 16 frames and not the usual 4. I fixed that and trained again for longer.</dd></div></dl>
+    <h3>Results</h3><p>After 1,000,000 steps, 54 minutes on Google Colab, it averaged 684 points over 100 full games played after training. Random play averaged 152 over 300 games. My first version, trained for 150,000 steps, averaged 261 in its training games.</p><div class="figs"><figure><img src="assets/space-invaders-scores.jpg?v=2" width="1000" height="525" alt="Chart of the average score per game during one million training steps, rising from about 150 to 613, above the random-play average of 152" loading="lazy"><figcaption>Average score during training. The dashed line is random play.</figcaption></figure></div>
+    <h3>Limits</h3><p>This is one training run with one random seed, and a million steps is still short for this game. Stable-Baselines3 provides the DQN itself. I set up the environment, chose the settings, and trained and tested the agent.</p>
     <h3>Built with</h3><p>Python, PyTorch, Stable-Baselines3, Gymnasium</p>
     <p class="jump"><a class="button main" href="https://github.com/NileshRanjan404/deep-rl-space-invaders">Code on GitHub</a></p>
     <p class="turn"><a href="#rover-arm"><span>Previous</span>Rover navigation and arm control</a><a href="#object-seeking-robot"><span>Next</span>Object-seeking robot</a></p>
@@ -401,6 +399,6 @@ alive = 1.0 if (height &gt; 0.7 and abs(angle) &lt; 0.2) else 0.0</code></p></li
   </div>
 </dialog>
 <noscript><style>.only3d{display:none!important}</style></noscript>
-<script src="assets/main.js?v=13" defer></script>
+<script src="assets/main.js?v=14" defer></script>
 </body>
 </html>

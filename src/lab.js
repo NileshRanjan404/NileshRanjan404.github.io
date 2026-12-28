@@ -5,7 +5,8 @@ import { loadCad } from './models/rover.js';
 import { Explorer } from './scenes/explorer.js';
 import { AvoidScene } from './scenes/avoid.js';
 import { FollowScene } from './scenes/follow.js';
-import { beam } from './scenes/room.js';
+import { Spots } from './lib/spots.js';
+import { laboratory, PLACES } from './scenes/laboratory.js';
 import { explain, scores } from './sim/explain.js';
 
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -19,52 +20,121 @@ const hint = (id, e) => { tip.hidden = !id; if (id) { tip.textContent = name(id)
 
 const spotList = (ids, label) => ids.map((id) => ({ id, name: name(id), label }));
 
+// The hero is the laboratory itself: the robot on its turntable, and the stations around it.
+const HALL = 1;                                             // raise when the files in assets/lab change
 async function hero(cad) {
-  const host = $('#hero3d'), box = $('#hero-part');
+  const host = $('#hero3d'), box = $('#hero-part'), top = $('#top'), small = innerWidth < 760, title3d = $('.intro h1');
+  let lab = null;
+  const el = (tag, set) => Object.assign(document.createElement(tag), set);
+  const card = (title, sub, text, buttons) => {
+    const row = el('div', { className: 'row' });
+    row.append(...buttons.map(([label, act, cls = '']) => (typeof act === 'string'
+      ? el('a', { textContent: label, href: act, className: `button ${cls}` })
+      : el('button', { type: 'button', textContent: label, onclick: act, className: cls }))));
+    box.replaceChildren(el('h2', { textContent: title }), el('p', { className: 'model', textContent: sub }), el('p', { textContent: text }), row);
+    box.hidden = false;
+  };
   const ex = new Explorer(host, cad, {
-    from: [4.6, 2.35, 4.7], target: [0.05, 0.62, 0], fov: 30, min: 3, max: 13, floor: 9,
-    label: '3D model of my robot. Arrow keys turn it, plus and minus zoom, N selects the next part.',
-    onHover: hint, spots: { el: $('#hero-spots'), items: spotList(['lidar', 'camera', 'pi', 'steering'], true), focusable: true },
+    from: [-1.9, 1.75, 8.1], target: [0, 0.95, 0], fov: 31, min: 3.4, max: 11.5, floor: 0,
+    label: 'My robot in a 3D laboratory. Arrow keys turn the view, plus and minus zoom, N selects the next part of the robot.',
+    onHover: hint, spots: { el: $('#hero-spots'), items: spotList(['lidar', 'camera', 'pi', 'steering'], false), focusable: true },
     onSelect: (id) => {
-      box.hidden = !id;
+      top.classList.toggle('busy', !!id); box.hidden = !id;
       if (!id) return;
-      const li = part(id), h = document.createElement('h2'), row = document.createElement('div'), more = document.createElement('button'), shut = document.createElement('button');
-      h.textContent = name(id); row.className = 'row'; more.textContent = 'Take it apart'; shut.textContent = 'Close'; more.className = 'main';
-      const model = document.createElement('p'); model.className = 'model'; model.textContent = $('.pick span', li).textContent;
-      more.onclick = () => { $('#explorer').scrollIntoView(); pending = id; window.explorer?.select(id); };
-      shut.onclick = () => ex.select(null);
-      row.append(more, shut); box.replaceChildren(h, model, Object.assign(document.createElement('p'), { textContent: $$('.more dd', li)[1].textContent }), row);
+      const li = part(id);
+      card(name(id), $('.pick span', li).textContent, $$('.more dd', li)[1].textContent, [
+        ['Take it apart', () => { $('#explorer').scrollIntoView(); pending = id; window.explorer?.select(id); }, 'main'],
+        ['Close', () => ex.select(null)],
+      ]);
     },
   });
   const { stage } = ex;
+  stage.controls.maxPolarAngle = 1.55; stage.camera.far = 90;
   stage.onResize = (w, h) => {
-    // On wide screens the robot sits to the right of the text.
-    const side = w > 760;
-    const tall = side && w / h < 1.35;                  // tablets: below the text instead
-    if (side) stage.camera.setViewOffset(w, h, tall ? 0 : -w * 0.225, tall ? -h * 0.19 : h * 0.01, w, h); else stage.camera.clearViewOffset();
-    const k = side ? Math.max(tall ? 1.35 : 1.06, 1.62 / (w / h), tall ? 0 : 1400 / w) : 1.05;
-    stage.home.from.set(4.6, 2.35, 4.7).multiplyScalar(k);
-    if (!stage.touched && !stage.tween) stage.camera.position.copy(stage.home.from);
+    // The robot stands right of the text, or under it on narrow screens.
+    const side = w > 760, tall = side && w / h < 1.25, c = stage.camera;
+    c.fov = side ? 31 : 40;
+    // At a station the text is away and the panel is on the right (below, on phones), so the picture moves over.
+    const m = lab?.shift ?? 0, mix = (a, b) => a + (b - a) * m;
+    c.setViewOffset(w, h, mix(side && !tall ? -w * 0.2 : 0, side ? w * 0.1 : 0), mix(side ? (tall ? -h * 0.2 : -h * 0.05) : -h * 0.14, side ? 0 : h * 0.12), w, h);
+    if (side) stage.home.from.set(-1.9, 1.75, 8.1).multiplyScalar(tall ? 1.3 : Math.max(1, 1.5 / (w / h)));
+    else stage.home.from.set(-2.6, 1.9, 7.6).multiplyScalar(1.05 * Math.max(1, 0.5 / (w / h)));
+    if (!stage.touched && !stage.tween && lab && !lab.place && lab.intro === null) stage.camera.position.copy(stage.home.from);
   };
-  // The LiDAR's beam sweeps over the floor around the robot.
-  const sweep = beam(6, 0.5); sweep.position.set(0.145, 0.01, 0); if (!still) stage.scene.add(sweep);
+  stage.resize();
+
+  const texts = {
+    bench: ['Electronics bench', 'The software side', 'How the robots sense, plan and steer, drawn from their real code.', '#architecture', 'Architecture'],
+    arena: ['Test arena', 'Browser simulation', 'Put boxes in the robot’s way and watch its planner choose between 18 paths, or drive it yourself.', '#avoid', 'Watch the planner', 'play/', 'Drive'],
+    control: ['Control room', 'About me', 'Who I am, what I study, and how to reach me.', '#about', 'Meet me'],
+  };
+  const project = (id) => {
+    const c = $(`#projects a[href="#${id}"]`).closest('.card');
+    return [$('h3', c).textContent, $('.kind', c).textContent, $('p:not(.kind):not(.tools):not(.go)', c)?.textContent ?? '', `#${id}`, 'Case study'];
+  };
+  const info = Object.fromEntries(Object.keys(PLACES).map((id) => [id, texts[id] ?? project(id)]));
+  const anchors = Object.fromEntries(Object.entries(PLACES).map(([id, p]) => {
+    const o = new THREE.Object3D(); o.position.copy(p.at); o.updateMatrixWorld(); return [id, o];
+  }));
+  const marks = new Spots($('#places'), stage, Object.keys(PLACES).map((id) => ({ id, name: info[id][0], label: true })), {
+    anchor: (id) => anchors[id], focusable: true, onPick: (id) => { if (ex.selected) ex.select(null); lab.go(id); },
+  });
+
+  lab = await laboratory(ex, 'assets/lab/', HALL, {
+    small,
+    onIntro: (k) => {
+      title3d.style.setProperty('--lit', `${k * 112 - 6}%`); top.classList.toggle('opening', k < 1);
+      if (k >= 1) sessionStorage.setItem('lab', '1');
+    },
+    onPlace: (id) => {
+      top.classList.toggle('away', !!id); marks.mark(id, new Set());
+      if (!id) { box.hidden = !ex.selected; return; }
+      const [title, sub, text, href, label, href2, label2] = info[id];
+      card(title, sub, text, [[label, href, 'main'], ...(href2 ? [[label2, href2]] : []), ['Next stop', () => { const all = Object.keys(PLACES); lab.go(all[(all.indexOf(id) + 1) % all.length]); }], ['Back', () => lab.leave()]]);
+    },
+    onScanned: () => { $('#tour').hidden = false; $('.hero-tools p').textContent = 'The dots show every surface the beam can reach. The real robot’s LiDAR reads only the bright flat line.'; },
+  });
+
   // The idle motion fades out when nobody has touched the page for a while, so the 3D stops using power.
-  let energy = 1, quiet = 0;
+  const parts = stage.update, start = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0);
+  let energy = 1, quiet = 0, turn = 0;
   for (const e of ['pointermove', 'pointerdown', 'scroll', 'keydown']) addEventListener(e, () => { quiet = 0; stage.dirty = true; }, { passive: true });
-  // Idle: a slow turn until the visitor takes over, a slight steer, and a drift with the scroll.
-  const start = stage.camera.position.clone(); let turn = 0, clock = 0;
-  ex.idle = (dt) => {
-    quiet += dt; energy = Math.max(0, Math.min(1, energy + (quiet > 45 ? -dt : dt) / 2)); stage.animate = energy > 0; dt *= energy;
-    clock += dt; sweep.rotation.y = clock * 1.9; ex.rover.pose(Math.sin(clock * 0.7) * 7, 0);
-    if (stage.touched || ex.selected || stage.tween) return;
-    turn += dt; start.copy(stage.home.from).applyAxisAngle(new THREE.Vector3(0, 1, 0), Math.sin(turn * 0.22) * 0.55 + scrollY * 0.0009);
-    stage.camera.position.copy(start); stage.camera.position.y += scrollY * 0.0016;
+  stage.update = (dt) => {
+    const a = parts(dt), b = lab.update(dt);
+    if (!still) {
+      quiet += dt; energy = Math.max(0, Math.min(1, energy + (quiet > 45 ? -dt : dt) / 2));
+      stage.animate = energy > 0 || lab.intro !== null;
+      if (!stage.touched && !ex.selected && !stage.tween && !lab.place && lab.intro === null) {
+        turn += dt * energy;
+        stage.camera.position.copy(start.copy(stage.home.from).applyAxisAngle(up, Math.sin(turn * 0.16) * 0.2 + scrollY * 0.0005));
+        stage.camera.position.y += scrollY * 0.0022;
+      }
+    }
+    top.classList.toggle('scanning', lab.scanTime != null);
+    for (const m of marks.items) m.b.classList.toggle('seen', lab.seen.has(m.id));
+    return a || b;
   };
-  stage.resize(); tools($('.hero-tools'), stage, { home: () => { ex.select(null); stage.touched = false; turn = 0; } });
-  await warm(stage);
-  window.hero = ex;
-  // Start further away and glide in.
-  if (!still && scrollY < 200) { const { from, target } = stage.home; stage.camera.position.copy(from).applyAxisAngle(new THREE.Vector3(0, 1, 0), 0.9).multiplyScalar(1.45); stage.look(from.clone(), target.clone(), 2.4); }
+  const after = stage.after;
+  // Markers behind the text would be unreadable, so they wait until the view turns.
+  const words = $('.intro');
+  stage.after = () => {
+    after?.(); marks.place();
+    if (lab.place || top.classList.contains('opening')) return;
+    const w = host.clientWidth, edge = w > 760 ? words.offsetLeft + words.offsetWidth - 40 : 0, base = w > 760 ? 0 : words.offsetHeight + 10;
+    for (const { b } of marks.items) { const [, x, y] = b.style.transform.match(/\(([-\d.]+)px, ?([-\d.]+)px/) ?? [0, 0, 0]; if (+x < edge || +y < base) b.style.visibility = 'hidden'; }
+  };
+
+  const fresh = () => { ex.select(null); lab.leave(); stage.touched = false; turn = 0; };
+  tools($('.hero-tools'), stage, { home: () => { fresh(); stage.goHome(); } });
+  $('#scan').addEventListener('click', () => { if (ex.selected) ex.select(null); box.hidden = true; $('#tour').hidden = true; lab.scan(); scrollTo({ top: 0, behavior: still ? 'auto' : 'smooth' }); });
+  $('#tour').addEventListener('click', () => { if (ex.selected) ex.select(null); lab.go(Object.keys(PLACES)[0]); });
+  $('#skip-intro').addEventListener('click', () => lab.finish());
+  $('#replay').addEventListener('click', () => { fresh(); lab.play(); });
+  stage.canvas.addEventListener('keydown', (e) => { if (e.key === 'Escape') { if (lab.intro !== null) lab.finish(); else lab.leave(); } });
+  await warm(stage); stage.resize();
+  window.hero = ex; window.lab = lab;
+  // The opening plays once per visit, and only when the top of the page is what the visitor sees.
+  if (still || scrollY > 300 || sessionStorage.getItem('lab') || location.hash.length > 1) lab.finish(); else lab.play();
   requestAnimationFrame(() => document.body.classList.add('ready'));
 }
 

@@ -7,6 +7,7 @@ import { Quality } from './quality.js';
 
 export const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const stages = [], quality = new Quality(Math.min(devicePixelRatio, 2));
+export const gl = () => renderer;
 let renderer, env, last = 0, bufW = 1, bufH = 1, stale = false;
 
 export function initRenderer() {
@@ -134,7 +135,7 @@ export class Stage {
   frame(dt) {
     if (this.tween) {
       const w = this.tween; w.t = Math.min(1, w.t + dt / w.seconds); const k = smooth(w.t);
-      this.camera.position.lerpVectors(w.a, w.b, k); this.controls.target.lerpVectors(w.c, w.d, k);
+      this.camera.position.lerpVectors(w.a, w.b, k); this.route?.(this.camera.position, k); this.controls.target.lerpVectors(w.c, w.d, k);
       if (w.t === 1) this.tween = null;
       this.dirty = true;
     }
@@ -148,7 +149,7 @@ export class Stage {
     return true;
   }
   draw() {
-    renderInto(this.scene, this.camera, this.w, this.h);
+    if (this.compose) this.compose(this.w, this.h); else renderInto(this.scene, this.camera, this.w, this.h);
     this.ctx.drawImage(renderer.domElement, 0, bufH - this.h, this.w, this.h, 0, 0, this.w, this.h);
     this.after?.();
   }
@@ -162,7 +163,7 @@ export class Stage {
   }
 }
 
-function renderInto(scene, camera, w, h) {
+export function renderInto(scene, camera, w, h) {
   if (w > bufW || h > bufH) { bufW = Math.max(bufW, w); bufH = Math.max(bufH, h); renderer.setSize(bufW, bufH, false); }
   renderer.setViewport(0, 0, w, h); renderer.setScissor(0, 0, w, h);
   renderer.render(scene, camera);
