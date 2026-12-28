@@ -167,12 +167,24 @@ if (hover && !still) {
   }
 }
 
-// Clips load and play only while they are on screen. The button pauses them all.
-const clips = $$('video'), toggle = $('#clips'), shown = new Set();
-let playing = !still;
-const update = (v) => { if (playing && shown.has(v)) v.play().catch(() => {}); else v.pause(); };
+// One clip plays at a time, because two at once halve the frame rate of the effects in Chrome.
+// It is the clip under the cursor, or else the one nearest the middle of the screen.
+const clips = $$('video'), toggle = $('#clips');
+let playing = !still, over = null, wait;
+function update() {
+  const middle = innerHeight / 2;
+  const off = (v) => { const r = v.getBoundingClientRect(); return r.bottom < 40 || r.top > innerHeight - 40 ? Infinity : Math.abs(r.top + r.height / 2 - middle); };
+  const near = clips.map((v) => [off(v), v]).filter(([d]) => d < Infinity).sort((a, b) => a[0] - b[0])[0];
+  const pick = playing ? over ?? near?.[1] : null;
+  for (const v of clips) if (v !== pick) v.pause();
+  if (pick?.paused) pick.play().catch(() => {});
+}
+const later = () => { clearTimeout(wait); wait = setTimeout(update, 120); };
+addEventListener('scroll', later, { passive: true }); addEventListener('resize', later);
+if (hover) for (const c of $$('.card')) {
+  c.addEventListener('pointerenter', () => { over = c.querySelector('video'); update(); });
+  c.addEventListener('pointerleave', () => { over = null; });
+}
 const label = () => { toggle.textContent = playing ? 'Pause clips' : 'Play clips'; };
-const watch = new IntersectionObserver((list) => { for (const e of list) { shown[e.isIntersecting ? 'add' : 'delete'](e.target); update(e.target); } }, { threshold: 0.25 });
-clips.forEach((v) => watch.observe(v));
-toggle.addEventListener('click', () => { playing = !playing; label(); clips.forEach(update); });
-label(); toggle.hidden = false;
+toggle.addEventListener('click', () => { playing = !playing; label(); update(); });
+label(); toggle.hidden = false; update();
