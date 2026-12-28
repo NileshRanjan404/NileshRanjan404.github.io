@@ -1,5 +1,4 @@
-// Cursor effects: one dot field behind the whole page. World units are CSS pixels at z = 0.
-import * as T from 'three';
+// Cursor effects: one dot field behind the whole page, in plain WebGL. World units are CSS pixels at z = 0.
 import DOTS from './dots.js';
 
 const $ = (s) => document.querySelector(s), $$ = (s) => [...document.querySelectorAll(s)];
@@ -8,8 +7,9 @@ const hover = matchMedia('(hover: hover)').matches;
 const ease = (dt, k) => 1 - Math.exp(-dt * k);
 
 const vert = `
-uniform vec2 mouse, slow; uniform float time, px, build, burst, push, radius; uniform vec2 burstAt;
-attribute vec3 seed; attribute float size; varying float glow; varying float fade;
+precision highp float;
+uniform mat4 projection, model; uniform vec3 eye; uniform vec2 mouse, slow; uniform float time, px, build, burst, push, radius; uniform vec2 burstAt;
+attribute vec3 position, seed; attribute float size; varying float glow; varying float fade;
 void main() {
   vec3 p = position;
   #ifdef GROUND
@@ -20,10 +20,10 @@ void main() {
   #endif
   float b = clamp(build * 1.7 - seed.z * .7, 0., 1.); b = 1. - pow(1. - b, 3.);
   p += (seed - .5) * vec3(1500., 1000., 1300.) * (1. - b);
-  vec4 w = modelMatrix * vec4(p, 1.);
+  vec4 w = model * vec4(p, 1.);
   // meet the cursor where this dot appears on screen, whatever its depth
-  float persp = (cameraPosition.z - w.z) / cameraPosition.z;
-  vec2 m = cameraPosition.xy + (mouse - cameraPosition.xy) * persp, l = cameraPosition.xy + (slow - cameraPosition.xy) * persp;
+  float persp = (eye.z - w.z) / eye.z;
+  vec2 m = eye.xy + (mouse - eye.xy) * persp, l = eye.xy + (slow - eye.xy) * persp;
   float r = radius * persp;
   vec2 d = w.xy - m, e = w.xy - l;
   float a = exp(-dot(d, d) / (r * r)), c = exp(-dot(e, e) / (r * r * 1.7));
@@ -37,15 +37,16 @@ void main() {
   float ring = length(w.xy - burstAt) - burst * 1500., k = exp(-ring * ring / 5000.) * (1. - burst);
   w.xy += normalize(w.xy - burstAt + .001) * k * 60.; w.z += k * 130.;
   glow = clamp(a * 1.1 + c * .5 + k * 1.3, 0., 1.);
-  vec4 v = viewMatrix * w;
+  vec4 v = vec4(w.xyz - eye, 1.);
   fade = b;
   #ifdef GROUND
     fade *= smoothstep(-3300., -900., v.z);
   #endif
-  gl_Position = projectionMatrix * v;
-  gl_PointSize = size * px * (1. + glow * .75) * cameraPosition.z / -v.z;
+  gl_Position = projection * v;
+  gl_PointSize = size * px * (1. + glow * .75) * eye.z / -v.z;
 }`;
 const frag = `
+precision highp float;
 uniform vec3 base; uniform float alpha; varying float glow; varying float fade;
 void main() {
   float r = length(gl_PointCoord - .5); float s = smoothstep(.5, .36, r); if (s <= 0.) discard;
@@ -53,16 +54,42 @@ void main() {
 }`;
 
 function start() {
-  const renderer = new T.WebGLRenderer({ canvas: $('#field'), antialias: false, alpha: true });
-  const dpr = Math.min(devicePixelRatio, 2); renderer.setPixelRatio(dpr);
-  const scene = new T.Scene(), cam = new T.PerspectiveCamera(50, 1, 10, 6000);
-  const shared = { mouse: { value: new T.Vector2() }, slow: { value: new T.Vector2() }, time: { value: 0 }, px: { value: dpr }, build: { value: still ? 1 : 0 }, burst: { value: 1 }, burstAt: { value: new T.Vector2() }, push: { value: 0 } };
+  const canvas = $('#field'), gl = canvas.getContext('webgl', { antialias: false, depth: false });
+  if (!gl) throw new Error('WebGL is not available');
+  canvas.addEventListener('webglcontextlost', () => document.body.classList.add('flat'));
+  gl.enable(gl.BLEND); gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+  const dpr = Math.min(devicePixelRatio, 2), eye = [0, 0, 1], projection = new Float32Array(16);
+  const shared = { mouse: [0, 0], slow: [0, 0], time: 0, build: still ? 1 : 0, burst: 1, burstAt: [0, 0], push: 0 };
+  const identity = new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]);
 
-  function cloud(pos, size, base, alpha, radius, define) {
-    const n = pos.length / 3, g = new T.BufferGeometry(), seed = new Float32Array(n * 3).map(() => Math.random());
-    g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('seed', new T.BufferAttribute(seed, 3)); g.setAttribute('size', new T.Float32BufferAttribute(size, 1));
-    const o = new T.Points(g, new T.ShaderMaterial({ vertexShader: vert, fragmentShader: frag, transparent: true, depthWrite: false, depthTest: false, defines: define ? { [define]: 1 } : {}, uniforms: { ...shared, base: { value: new T.Color().setRGB(...base, T.LinearSRGBColorSpace) }, alpha: { value: alpha }, radius: { value: radius } } }));
-    o.frustumCulled = false; scene.add(o); return o;
+  function program(define) {
+    const p = gl.createProgram();
+    for (const [type, src] of [[gl.VERTEX_SHADER, `#define ${define}\n${vert}`], [gl.FRAGMENT_SHADER, frag]]) {
+      const sh = gl.createShader(type); gl.shaderSource(sh, src); gl.compileShader(sh); gl.attachShader(p, sh);
+      if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS) && !gl.isContextLost()) throw new Error(gl.getShaderInfoLog(sh));
+    }
+    ['position', 'seed', 'size'].forEach((name, i) => gl.bindAttribLocation(p, i, name)); gl.linkProgram(p);
+    const at = {}; for (let i = 0; i < gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS); i++) { const { name } = gl.getActiveUniform(p, i); at[name] = gl.getUniformLocation(p, name); }
+    return { p, at };
+  }
+  const programs = { ROBOT: program('ROBOT'), GROUND: program('GROUND'), DUST: program('DUST') };
+
+  function cloud(pos, size, base, alpha, radius, kind) {
+    const n = size.length, data = new Float32Array(n * 7), buffer = gl.createBuffer();
+    for (let i = 0; i < n; i++) data.set([pos[i * 3], pos[i * 3 + 1], pos[i * 3 + 2], Math.random(), Math.random(), Math.random(), size[i]], i * 7);
+    gl.bindBuffer(gl.ARRAY_BUFFER, buffer); gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW);
+    return { n, buffer, base, alpha, radius, px: dpr, model: identity, ...programs[kind] };
+  }
+
+  function draw(o) {
+    const { at } = o; gl.useProgram(o.p); gl.bindBuffer(gl.ARRAY_BUFFER, o.buffer);
+    [[3, 0], [3, 12], [1, 24]].forEach(([count, offset], i) => { gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, count, gl.FLOAT, false, 28, offset); });
+    gl.uniformMatrix4fv(at.projection, false, projection); gl.uniformMatrix4fv(at.model, false, o.model);
+    gl.uniform3fv(at.eye, eye); gl.uniform3fv(at.base, o.base);
+    for (const k of ['mouse', 'slow', 'burstAt']) gl.uniform2fv(at[k], shared[k]);
+    for (const k of ['time', 'build', 'burst', 'push']) gl.uniform1f(at[k] ?? null, shared[k]);
+    for (const k of ['alpha', 'radius', 'px']) gl.uniform1f(at[k], o[k]);
+    gl.drawArrays(gl.POINTS, 0, o.n);
   }
 
   // Robot: photo dots given depth, so it turns like a solid thing. Low parts sit nearer, the LiDAR further back.
@@ -71,16 +98,18 @@ function start() {
     const x = DOTS[i] - 277, y = 215 - DOTS[i + 1], v = DOTS[i + 2] / 99;
     rp.push(x, y, -y * 0.34 + 85 * Math.cos((x / 280) * 1.5) + v * 26 - 50); rs.push(0.9 + 4.6 * v ** 1.1);
   }
-  const robot = cloud(rp, rs, [0.86, 0.9, 0.96], 1, 74);
+  const robot = cloud(rp, rs, [0.86, 0.9, 0.96], 1, 74, 'ROBOT');
 
-  let W, H, page, dust, ground, home = new T.Vector3();
+  let W, H, page, dust, ground, home = [0, 0], scale = 1;
   function layout() {
     W = innerWidth; H = innerHeight; page = document.documentElement.scrollHeight;
-    renderer.setSize(W, H, false); cam.aspect = W / H; cam.position.z = H / 2 / Math.tan((25 * Math.PI) / 180); cam.updateProjectionMatrix();
-    const box = $('#robot').getBoundingClientRect(), k = Math.min(box.width / 600, box.height / 480);
-    home.set(box.left + box.width / 2 - W / 2, H / 2 - (box.top + scrollY + box.height / 2), 0); robot.scale.setScalar(k);
-    robot.material.uniforms.px = { value: dpr * k }; robot.material.uniforms.radius.value = 58 * k;
-    for (const o of [dust, ground]) if (o) { scene.remove(o); o.geometry.dispose(); o.material.dispose(); }
+    canvas.width = W * dpr; canvas.height = H * dpr; gl.viewport(0, 0, canvas.width, canvas.height);
+    const f = 1 / Math.tan((25 * Math.PI) / 180), near = 10, far = 6000; eye[2] = (H / 2) * f;
+    projection.set([(f * H) / W, 0, 0, 0, 0, f, 0, 0, 0, 0, (far + near) / (near - far), -1, 0, 0, (2 * far * near) / (near - far), 0]);
+    const box = $('#robot').getBoundingClientRect(), top = box.top + scrollY + box.height / 2;
+    scale = Math.min(box.width / 600, box.height / 480); home = [box.left + box.width / 2 - W / 2, H / 2 - top];
+    robot.px = dpr * scale; robot.radius = 58 * scale;
+    for (const o of [dust, ground]) if (o) gl.deleteBuffer(o.buffer);
     const hero = $('.hero').offsetHeight, gp = [], gs = [], dp = [], ds = [], step = W < 700 ? 36 : 42;
     for (let z = 260; z > -2400; z -= step) for (let x = -W * 0.62 - (260 - z) * 0.75; x < W * 0.62 + (260 - z) * 0.75; x += step) { gp.push(x, H / 2 - hero * 0.965, z); gs.push(3.1); }
     ground = cloud(gp, gs, [0.31, 0.46, 0.72], 0.85, 130, 'GROUND');
@@ -89,9 +118,9 @@ function start() {
   }
   layout(); let to; new ResizeObserver(() => { clearTimeout(to); to = setTimeout(layout, 120); }).observe(document.body); addEventListener('resize', layout);
 
-  const P = { x: W * 0.7, y: H * 0.4, seen: -1e9, on: 0 }, M = new T.Vector2(P.x, P.y), L = M.clone(), tilt = new T.Vector2();
-  addEventListener('pointermove', (e) => { if (P.on < 0.01) { M.set(e.clientX, e.clientY); L.copy(M); } P.x = e.clientX; P.y = e.clientY; P.seen = performance.now(); }, { passive: true });
-  addEventListener('pointerdown', (e) => { P.x = e.clientX; P.y = e.clientY; P.seen = performance.now(); if (!still) { shared.burst.value = 0; shared.burstAt.value.set(e.clientX - W / 2, H / 2 - e.clientY - scrollY); } }, { passive: true });
+  const P = { x: W * 0.7, y: H * 0.4, seen: -1e9, on: 0 }, M = { x: P.x, y: P.y }, L = { ...M }, tilt = { x: 0, y: 0 };
+  addEventListener('pointermove', (e) => { if (P.on < 0.01) { M.x = L.x = e.clientX; M.y = L.y = e.clientY; } P.x = e.clientX; P.y = e.clientY; P.seen = performance.now(); }, { passive: true });
+  addEventListener('pointerdown', (e) => { P.x = e.clientX; P.y = e.clientY; P.seen = performance.now(); if (!still) { shared.burst = 0; shared.burstAt = [e.clientX - W / 2, H / 2 - e.clientY - scrollY]; } }, { passive: true });
   document.documentElement.addEventListener('pointerleave', () => { P.seen = -1e9; });
 
   const mark = $('#mark'), intro = $('.intro');
@@ -101,21 +130,23 @@ function start() {
     const active = now - P.seen < (hover ? 60000 : 1400);
     P.on += ((active ? 1 : 0) - P.on) * ease(dt, 5);
     M.x += (P.x - M.x) * ease(dt, 16); M.y += (P.y - M.y) * ease(dt, 16); L.x += (P.x - L.x) * ease(dt, 4); L.y += (P.y - L.y) * ease(dt, 4);
-    const sy = scrollY; cam.position.y = -sy;
-    shared.mouse.value.set(M.x - W / 2, H / 2 - M.y - sy); shared.slow.value.set(L.x - W / 2, H / 2 - L.y - sy);
-    shared.push.value = P.on * (still ? 0.35 : 1);
-    if (!still) { shared.time.value += dt; shared.build.value = Math.min(1, shared.build.value + dt / 1.9); shared.burst.value = Math.min(1, shared.burst.value + dt / 1.1); }
+    const sy = scrollY; eye[1] = -sy;
+    shared.mouse = [M.x - W / 2, H / 2 - M.y - sy]; shared.slow = [L.x - W / 2, H / 2 - L.y - sy];
+    shared.push = P.on * (still ? 0.35 : 1);
+    if (!still) { shared.time += dt; shared.build = Math.min(1, shared.build + dt / 1.9); shared.burst = Math.min(1, shared.burst + dt / 1.1); }
     const nx = active ? (P.x / W) * 2 - 1 : still ? 0 : Math.sin(now / 1700) * 0.6, ny = active ? (P.y / H) * 2 - 1 : still ? 0 : Math.sin(now / 2300) * 0.35;
     tilt.x += (nx - tilt.x) * ease(dt, 4); tilt.y += (ny - tilt.y) * ease(dt, 4);
-    robot.rotation.set(tilt.y * 0.32, tilt.x * 0.62, 0); robot.position.set(home.x + tilt.x * 16, home.y - tilt.y * 10, 0);
-    cam.position.x = still ? 0 : tilt.x * 26;
+    const cx = Math.cos(tilt.y * 0.32) * scale, sx = Math.sin(tilt.y * 0.32) * scale, cy = Math.cos(tilt.x * 0.62), sn = Math.sin(tilt.x * 0.62);
+    robot.model = new Float32Array([cy * scale, sx * sn, -cx * sn, 0, 0, cx, sx, 0, sn * scale, -sx * cy, cx * cy, 0, home[0] + tilt.x * 16, home[1] - tilt.y * 10, 0, 1]);
+    eye[0] = still ? 0 : tilt.x * 26;
     if (hover) {
       mark.style.opacity = P.on; mark.style.transform = `translate(${M.x}px,${M.y}px) rotate(${(P.x - L.x) * 0.12}deg)`;
       if (!still) intro.style.transform = `perspective(1000px) rotateY(${tilt.x * 5}deg) rotateX(${-tilt.y * 4}deg) translate3d(${-tilt.x * 10}px,${-tilt.y * 7}px,0)`;
     }
-    renderer.render(scene, cam);
+    gl.clear(gl.COLOR_BUFFER_BIT); draw(ground); draw(dust); draw(robot);
+    requestAnimationFrame(frame);
   }
-  renderer.setAnimationLoop(frame);
+  requestAnimationFrame(frame);
 }
 
 try { start(); } catch (err) { console.error(err); document.body.classList.add('flat'); }
@@ -135,3 +166,13 @@ if (hover && !still) {
     b.addEventListener('pointerleave', () => { b.style.transform = ''; });
   }
 }
+
+// Clips load and play only while they are on screen. The button pauses them all.
+const clips = $$('video'), toggle = $('#clips'), shown = new Set();
+let playing = !still;
+const update = (v) => { if (playing && shown.has(v)) v.play().catch(() => {}); else v.pause(); };
+const label = () => { toggle.textContent = playing ? 'Pause clips' : 'Play clips'; };
+const watch = new IntersectionObserver((list) => { for (const e of list) { shown[e.isIntersecting ? 'add' : 'delete'](e.target); update(e.target); } }, { threshold: 0.25 });
+clips.forEach((v) => watch.observe(v));
+toggle.addEventListener('click', () => { playing = !playing; label(); clips.forEach(update); });
+label(); toggle.hidden = false;
