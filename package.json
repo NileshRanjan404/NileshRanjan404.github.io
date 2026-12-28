@@ -1,5 +1,5 @@
 {
   "private": true,
-  "scripts": { "build": "esbuild src/main.js --bundle --minify --outfile=assets/app.js" },
+  "scripts": { "build": "esbuild main=src/main.js play=src/play.js --bundle --minify --outdir=assets" },
   "devDependencies": { "esbuild": "0.28.2", "three": "0.188.0" }
 }

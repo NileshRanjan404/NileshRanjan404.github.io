@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Drive my robot</title>
+<meta name="description" content="Robotics projects by Nilesh Ranjan Bharti, IIT Bombay. Move your cursor and a 3D version of the ball-following robot chases it around obstacles.">
+<link rel="icon" href="../assets/robot.png">
+<style>
+:root{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:#0b0f17;color:#f3f7fc;font:17px/1.55 Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,Arial,sans-serif;overflow-x:clip}
+a{color:inherit}
+#stage{position:relative;height:min(100svh,1000px);min-height:560px;overflow:hidden;cursor:none}
+#scene{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:pan-y}
+.flat #scene,.flat .controls{display:none}
+.flat{background:#0b0f17 url(../assets/robot.png) right center/min(60%,560px) no-repeat;cursor:auto!important}
+.intro{position:absolute;left:max(5vw,20px);top:max(5vh,28px);max-width:440px;pointer-events:none;text-shadow:0 1px 14px #0b0f17}
+h1{margin:0 0 10px;font-size:clamp(30px,3.6vw,46px);line-height:1.06;letter-spacing:-.02em}
+.intro p{margin:0;color:#b9cde8}
+.controls{position:absolute;left:max(5vw,20px);right:20px;bottom:max(4vh,24px);display:flex;flex-wrap:wrap;gap:12px;align-items:center}
+button,.button{font:600 16px/1 inherit;font-family:inherit;min-height:46px;padding:0 20px;border-radius:10px;border:1px solid #4a648d;background:#151d2b;color:#f3f7fc;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center}
+button:hover,.button:hover{border-color:#ffd23f}
+button:first-child{background:#ffd23f;border-color:#ffd23f;color:#0b0f17}
+:focus-visible{outline:3px solid #ffd23f;outline-offset:3px}
+.riding .intro{opacity:0}
+main{max-width:1180px;margin:auto;padding:clamp(40px,6vw,80px) 20px}
+main>p{margin:0 0 28px;max-width:62ch;color:#b9cde8}
+@media(max-width:600px){.intro p{font-size:15px}button{padding:0 15px;font-size:15px}}
+</style>
+</head>
+<body>
+<section id="stage" aria-label="Interactive 3D scene: a small robot follows a yellow ball around boxes">
+  <canvas id="scene"></canvas>
+  <div class="intro">
+    <h1>Drive my robot</h1>
+    <p>Move the yellow ball and my robot will chase it, steer around the boxes and stop 30 cm away.</p>
+  </div>
+  <div class="controls">
+    <button id="box" type="button">Drop a box in its way</button>
+    <button id="ride" type="button" aria-pressed="false">Ride on the robot</button>
+  </div>
+</section>
+<main>
+  <p>This is a simplified model of my ball follower. The yellow line is the path it picked from 18 options, and the yellow dots are what its LiDAR sees. The real one runs ROS 2 on a Raspberry Pi 5.</p>
+  <a class="button" href="../">Back to my page</a>
+</main>
+<script src="../assets/play.js" defer></script>
+</body>
+</html>
