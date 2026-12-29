@@ -444,13 +444,3 @@ kbd{font:650 13px/1 inherit;font-family:inherit;display:inline-grid;place-items:
 #cursor:is(.down,.is-held) span{opacity:0}
 @media(prefers-reduced-motion:reduce){#cursor *{transition:none!important}}
 @media(max-width:900px){.callouts .left{justify-content:start;justify-items:start;text-align:left}.callouts button:not(.left){justify-content:end;justify-items:end;text-align:right}}
-/* Race my planner */
-#go-race{width:100%;margin-top:9px;padding:9px 8px;font-size:15px;font-weight:650;background:var(--accent);color:var(--bg);border-color:var(--accent)}
-#race{display:none;inset:0;pointer-events:none}.racing #hud #race{display:block}#race button{pointer-events:auto}.racing #chart,.racing .field-spots,.racing #skip-ride{display:none}.racing #tell{display:none}
-#race .clock{position:absolute;left:50%;translate:-50% 0;top:74px;margin:0;display:flex;align-items:center;gap:16px;background:#0f1520f0;border-radius:8px;padding:8px 10px 8px 18px;white-space:nowrap}
-#race .time{font-size:30px;font-weight:700;font-variant-numeric:tabular-nums;min-width:3.1ch;line-height:1.1}#race .gap{font-size:16px;font-weight:600;color:#ffa183;font-variant-numeric:tabular-nums;min-width:13.4em}#race .gap[data-ahead="1"]{color:var(--accent)}
-#race .count{position:absolute;left:0;right:0;top:24%;margin:0;text-align:center;font-size:clamp(90px,17vw,200px);font-weight:750;line-height:1;opacity:0}#race .count.pop{animation:pop .95s cubic-bezier(.2,.7,.3,1) both}@keyframes pop{0%{opacity:0;scale:1.25}18%{opacity:1;scale:1}65%{opacity:1}100%{opacity:0;scale:.94}}
-#race .end{display:none;position:absolute;left:50%;translate:-50% 0;bottom:26px;width:min(480px,calc(100vw - 28px));box-sizing:border-box;background:#0f1520f5;border-radius:10px;padding:20px 22px;pointer-events:auto}#race[data-state=end] .end{display:block}#race .end b{font-size:24px;line-height:1.2}#race .end p{margin:8px 0 16px;font-size:16px;line-height:1.5;color:#c3cfdf}#race .end div{display:flex;gap:10px}#race .end button{flex:1}
-@media(max-width:760px){#go-race{padding:8px 4px;font-size:13.5px}#race .clock{top:66px;gap:10px;padding:6px 8px 6px 14px}#race .time{font-size:24px}#race .gap{font-size:14px;min-width:11.6em}#race .end{bottom:14px;padding:16px 18px}#race .end b{font-size:21px}}
-@media(prefers-reduced-motion:reduce){#race .count.pop{animation:none;opacity:1}#race[data-state=go] .count,#race[data-state=end] .count{opacity:0}}
-#race[data-state=end]~#wheel{display:none}

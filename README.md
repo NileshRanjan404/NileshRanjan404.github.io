@@ -18,7 +18,6 @@ Live at https://nileshranjan404.github.io/
 - `src/scenes/walk.js`, `things.js`, `inspect.js`: walking in the lab, the things you can use there, and the labels, signals and guide lines on the robot.
 - `src/world/think.js`: one planner decision shown step by step, from the simulated scan to the chosen curve.
 - `src/show.js`: "The lab thinks" (`#/show`), a film of about half a minute made live from the start-up, the drive and one real planner decision.
-- `src/sim/course.js` and `src/world/race.js`: the course of the day, the planner's own run on it, and the race.
 - `src/world/campus.js` and `src/world/sky.js`: buildings, yards, cones and grass around the roads, and the evening sky.
 - `src/models/fittings.js`: the robot's bolts, connectors and cables, placed from photos.
 - `src/world/roadwork.js`: the test road outside: lamps, name gates, flood masts and the horizon.

@@ -111,17 +111,3 @@ test('the planner\'s decision is explained from its own numbers', () => {
   assert.ok(blocked.arcs[17].rejected); assert.match(explain(blocked, 'DRIVE'), /would hit something .*, so it steers .* right/);
   for (const a of clear.arcs) assert.ok(Math.abs(Object.values(a.why).reduce((x, y) => x + y) - a.cost) < 1e-9);
 });
-
-// ---- the race
-import { Car } from '../src/sim/world.js';
-import { today, course, touches, LENGTH, HALF, STEP } from '../src/sim/course.js';
-const finish = (job) => { let r; do r = job.next(); while (!r.done); return r.value; };
-test('the planner finishes the course of the day without touching a wall', () => {
-  for (const day of [20270101, 20270214, 20271231]) {
-    const { boxes, path } = finish(today(day)); assert.ok(path.at(-1)[0] >= LENGTH); assert.ok(path.length * STEP < 110);
-    for (const [x, y, yaw] of path) { const car = new Car(x, y, yaw); assert.equal(touches(car, boxes), false); }
-  }
-});
-test('a day always has the same course, and another day has another one', () => {
-  assert.deepEqual(course(5), course(5)); assert.notDeepEqual(course(5), course(6)); for (const b of course(9)) assert.ok(Math.abs(b.y) + b.hy <= HALF + 1e-9);
-});
