@@ -47,7 +47,21 @@ function mosaic({ x0, x1, z0, z1 }, cutsX, cutsZ) {
 
 const GLSL = /* glsl */`
   varying vec3 bP, bN, bL; varying vec2 bS; varying vec4 bT; varying float bR;
-  uniform sampler2D grain, range; uniform float wallZ, wallLevel, wallH, sight, beamAt, depthOn, clock; uniform vec3 wallColor; uniform vec4 eye, look;
+  uniform sampler2D grain, range; uniform float wallZ, wallLevel, wallH, sight, beamAt, depthOn, clock; uniform vec3 wallColor; uniform vec4 eye, look, body; uniform vec2 zero; uniform float lamps;
+  // The street lamps stand on a regular grid, so the nearest ones can be worked out instead of being real lights.
+  float bulb(vec3 at, vec3 P, vec3 n) { vec3 d = at - P; float q = dot(d, d), c = d.y / sqrt(q); return (max(dot(n, d) / sqrt(q), 0.) * .9 + .1) * smoothstep(.3, .8, c) * 46. / (q + 14.); }
+  float street(vec3 P, vec3 n) {
+    vec2 L = P.xz + zero; float e = 0., a = (clamp(floor(L.x / 176. + 2.), 0., 3.) - 1.5) * 176., s = clamp(floor((L.y - 49.) / 160. + .5), -3., 0.) * 160. + 49.;
+    float m = floor((L.y - 9.) / 20.), k = floor(L.x / 22.); vec2 near_ = vec2(fract((L.y - 9.) / 20.) > .5 ? 1. : -1., fract(L.x / 22.) > .5 ? 1. : -1.);
+    for (int i = 0; i < 2; i++) {
+      float u = m + float(i) * near_.x, w = k + float(i) * near_.y, z = u * 20. + 19., x = w * 22. + 11.;
+      if (z > -431. && z < 49.) e += bulb(vec3(a + (mod(u, 2.) < 1. ? 6.6 : -6.6), 7.2, z), vec3(L.x, P.y, L.y), n);
+      if (x > -264. && x < 264.) e += bulb(vec3(x, 7.2, s + (mod(w, 2.) < 1. ? 6.6 : -6.6)), vec3(L.x, P.y, L.y), n);
+    }
+    return e;
+  }
+  // The soft dark patch under the robot, where no light reaches.
+  float under(vec3 P) { if (body.w < .01) return 1.; vec2 q = P.xz - body.xy; float c = cos(body.z), s = sin(body.z); q = vec2(q.x * c - q.y * s, q.x * s + q.y * c); float d = length(max(abs(q - vec2(.75, 0.)) - vec2(1.15, .75), 0.)); return 1. - body.w * .82 * exp(-d * d * 2.2) * smoothstep(1.2, .1, abs(P.y - eye.y + 1.4)); }
   // Light from an endless glowing strip of height h standing on the ground (exact form factor), plus its mirror image.
   vec3 wallLight(vec3 P, vec3 n, vec3 v, vec3 base, float rough) {
     float dz = wallZ - P.z, d = max(abs(dz), .05), top = max(wallH - P.y, .1), s = inversesqrt(d * d + top * top);
@@ -58,11 +72,27 @@ const GLSL = /* glsl */`
     return wallColor * wallLevel * (base * e * 5. + hit * F * 1.5 / (1. + rough * 2.) * exp(-abs(t) * .006));
   }`;
 
+// The test road: worn asphalt with a dashed middle, edge lines, a mark every metre, and stop bars at the crossings.
+// bW is the place on the road: across, along, and which kind of piece it is (0 road, 1 crossing, 2 the way into a place).
+const ASPHALT = /* glsl */`
+  bool up = true; vec3 g1 = texture2D(grain, bP.xz * .035).rgb, g2 = texture2D(grain, bP.xz * .53 + .3).rgb, g3 = texture2D(grain, bP.xz * .17).rgb;
+  float px = fwidth(bW.x) + 1e-4, py = fwidth(bW.y) + 1e-4, x = abs(bW.x), worn = bW.z == 1. ? .4 : exp(-pow((x - 1.6) * 1.1, 2.));
+  #define BAND(v, w, p) (1. - smoothstep(w, w + p * 1.3, abs(v)))
+  float paint = 0., hot = 0., crack = smoothstep(.8, .86, g3.b * .6 + g2.g * .4) * .5;
+  if (bW.z < .5) {
+    paint = max(BAND(x - 5.35, .09, px), BAND(bW.x, .08, px) * BAND(fract(bW.y / 6.) * 6. - 3., 1.5, py));
+    paint = max(paint, BAND(fract(bW.y / 10. + .5) * 10. - 5., .06, py) * step(4.7, bW.x) * step(bW.x, 5.3));
+  } else if (bW.z > 1.5) { hot = max(BAND(x - 5.35, .12, px), BAND(fract((bW.y + x * .9) / 5.) * 5. - 2.5, .35, py * 1.6) * step(x, 1.9) * step(.0, bW.y)); }
+  else { vec2 e = 6. - abs(bW.xy); float m = min(e.x, e.y); paint = BAND(m - .55, .22, px) * step(min(x, abs(bW.y)), 4.6); }
+  float chip = smoothstep(.28, .5, g2.r * .55 + g3.g * .45); paint *= chip; hot *= chip;
+  diffuseColor.rgb = vec3(.034, .038, .046) * (.7 + .6 * g1.r) * (.7 + .6 * g2.g) * (1. - .28 * worn) * (1. - crack * .6);
+  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.5, .53, .57), paint * .8); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.62, .4, .03), hot * .85); paint = max(paint, hot);`;
+
 export class Blocks {
   constructor(scene, { area = { x0: -88, x1: 88, z0: -111, z1: 49 }, cutsX = [], cutsZ = [] } = {}) {
     Object.assign(this, mosaic(area, cutsX, cutsZ)); const n = (this.n = this.list.length);
     const range = new THREE.DataTexture(new Float32Array(360), 360, 1, THREE.RedFormat, THREE.FloatType); range.minFilter = range.magFilter = THREE.NearestFilter; range.needsUpdate = true;
-    this.u = { grain: { value: grainTexture() }, range: { value: range }, wallZ: { value: -90 }, wallLevel: { value: 0 }, wallH: { value: WALL }, wallColor: { value: YELLOW.clone() }, sight: { value: 0 }, beamAt: { value: 0 }, depthOn: { value: 0 }, clock: { value: 0 }, eye: { value: new THREE.Vector4() }, look: { value: new THREE.Vector4(1, 0, 0, 1) } };
+    this.u = { grain: { value: grainTexture() }, range: { value: range }, wallZ: { value: -90 }, wallLevel: { value: 0 }, wallH: { value: WALL }, wallColor: { value: YELLOW.clone() }, sight: { value: 0 }, beamAt: { value: 0 }, depthOn: { value: 0 }, clock: { value: 0 }, eye: { value: new THREE.Vector4() }, look: { value: new THREE.Vector4(1, 0, 0, 1) }, zero: { value: new THREE.Vector2() }, area: { value: new THREE.Vector2(0, -31) }, lamps: { value: 0 }, body: { value: new THREE.Vector4(0, 0, 0, 0) } };
     const g = blockGeometry(), size = new Float32Array(n * 3);
     this.list.forEach((b, i) => size.set([b.w - 0.07, b.d - 0.07, b.r], i * 3));
     g.setAttribute('size', new THREE.InstancedBufferAttribute(size, 3));
@@ -74,27 +104,31 @@ export class Blocks {
     this.c0 = new Float32Array(n * 4); this.c1 = new Float32Array(n * 4); this.span = 0; this.list.forEach((b, i) => this.move(i, -3));
   }
   // Adds block sizes, seams, wear, the wall's light and the robot's line of sight to a standard material.
-  dress(material, full) {
+  dress(material, full, road = false) {
     material.onBeforeCompile = (s) => {
       Object.assign(s.uniforms, this.u);
-      s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>
+      if (road) s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>
+        attribute vec3 way; varying vec3 bP, bN, bL, bW; varying vec2 bS; varying vec4 bT; varying float bR;`)
+        .replace('#include <begin_vertex>', `vec3 transformed = position; bL = vec3(0.); bP = (modelMatrix * vec4(position, 1.)).xyz; bN = vec3(0., 1., 0.); bS = vec2(1.); bT = vec4(0.); bR = 0.; bW = way;`);
+      else s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>
         attribute vec2 corner; attribute vec3 size; attribute vec4 tint; varying vec3 bP, bN, bL; varying vec2 bS; varying vec4 bT; varying float bR;`)
         .replace('#include <begin_vertex>', `vec3 transformed = position + vec3(corner.x * size.x * .5, 0., corner.y * size.y * .5);
         bL = transformed; bP = (modelMatrix * instanceMatrix * vec4(transformed, 1.)).xyz; bN = normal; bS = size.xy; bT = tint; bR = size.z;`);
       if (!full) return;
-      s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\n${GLSL}`)
-        .replace('#include <color_fragment>', `
+      s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\n${road ? 'varying vec3 bW;\n' : ''}${GLSL}`)
+        .replace('#include <color_fragment>', road ? ASPHALT : `
           bool up = bN.y > .9; vec2 q = up ? bP.xz : abs(bN.x) > abs(bN.z) ? bP.zy : bP.xy; vec3 g1 = texture2D(grain, q * .07 + bR).rgb, g2 = texture2D(grain, q * .41 + bR * 3.).rgb;
           diffuseColor.rgb = bT.rgb * (.62 + .5 * g1.r) * (.8 + .4 * g2.g);
           vec2 edge = bS * .5 - abs(bL.xz); float near_ = min(edge.x, edge.y), px = fwidth(near_), seam = 0.;
-          if (up && bR > .35) seam = 1. - smoothstep(.02, .02 + px * 1.4, abs(near_ - .34));
-          if (up && bR > .72) { float c = bR > .86 ? bL.x : bL.z; seam = max(seam, (1. - smoothstep(.02, .02 + fwidth(c) * 1.4, abs(c - (bR - .8) * 4.))) * step(.34, near_)); }
+          if (up && bR > .9) seam = 1. - smoothstep(.02, .02 + px * 1.4, abs(near_ - .34));
+          if (!up) { float c = fract(bL.y / 2.2) * 2.2; seam = (1. - smoothstep(.03, .03 + fwidth(bL.y) * 1.4, min(c, 2.2 - c))) * .8; }
           diffuseColor.rgb *= 1. - .62 * seam;`)
-        .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = clamp(roughness * (.55 + .75 * g1.g) + (g2.b - .5) * .25, .2, 1.);')
+        .replace('#include <roughnessmap_fragment>', road ? 'float roughnessFactor = clamp(.78 - .3 * worn - .12 * paint + (g2.g - .5) * .2, .3, 1.);' : 'float roughnessFactor = clamp(roughness * (.55 + .75 * g1.g) + (g2.b - .5) * .25, .2, 1.);')
         .replace('#include <opaque_fragment>', `
           vec3 v_ = normalize(cameraPosition - bP); vec3 n_ = normalize(bN + (up ? vec3((g2.r - .5) * .05, 0., (g2.g - .5) * .05) : vec3(0.)));
           float floor_ = up ? 1. : clamp(1. + bL.y * .07, .25, 1.);
           outgoingLight = outgoingLight * floor_ + wallLight(bP, n_, v_, diffuseColor.rgb, roughnessFactor) * floor_;
+          outgoingLight += vec3(.93, .96, 1.) * diffuseColor.rgb * street(bP, n_) * lamps * floor_; outgoingLight *= under(bP);
           if (sight > .001) {                               // only what the turning LiDAR can reach stays lit
             vec2 d = bP.xz - eye.xz; float r = length(d), a = atan(-d.y, d.x), far = texture2D(range, vec2(fract(a / 6.2831853), .5)).r;
             float seen = 1. - smoothstep(far + .25, far + .9, r), age = mod(beamAt - a, 6.2831853);
@@ -112,7 +146,7 @@ export class Blocks {
           if (bT.a > .01) { vec2 w = abs(bL.xz) - bS * .5 * .5; float in2 = up ? 1. - smoothstep(-.02, .02 + px, max(w.x, w.y)) : 0.; outgoingLight += wallColor * bT.a * in2 * (2.2 + .5 * sin(clock * 1.7 + bR * 40.)); }
           #include <opaque_fragment>`);
     };
-    material.customProgramCacheKey = () => `blocks${full}`;
+    material.customProgramCacheKey = () => `blocks${full}${road}`;
   }
   move(i, h) { this.h[i] = h; const b = this.list[i], a = this.mesh.instanceMatrix.array, o = i * 16; a[o + 12] = b.x; a[o + 13] = h; a[o + 14] = b.z; this.mesh.instanceMatrix.needsUpdate = true; }
   paint(i, r, g, b, glow = 0) { this.tint.set([r, g, b, glow], i * 4); this.tintAttr.needsUpdate = true; }
@@ -122,11 +156,11 @@ export class Blocks {
   h1busy(x, z) { const i = this.find(x, z); return this.busy ? this.h1[i] : this.h[i]; }
   // Moves the floor along: blocks that fall behind reappear in front. Returns the ones that moved.
   centre(x, z) {
-    const w = this.nx * CELL, d = this.nz * CELL, out = [];
+    const w = this.nx * CELL, d = this.nz * CELL, out = []; this.u.area.value.set(x, z);
     this.list.forEach((b, i) => { const kx = Math.round((x - b.x) / w), kz = Math.round((z - b.z) / d); if (kx || kz) { b.x += kx * w; b.z += kz * d; out.push(i); } }); return out;
   }
   // The land's zero point moved: everything keeps its place on screen.
-  shift(dx, dz) { this.list.forEach((b, i) => { b.x += dx; b.z += dz; this.move(i, this.h[i]); }); }
+  shift(dx, dz) { this.u.area.value.x += dx; this.u.area.value.y += dz; this.list.forEach((b, i) => { b.x += dx; b.z += dz; this.move(i, this.h[i]); }); }
   // Gives one block a new height and colour without disturbing the others.
   aim(i, [h, c, glow = 0], delay = 0) {
     if (!this.busy) { this.time = 0; this.span = 0.8; this.late.fill(-9); this.h0.set(this.h); this.h1.set(this.h); this.c0.set(this.tint); this.c1.set(this.tint); this.busy = true; }
@@ -148,7 +182,7 @@ export class Blocks {
       const b = this.list[i]; if (this.late[i] === Infinity && front !== null && (front === true || b.z > front)) this.late[i] = this.time + b.r * 0.22;
       const t = (this.time - this.late[i]) / this.span; if (t < 1) left++; else if (t > 1.5) continue; if (t <= 0) continue;
       const k = t >= 1 ? 1 : 1 + 2.1 * (t - 1) ** 3 + 1.1 * (t - 1) ** 2;                     // slightly past the mark, then back
-      this.move(i, this.h0[i] + (this.h1[i] - this.h0[i]) * k + (t < 1 ? Math.sin(t * Math.PI) * (0.5 + b.q * 1.6) : 0));
+      this.move(i, this.h0[i] + (this.h1[i] - this.h0[i]) * k + (t < 1 && this.c1[i * 4 + 3] >= 0 ? Math.sin(t * Math.PI) * (0.5 + b.q * 1.6) : 0));
       const c = Math.min(1, t * 2); for (let j = i * 4; j < i * 4 + 4; j++) this.tint[j] = this.c0[j] + (this.c1[j] - this.c0[j]) * c;
     }
     this.tintAttr.needsUpdate = true; if (!left) this.busy = false;

@@ -12,6 +12,6 @@ import { gallery } from './gallery.js';
 import { roam } from './roam.js';
 
 export async function facility(host, cad, { small, names, onArrive, onTell }) {
-  const F = new Field(host, { small, onChange: () => {} }); arena(F, cad); mars(F); armWorld(F); arcade(F); seeker(F); hopper(F); gallery(F); control(F, cad, (id) => { location.hash = `#/${id}`; });
+  const F = new Field(host, { small, onChange: () => {}, names }); arena(F, cad); mars(F); armWorld(F); arcade(F); seeker(F); hopper(F); gallery(F); control(F, cad, (id) => { location.hash = `#/${id}`; });
   for (const w of Object.values(F.worlds)) w.group.visible = true; roam(F, cad, { names, onArrive, onTell }); F.settle(0, 0); await warm(F.stage); void still; return F;
 }

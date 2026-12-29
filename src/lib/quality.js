@@ -16,7 +16,7 @@ export class Quality {
       this.before = 0;
       if (!helped) return true;
     }
-    if (mid > 26) {
+    if (mid > 20) {
       this.good = 0;
       if (this.value > 0.6 && !(this.held && mid < this.held * 1.4)) { this.before = mid; this.from = this.value; this.value = Math.max(0.6, this.value * 0.7); }
     } else if (mid < 18 && this.value < this.top && ++this.good > 40) {   // smooth for a long while: try more detail

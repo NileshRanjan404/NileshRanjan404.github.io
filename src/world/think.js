@@ -36,7 +36,7 @@ export class Think {
   get sweep() { return this.i === 0 ? ease(this.t / 1.9) : 1; }
 
   update(dt) {
-    const { sim } = this, { arcs, best } = sim.plan; this.t += dt * (still ? 1.6 : 1); const [, secs] = STAGES[this.i]; let k = 0, b = 0;
+    const { sim } = this, { arcs, best } = sim.plan; this.t += dt * (still ? 1.6 : this.pace ?? 1); const [, secs] = STAGES[this.i]; let k = 0, b = 0;
     arcs.forEach((a, n) => {
       const view = this.view(a, n), [px, py] = arcPose(0.205 + Math.max(0.05, a.rejected ? a.free + 0.1 : a.free), a.steer), [x, y] = sim.car.toWorld(px, py);
       if (a.rejected && view.verdict && this.i < 5) { const s = 0.42; this.hits.setMatrixAt(k++, this.m.compose(V(x * S, 0.12, -y * S), this.q.setFromAxisAngle(V(0, 1, 0), sim.car.yaw), V(s, 1, s))); }

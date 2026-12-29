@@ -21,14 +21,18 @@ export class Spots {
     for (const { id, b } of this.items) { b.classList.toggle('on', id === selected); b.hidden = hidden.has(id); }
     this.el.classList.toggle('picked', !!selected);
   }
+  // With `skip` or `top` set, dots that would only be in the way stay hidden. With `tidy`, no two names overlap.
   place() {
+    const taken = [];
     const { camera, host } = this.stage, w = host.clientWidth, h = host.clientHeight;
     camera.updateMatrixWorld();
     for (const { id, b } of this.items) {
       this.anchor(id).getWorldPosition(v).project(camera);
       const x = ((v.x + 1) / 2) * w, y = ((1 - v.y) / 2) * h;
       b.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px)`;
-      b.style.visibility = v.z < 1 && x > 8 && x < w - 8 && y > 8 && y < h - 8 ? '' : 'hidden';
+      const clash = this.tidy && taken.some(([a, c]) => Math.abs(a - x) < 150 && Math.abs(c - y) < 30), on = v.z < 1 && x > 8 && x < w - 8 && y > (this.top ?? 8) && y < h - 8 && !clash && !this.skip?.(id); if (on) taken.push([x, y]);
+      b.classList.toggle('left', x > w - 190);
+      b.style.visibility = on ? '' : 'hidden';
     }
   }
 }

@@ -5,7 +5,7 @@ import { std, mesh, rgb, shade, blend, step, Trail, noise } from './field.js';
 import { S, buildArm, solveIk, reachOf, L1, L2 } from '../models/arm.js';
 
 const FLOOR = rgb('#2b313c'), DARK = rgb('#161a22'), WARM = rgb('#ffbe2e');
-export const land = (x, z, b) => { const r = Math.hypot(x, z); if (r < 5.2) return [0, shade(FLOOR, 1.1), 0]; if (r < 31) return [-0.02 - b.r * 0.06, shade(FLOOR, 0.75 + b.q * 0.45), 0]; const ringN = Math.floor((r - 31) / 7); return [Math.min(17, (ringN + 1) * 2.3 + b.r * 1.2) * (z > 20 ? 0.35 : 1) + noise(x * 0.1, z * 0.1) * 1.5, shade(DARK, 0.8 + b.q * 0.8), b.q > 0.93 && b.w + b.d === 4 ? 0.7 : 0]; };
+export const land = (x, z, b) => { const r = Math.hypot(x, z); if (r < 5.2) return [0, shade(FLOOR, 1.1), 0]; if (r < 31) return [-0.02 - b.r * 0.06, shade(FLOOR, 0.75 + b.q * 0.45), 0]; const ringN = Math.floor((r - 31) / 7); return [Math.min(17, (ringN + 1) * 2.3 + b.r * 1.2) * (z > 20 ? 0.35 : 1) + noise(x * 0.1, z * 0.1) * 1.5, shade(DARK, 0.8 + b.q * 0.8), 0]; };
 
 
 export function armWorld(F) {

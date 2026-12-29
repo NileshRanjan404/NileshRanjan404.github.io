@@ -2,6 +2,7 @@
 export const PLACES = {
   robot: ['#/robot', 'Wake my robot', 'Its battery, computers, LiDAR and motor start one after another, and the lab lights up with them. Built from my own CAD files.'],
   'robot-apart': ['#/robot/apart', 'Take my robot apart', 'Ten parts come off along their own axes. Pick one to see its numbers and what it is joined to.'],
+  'lab-thinks': ['#/show', 'The lab thinks', 'In half a minute: my robot wakes up, drives out of the lab and picks one of 18 paths, using the same planning steps as the real one.'],
   arena: ['#/arena', 'Watch a robot think', 'Scan, generate, collision check, score, select, move: one decision of my 18-curve planner, slowed down so you can follow it.'],
   drive: ['#/drive', 'Drive my robot', 'Drive a 3D model of my robot between my projects, or let its own planner steer.'],
   'real-robot': ['#/real-robot', 'The real robot', 'Photos and films of the ball-following robot I built, next to its 3D model.'],

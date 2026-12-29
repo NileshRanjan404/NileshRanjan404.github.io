@@ -17,6 +17,8 @@ Live at https://nileshranjan404.github.io/
 - `tools/build_lab.py`, `tools/pack_lab.py`: model the laboratory in Blender, bake its lighting into `assets/lab/`, and shrink the result. Six lighting circuits share two pictures, so each one can be dimmed on its own.
 - `src/scenes/walk.js`, `things.js`, `inspect.js`: walking in the lab, the things you can use there, and the labels, signals and guide lines on the robot.
 - `src/world/think.js`: one planner decision shown step by step, from the simulated scan to the chosen curve.
+- `src/show.js`: "The lab thinks" (`#/show`), a film of about half a minute made live from the start-up, the drive and one real planner decision.
+- `src/world/roadwork.js`: the test road outside: lamps, name gates, flood masts and the horizon.
 - `src/lib/sound.js`: every sound is made in the browser, and all of it is off until you turn it on.
 - `play/`: an old address that now leads to the driving part.
 - `src/universe.js`: the addresses (`#/arena`, `#/terrarover` and so on), the panel with each place's controls, and the way between places.

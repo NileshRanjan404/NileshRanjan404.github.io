@@ -10,16 +10,18 @@ import { Cloud, Curves } from '../scenes/room.js';
 import { SKY, beacon, shade, step } from './field.js';
 import { MAP, PX, PZ, pad, placeAt, plot, route } from './land.js';
 
-const TURN = Math.PI * 2, REACH = 60, RANGE = 44, RAYS = 180, NIGHT = { ...SKY, fog: 0.0075, power: 1.9, hemi: 0.62, wall: 0.3, height: 13 };
+const TURN = Math.PI * 2, REACH = 60, RANGE = 44, RAYS = 180, NIGHT = { ...SKY, top: '#060a12', low: '#1c2a3f', fog: 0.0066, key: '#b9cdf5', power: 1.9, hemi: 0.72, wall: 0, height: 13 };
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 
 export function roam(F, cad, { names, onArrive, onTell }) {
   const group = new THREE.Group(), rover = buildRover(cad), B = F.blocks, { u } = B, car = new Car(0, 5.2, Math.PI / 2), ranges = new Float32Array(360).fill(RANGE); F.stage.scene.add(group); group.add(rover.root);
   const cloud = new Cloud(group, RAYS, { wall: [1, 0.76, 0.2], box: [1, 0.36, 0.2], fan: '#ffb91a', glow: 0.1 }), curves = new Curves(group), goal = beacon('#ffc21a', 1.2, 14); group.add(goal); goal.visible = false; cloud.spin.visible = false;
-  const lamp = new THREE.PointLight('#ffe2a8', 0, 34, 1.4); group.add(lamp);
+  const lamp = new THREE.PointLight('#e9f0ff', 0, 34, 1.4); group.add(lamp);
   const anchors = Object.fromEntries(Object.keys(MAP).map((id) => { const o = new THREE.Object3D(); group.add(o); return [id, o]; }));
   const R = { id: 'drive', group, car, keys: new Set(), auto: null, ride: null, y: 0, tell: '' }; let beam = 0, rolled = 0, tick = 0, scan = { points: [], hits: [] }, last = null, away = null, drag = 0, saved = 0, stuck = 0, back = null, tries = 0;
   R.spots = F.spots(Object.keys(MAP).map((id) => ({ id, name: names[id], label: true })), (id) => anchors[id], (id) => { location.hash = `#/${id}`; });
+  // Close to a place its own sign says the name, so the dot is only for the ones further off.
+  R.spots.top = 66; R.spots.tidy = true; R.spots.skip = (id) => { const p = anchors[id].position, d = Math.hypot(p.x - X(), p.z - Z()); return d < 130 || d > 320 || (id === 'control' && Math.abs(X()) < 30 && d > 190); };
   F.stage.controls.addEventListener('start', () => { drag = 2.5; });
 
   const X = () => car.x * 10, Z = () => -car.y * 10, top = (x, z) => B.h1busy(x, z), put = (x, z, yaw) => { car.x = x / 10; car.y = -z / 10; if (yaw != null) car.yaw = yaw; };
@@ -75,15 +77,15 @@ export function roam(F, cad, { names, onArrive, onTell }) {
 
   // ---- camera: behind the robot, swinging round unless the visitor is looking about
   const chase = (dt, snap) => {
-    const c = F.stage.camera, t = F.stage.controls.target, p = new THREE.Vector3(X(), R.y + 2.2, Z()), off = c.position.clone().sub(t), tall = F.stage.camera.aspect < 0.8, far = (R.ride ? 30 : 25) * (tall ? 1.35 : 1), high = R.ride ? 0.42 : 0.5; drag = Math.max(0, drag - dt);
+    const c = F.stage.camera, t = F.stage.controls.target, p = new THREE.Vector3(X(), R.y + 3.6, Z()), off = c.position.clone().sub(t), tall = F.stage.camera.aspect < 0.8, far = (R.ride ? 20 : 17) * (tall ? 1.35 : 1), high = R.ride ? 0.2 : 0.22; drag = Math.max(0, drag - dt);
     // Nothing may stand between the camera and the robot: come closer first, then climb.
-    const clear = (az, el, len) => { const sx = Math.sin(az), sz = Math.cos(az); let l = len, up = el; for (let d = 6; d < len; d += 2) if (top(p.x + sx * d, p.z + sz * d) + 1.2 > p.y + Math.tan(el) * d) { l = Math.max(15, d - 1); break; } for (let d = 6; d <= l; d += 1.5) up = Math.max(up, Math.min(1.15, Math.atan2(top(p.x + sx * d, p.z + sz * d) + 1.6 - p.y, d))); return [up, l]; };
+    const clear = (az, el, len) => { const sx = Math.sin(az), sz = Math.cos(az); let l = len, up = el; for (let d = 6; d < len; d += 2) if (top(p.x + sx * d, p.z + sz * d) + 1.2 > p.y + Math.tan(el) * d) { l = Math.max(12, d - 1); break; } for (let d = 6; d <= l; d += 1.5) up = Math.max(up, Math.min(1.15, Math.atan2(top(p.x + sx * d, p.z + sz * d) + 1.6 - p.y, d))); return [up, l]; };
     if (snap) { const az = Math.atan2(-Math.cos(car.yaw), Math.sin(car.yaw)), [el, l] = clear(az, Math.atan(high), far); R.el = el; R.len = l; t.copy(p); c.position.set(p.x + Math.sin(az) * Math.cos(el) * l, p.y + Math.sin(el) * l, p.z + Math.cos(az) * Math.cos(el) * l); return; }
     let az = Math.atan2(off.x, off.z), len = off.length(), el = Math.asin(Math.max(-1, Math.min(1, off.y / len))); if (!drag) { const want = Math.atan2(-Math.cos(car.yaw), Math.sin(car.yaw)), moving = R.ride ? 4 : Math.min(1, Math.abs(car.v) * 2) * 1.9; az += wrap(want - az) * (1 - Math.exp(-dt * (R.settling > 0 ? 3.5 : moving))); const [up, l] = clear(az, Math.atan(high), far); len += (l - len) * (1 - Math.exp(-dt * (l < len ? 7 : 2))); el += (up - el) * (1 - Math.exp(-dt * (up > el ? 7 : 2))); }
     R.settling = Math.max(0, (R.settling ?? 0) - dt); t.lerp(p, 1 - Math.exp(-dt * (R.ride ? 16 : R.settling > 0 ? 5 : 11))); c.position.set(t.x + Math.sin(az) * Math.cos(el) * len, t.y + Math.sin(el) * len, t.z + Math.cos(az) * Math.cos(el) * len);
   };
 
-  const pose = (dt) => { const [ax, ay] = car.toWorld(0.07, 0), h = still ? 1 : 1 - Math.exp(-dt * 12), g = Math.min(4, B.height(ax * 10, -ay * 10)); R.y += (Math.max(-6, g) - R.y) * h; rover.root.position.set(X(), Math.max(0, R.y) === R.y ? R.y : R.y, Z()); rover.root.rotation.y = car.yaw; rover.pose(car.steer, rolled); };
+  const pose = (dt) => { const [ax, ay] = car.toWorld(0.07, 0), h = still ? 1 : 1 - Math.exp(-dt * 12), q = B.height(ax * 10, -ay * 10), g = Math.abs(q) < 0.13 ? -0.04 : Math.min(4, q); u.body.value.set(X(), Z(), car.yaw, 1); R.y += (Math.max(-6, g) - R.y) * h; rover.root.position.set(X(), Math.max(0, R.y) === R.y ? R.y : R.y, Z()); rover.root.rotation.y = car.yaw; rover.pose(car.steer, rolled); };
   R.start = (from) => {
     const s = F.stage; if (from) { put(from.x, from.z, from.yaw); } car.v = 0; rover.root.visible = true; R.auto = null; last = null; R.keys.clear(); away = placeAt(...R.here()); R.settling = 1.6; drag = 0; s.controls.enabled = true; s.controls.minDistance = 9; s.controls.maxDistance = 70; s.controls.maxPolarAngle = 1.45; s.touched = true; R.spots.el.hidden = false; cloud.points.visible = true; R.cx = null; B.list.forEach((b) => { b.lit = true; }); u.sight.value = 0; place(); R.tellAll('');
   };
@@ -102,7 +104,7 @@ export function roam(F, cad, { names, onArrive, onTell }) {
     wake(); pose(dt); chase(dt); F.show(); R.bump = Math.max(0, (R.bump ?? 0) - dt * 3);
     if (!R.auto && (tick += dt) > 0.09) { tick = 0; look(); }
     if (!still) beam = (beam + dt * 6.5) % TURN; const facing = (((car.yaw + beam) % TURN) + TURN) % TURN, [ox, oy] = car.toWorld(ROBOT.laserX, 0); B.see(ox * 10, R.y + 1.4, -oy * 10, ranges, facing); u.sight.value += ((R.ride ? 0.12 : 0.4) - u.sight.value) * Math.min(1, dt * 3);
-    cloud.set(car, scan, R.y + 1.4); cloud.turn(car, beam, s.h * 0.3); cloud.spin.position.y = R.y + 1.4; if (last && R.auto) { curves.set(car, last); curves.mesh.position.y = R.y + 0.1; } else curves.mesh.visible = false; lamp.position.set(X(), R.y + 7, Z()); lamp.intensity = 60;
+    cloud.set(car, scan, R.y + 1.4); cloud.turn(car, beam, s.h * 0.15); cloud.spin.position.y = R.y + 1.4; if (last && R.auto) { curves.set(car, last); curves.mesh.position.y = R.y + 0.1; } else curves.mesh.visible = false; lamp.position.set(X(), R.y + 7, Z()); lamp.intensity = 60;
     // the sky belongs to the nearest place
     const w = id && F.worlds[id], near = w ? step(96, 40, Math.hypot(gx - MAP[id][0] * PX, gz - MAP[id][1] * PZ)) : 0; if (id !== R.zone) { F.fromSky = { ...F.sky }; R.zone = id; k0 = 0; } k0 = Math.min(1, k0 + dt / (R.ride ? 0.35 : 0.9)); const aim = near && w ? mixSky(NIGHT, { ...SKY, ...w.sky }, near) : NIGHT; F.follow(X(), Z()); F.paintSky(F.fromSky ?? NIGHT, aim, k0); if (k0 >= 1) F.fromSky = aim; u.wallZ.value += (Z() - 96 - u.wallZ.value) * (R.ride ? 1 : Math.min(1, dt * 3));
     // rolling onto a place's pad enters it
@@ -110,7 +112,7 @@ export function roam(F, cad, { names, onArrive, onTell }) {
     for (const [q, o] of Object.entries(F.worlds)) if (MAP[q] && o.group.visible && o.idle && Math.hypot(o.group.position.x - X(), o.group.position.z - Z()) < 150) o.idle(dt);
     if ((saved += dt) > 4) { saved = 0; F.chart.save(); } return true;
   };
-  const mixSky = (a, b, k) => { const c = new THREE.Color(), d = new THREE.Color(), hex = (q) => `#${c.set(a[q]).lerp(d.set(b[q]), k).getHexString()}`, o = { ...b, top: hex('top'), low: hex('low'), key: hex('key'), from: a.from.map((v, i) => v + (b.from[i] - v) * k) }; for (const q of ['fog', 'power', 'hemi', 'wall', 'height']) o[q] = a[q] + (b[q] - a[q]) * k; return o; };
+  const mixSky = (a, b, k) => { const c = new THREE.Color(), d = new THREE.Color(), hex = (q) => `#${c.set(a[q]).lerp(d.set(b[q]), k).getHexString()}`, o = { ...b, top: hex('top'), low: hex('low'), key: hex('key'), from: a.from.map((v, i) => v + (b.from[i] - v) * k) }; b = { ...b, wall: 0 }; for (const q of ['fog', 'power', 'hemi', 'wall', 'height']) o[q] = a[q] + (b[q] - a[q]) * k; return o; };
   const WEST = -1.5 * PX, EAST = 1.5 * PX, TOPZ = -3 * PZ + 49, BOTZ = 49;
 
   // ---- hands

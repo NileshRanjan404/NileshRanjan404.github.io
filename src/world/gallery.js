@@ -18,7 +18,7 @@ const SHOWS = [
 export const land = (x, z, b) => {
   const r = Math.hypot(x * 0.72, z - 6); if (r < 30 && z > -14) return [-0.03 - b.r * 0.05, shade(FLOOR, 0.72 + b.q * 0.45), 0];
   if (Math.abs(x) < 38 && z <= -14 && z > -32) return [Math.floor((-14 - z) / 6) * 3 + 2.5 + b.r * 0.4, shade(DARK, 1 + b.q * 0.5), b.q > 0.95 && b.w + b.d === 4 ? 0.6 : 0];
-  const out = Math.max(Math.abs(x) - 38, -32 - z, r - 30); return [(1.4 + b.r * 2.4 + noise(x * 0.07, z * 0.07) * 11 * step(2, 34, out)) * (z > 20 ? 0.3 : 1), shade(DARK, 0.8 + b.q), b.q > 0.93 && b.w + b.d === 4 ? 0.7 : 0];
+  const out = Math.max(Math.abs(x) - 38, -32 - z, r - 30); return [(1.4 + b.r * 2.4 + noise(x * 0.07, z * 0.07) * 11 * step(2, 34, out)) * (z > 20 ? 0.3 : 1), shade(DARK, 0.8 + b.q), 0];
 };
 export function gallery(F) {
   const group = new THREE.Group(), frame = std('#1a1f29', 0.45, 0.5), steel = std('#7f8996', 0.3, 0.9), load = new THREE.TextureLoader(), boards = {};

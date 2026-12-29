@@ -10,6 +10,9 @@ import { gl } from '../lib/stage.js';
 export const CIRCUITS = ['front', 'mid', 'far', 'warm', 'left', 'right'];
 const TINTS = ['#e8f0ff', '#dce9ff', '#d2e3ff', '#ffc98c', '#ffd9bd', '#e4eeff'];
 const YELLOW = new THREE.Color('#ffc21a');
+// Half the memory of a half-float picture. Good for light that is blurred anyway; the main picture keeps the finer format.
+// Some phones can't draw into it, and they get the bigger one.
+const slim = () => (gl().extensions.has('EXT_color_buffer_float') ? { type: THREE.UnsignedInt101111Type, format: THREE.RGBFormat } : { type: THREE.HalfFloatType });
 export const EYE = new THREE.Vector3(0, 1.42, 0);          // the LiDAR's place in the hall
 
 const COMMON = /* glsl */`
@@ -296,7 +299,7 @@ export class Hall {
   // Draws the hall upside down for the floor to reflect.
   reflect(camera, w, h) {
     const W = Math.max(2, Math.round(w * 0.5)), H = Math.max(2, Math.round(h * 0.5)), m = this.mirrorCamera, floor = this.mesh.floor;
-    if (!this.target || this.target.width !== W || this.target.height !== H) { this.target?.dispose(); this.target = new THREE.WebGLRenderTarget(W, H, { type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter }); this.u.mirror.value = this.target.texture; }
+    if (!this.target || this.target.width !== W || this.target.height !== H) { this.target?.dispose(); this.target = new THREE.WebGLRenderTarget(W, H, { ...slim(), generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter }); this.u.mirror.value = this.target.texture; }
     const t = this.stage.controls.target; m.position.copy(camera.position).setY(-camera.position.y); m.up.set(0, 1, 0); m.lookAt(t.x, -t.y, t.z); m.updateMatrixWorld();
     m.projectionMatrix.copy(camera.projectionMatrix); m.projectionMatrix.elements[9] *= -1; m.projectionMatrixInverse.copy(m.projectionMatrix).invert(); m.layers.mask = 1;
     this.u.mirrorMatrix.value.set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1).multiply(m.projectionMatrix).multiply(m.matrixWorldInverse);
@@ -336,14 +339,14 @@ export class Film {
     if (this.w === w && this.h === h) return;
     this.w = w; this.h = h; this.main?.dispose(); this.chain?.forEach((t) => t.dispose());
     const o = { type: THREE.HalfFloatType }; this.main = new THREE.WebGLRenderTarget(w, h, { ...o, samples: this.samples });
-    this.chain = [2, 4, 8, 16, 32].map((k) => new THREE.WebGLRenderTarget(Math.max(2, w / k | 0), Math.max(2, h / k | 0), { ...o, depthBuffer: false }));
+    this.chain = [4, 8, 16, 32].map((k) => new THREE.WebGLRenderTarget(Math.max(2, w / k | 0), Math.max(2, h / k | 0), { ...slim(), depthBuffer: false }));
   }
   pass(mat, to) { this.quad.material = mat; gl().setRenderTarget(to); gl().render(this.scene, this.cam); }
   draw(scene, camera, w, h, show) {
     this.size(w, h); const r = gl(), auto = r.shadowMap.autoUpdate, sc = r.getScissorTest(); r.setScissorTest(false);
     r.setRenderTarget(this.main); r.render(scene, camera); r.shadowMap.autoUpdate = false; const clear = r.autoClear;
     let src = this.main;
-    this.chain.forEach((t, i) => { this.down.uniforms.t.value = src.texture; this.down.uniforms.s.value.set(0.5 / src.width, 0.5 / src.height).multiplyScalar(i ? 1 : 1.5); this.down.uniforms.cut.value = i ? 0 : 0.95; this.pass(this.down, t); src = t; });
+    this.chain.forEach((t, i) => { this.down.uniforms.t.value = src.texture; this.down.uniforms.s.value.set(0.5 / src.width, 0.5 / src.height).multiplyScalar(i ? 1 : 2); this.down.uniforms.cut.value = i ? 0 : 0.95; this.pass(this.down, t); src = t; });
     r.autoClear = false;
     for (let i = this.chain.length - 1; i > 0; i--) { const s = this.chain[i]; this.up.uniforms.t.value = s.texture; this.up.uniforms.s.value.set(1 / s.width, 1 / s.height); this.pass(this.up, this.chain[i - 1]); }
     r.autoClear = clear; r.setRenderTarget(null); r.setScissorTest(sc); r.shadowMap.autoUpdate = auto;

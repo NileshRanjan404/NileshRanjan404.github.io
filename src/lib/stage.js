@@ -1,17 +1,19 @@
-// All 3D scenes on the page share one WebGL renderer. Each stage owns an ordinary 2D canvas, and only
-// the stages on screen are drawn: the renderer draws a stage, then the picture is copied to its canvas.
+// All 3D scenes on the page share one WebGL renderer, and only the stages on screen are drawn.
+// In the 3D world one stage fills the window, so the renderer's own canvas is shown directly beneath that stage.
+// The text page shows several stages at once: there each picture is copied to the stage's own canvas, which costs more.
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { Quality } from './quality.js';
 
 export const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const live = () => document.body.classList.contains('world');
 const stages = [], quality = new Quality(Math.min(devicePixelRatio, 2));
 export const gl = () => renderer;
 let renderer, env, last = 0, bufW = 1, bufH = 1, stale = false;
 
 export function initRenderer() {
-  renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+  renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' });
   renderer.setPixelRatio(1);
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.05;
@@ -21,6 +23,7 @@ export function initRenderer() {
   const pmrem = new THREE.PMREMGenerator(renderer);
   env = pmrem.fromScene(new RoomEnvironment(), 0.03).texture;
   pmrem.dispose();
+  renderer.domElement.className = 'view under'; renderer.domElement.setAttribute('aria-hidden', 'true');
   renderer.domElement.addEventListener('webglcontextlost', () => document.body.classList.add('flat'));
   requestAnimationFrame(loop);
   return renderer;
@@ -49,7 +52,7 @@ export class Stage {
     this.canvas.tabIndex = 0;
     this.canvas.setAttribute('role', 'application');
     this.canvas.setAttribute('aria-label', label);
-    this.ctx = this.canvas.getContext('2d', { alpha: false });
+    this.ctx = this.canvas.getContext('2d');
     host.prepend(this.canvas);
 
     this.scene = new THREE.Scene();
@@ -149,10 +152,18 @@ export class Stage {
     return true;
   }
   draw() {
-    if (this.compose) this.compose(this.w, this.h); else renderInto(this.scene, this.camera, this.w, this.h);
-    this.ctx.drawImage(renderer.domElement, 0, bufH - this.h, this.w, this.h, 0, 0, this.w, this.h);
+    const el = renderer.domElement;
+    if (this.solo && live()) {
+      if (el.parentNode !== this.host) { this.host.insertBefore(el, this.canvas); this.canvas.width = this.canvas.width; }   // resetting the width clears the copy above it
+      if (bufW !== this.w || bufH !== this.h) { bufW = this.w; bufH = this.h; renderer.setSize(bufW, bufH, false); }
+      this.before?.(); this.picture();
+    } else {
+      if (el.parentNode) el.remove();
+      this.picture(); this.ctx.drawImage(el, 0, bufH - this.h, this.w, this.h, 0, 0, this.w, this.h); this.before?.();
+    }
     this.after?.();
   }
+  picture() { if (this.compose) this.compose(this.w, this.h); else plain(this.scene, this.camera, this.w, this.h); }
 
   // Converts a pointer event to a ray.
   ray(e, caster) {
@@ -169,14 +180,29 @@ export function renderInto(scene, camera, w, h) {
   renderer.render(scene, camera);
 }
 
+// Smooth edges for a stage without its own film: drawn into a multisampled picture first, then toned like any other material.
+let soft = null;
+function plain(scene, camera, w, h) {
+  if (!soft) {
+    const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({ depthTest: false, depthWrite: false, uniforms: { t: { value: null } }, vertexShader: 'varying vec2 v; void main(){ v = uv; gl_Position = vec4(position.xy, 0., 1.); }',
+      fragmentShader: 'varying vec2 v; uniform sampler2D t; void main(){ gl_FragColor = vec4(texture2D(t, v).rgb, 1.);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}' }));
+    quad.frustumCulled = false; soft = { quad, cam: new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1), to: new Map() };
+  }
+  const key = `${w}x${h}`; let to = soft.to.get(key);
+  if (!to) { if (soft.to.size > 3) { soft.to.forEach((t) => t.dispose()); soft.to.clear(); } to = new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType, samples: 4 }); soft.to.set(key, to); }
+  renderer.setScissorTest(false); renderer.setRenderTarget(to); renderer.render(scene, camera); renderer.setRenderTarget(null); renderer.setScissorTest(true);
+  soft.quad.material.uniforms.t.value = to.texture; renderInto(soft.quad, soft.cam, w, h);
+}
+
 // Renders a small picture, copies it to ctx and returns its pixels (bottom row first).
 export function snapshot(scene, camera, w, h, ctx) {
-  renderer.shadowMap.autoUpdate = false;               // reuse the shadows just drawn for the main view
+  renderer.shadowMap.autoUpdate = false;               // reuse the shadows of the last main picture
   renderInto(scene, camera, w, h);
   renderer.shadowMap.autoUpdate = true;
-  const gl = renderer.getContext(), px = new Uint8Array(w * h * 4);
+  const gl = renderer.getContext(), px = new Uint8Array(w * h * 4), im = ctx.createImageData(w, h);
   gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, px);
-  ctx.drawImage(renderer.domElement, 0, bufH - h, w, h, 0, 0, w, h);
+  for (let y = 0; y < h; y++) im.data.set(px.subarray((h - 1 - y) * w * 4, (h - y) * w * 4), y * w * 4);
+  ctx.putImageData(im, 0, 0);
   return px;
 }
 

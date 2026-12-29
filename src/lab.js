@@ -14,6 +14,7 @@ import { hud as driveHud } from './hud.js';
 import { Walk, ROBOT } from './scenes/walk.js';
 import { Inspect, SPECS, joined } from './scenes/inspect.js';
 import { sound } from './lib/sound.js';
+import { Show } from './show.js';
 
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const part = (id) => $(`#parts [data-part="${id}"]`);
@@ -178,7 +179,7 @@ async function hero(cad) {
     text: 'The plates, wheels and red steering parts are from my Fusion 360 files. The electronics are simple shapes sized from photos.', note: 'The start-up is staged for this page. The lines show which parts are connected, not where the cables run.',
     rows: lab.booting ? [{ say: () => BOOT[lab.step]?.say ?? 'Everything is off.' }, { buttons: [['Skip the start-up', () => lab.ready(), 'main']] }] : [{ switch: 'What to show', value: inspect.view, options: [['parts', 'Parts'], ['signals', 'Signals'], ['senses', 'Senses']], on: (v) => { inspect.look(v); ex.select(null, false); lab.senses(v === 'senses'); if (v === 'senses') stage.look(new THREE.Vector3(-7.6, 5.2, 8.6).multiplyScalar(host.clientWidth < 700 ? 1.3 : 1), new THREE.Vector3(-1, 0.4, 1.2), 1.4); else lab.closer(); awake.changed(); } },
       ...(ex.selected ? chosen() : [{ say: () => 'Ready. Every part has reported.' }]),
-      { buttons: [['Take it apart', () => { location.hash = '#/robot/apart'; }, 'main'], ...(still ? [] : [['Start it again', () => { lab.wake(false, true); lab.wake(true); }]]), ['Drive it', () => { location.hash = '#/drive'; }], ['Let it sleep', () => { location.hash = '#/lab'; }]] }],
+      { buttons: [['Take it apart', () => { location.hash = '#/robot/apart'; }, 'main'], ...(still ? [] : [['Start it again', () => { lab.wake(false, true); lab.wake(true); }]]), ['Watch it think', () => { location.hash = '#/show'; }], ['Drive it', () => { location.hash = '#/drive'; }], ['Let it sleep', () => { location.hash = '#/lab'; }]] }],
   }) };
   const slide = { id: 'robot', title: 'My robot, in pieces', ui: () => ({
     ...link, kind: 'Real CAD, with stand-ins for the electronics', hint: 'The dashed lines show the way each part comes off.',
@@ -328,8 +329,9 @@ const once = (make) => { let p = null, v = null; return (peek) => { if (peek) re
     const getLab = once(async () => { await hero(cad); return window.lab; });
     const getField = once(async () => { const { facility } = await import('./world/index.js'); window.field = await facility($('#world3d'), cad, { small, names: NAMES, onArrive: (id, pose) => window.universe.arrive(id, pose), onTell: (t) => driveHud.tell(t) }); driveHud.start(window.field, build.pad); return window.field; });
     const go = (window.universe = new Universe({ lab: getLab, field: getField, isWorld: () => document.body.classList.contains('world') }));
-    if (go.isWorld()) { const id = go.place(); if (id === null) { go.at = 'lab'; await getLab(); window.lab.finish(); } else await go.route(); } else await getLab();
-    requestAnimationFrame(() => document.body.classList.add('ready'));
+    const film = new Show(go, getLab, getField); go.film = () => film.run();
+    if (go.isWorld()) { const id = go.place(); if (id === null || location.hash === '#/show') { go.at = 'lab'; await getLab(); window.lab.finish(); } else await go.route(); } else await getLab();
+    requestAnimationFrame(() => document.body.classList.add('ready')); if (location.hash === '#/show') film.run();
     for (const [id, run] of [['#explorer3d', explorer], ['#avoid3d', avoid], ['#follow3d', follow]]) near($(id), () => guard(run, $(id))(cad));
     if (go.isWorld() && !getLab(true)) return; if (go.isWorld() && !navigator.connection?.saveData) setTimeout(getField, 2500);      // ready before the visitor asks for it
   } catch (err) { console.error(err); document.body.classList.add('flat'); }

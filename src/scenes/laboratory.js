@@ -34,10 +34,10 @@ export const BOOT = [
   { id: 'lidar', at: 3, on: ['beam'], say: 'The LiDAR spins up and draws the room.' },
   { id: 'camera', at: 4.2, on: [[3, 0.8]], say: 'The camera is open. It sees 38° ahead.' },
   { id: 'driver', at: 5, on: [[1, 0.65]], say: 'Motor driver enabled. The stand lifts the wheels off the floor.' },
-  { id: 'motor', at: 6, on: [[2, 0.75]], say: 'The motor turns the rear wheels, and its encoder counts along.', shot: [[-5.2, 1.8, 3.9], [0.1, 0.9, 0]] },
-  { id: 'steering', at: 8.2, on: [], say: 'The servo swings the front wheels: 11° left, 11° right.', shot: [[5.6, 1.5, 2.1], [1.3, 0.9, 0]] },
+  { id: 'motor', at: 7, on: [[2, 0.75]], say: 'The motor turns the rear wheels, and its encoder counts along.', shot: [[-5.2, 1.8, 3.9], [0.1, 0.9, 0]] },
+  { id: 'steering', at: 9.2, on: [], say: 'The servo swings the front wheels: 11° left, 11° right.', shot: [[5.6, 1.5, 2.1], [1.3, 0.9, 0]] },
 ];
-export const READY = 10.6, STAND = 0.46;
+export const READY = 11.6, STAND = 0.46;
 // Preset angles for the pulled-apart robot, as directions from its middle.
 export const VIEWS = { corner: [5.2, 2.9, 9.6], side: [10.2, 0.4, 5.6], front: [-5.8, 0.5, 9.9], above: [2.4, 10.6, 3.6] };
 
@@ -61,7 +61,7 @@ export async function laboratory(explorer, base, version, { small, onPlace, onIn
 
   // What the lights and the beam should be doing, and what they are doing now.
   const want = { level: [1, 1, 1, 1, 1, 1], dots: 0, line: 0.4, ring: 1, power: 1, sector: 0, aim: 0, led: 1 };
-  let lift = 0;
+  let lift = 0, rise = 0, nod = 0, sway = 0, last = 0, landed = true;
   // The stand the robot runs its wheels on: a plate on a piston that comes up through the turntable.
   const steel = new THREE.MeshStandardMaterial({ color: '#8d97a5', roughness: 0.32, metalness: 1 }), dark = new THREE.MeshStandardMaterial({ color: '#20252e', roughness: 0.55, metalness: 0.6 }), stand = new THREE.Group();
   const piece = (g, m, y) => { const o = new THREE.Mesh(g, m); o.position.y = y; o.castShadow = o.receiveShadow = true; stand.add(o); return o; }; piece(new THREE.BoxGeometry(0.95, 0.05, 0.5), dark, 0.1); piece(new THREE.CylinderGeometry(0.11, 0.11, 1, 28).translate(0, -0.5, 0), steel, 0.08); piece(new THREE.CylinderGeometry(0.19, 0.22, 0.05, 28), dark, -STAND + 0.03).name = 'foot';
@@ -77,6 +77,7 @@ export async function laboratory(explorer, base, version, { small, onPlace, onIn
     letters.material.color.setScalar(now.power); shade.material.opacity = 0.62 * Math.min(1, k * 1.2);
   };
 
+  stage.solo = true; stage.cap = small ? 1.1e6 : 2.6e6;
   stage.compose = (w, h) => {
     // A machine that had to lower its resolution also skips the mirror image; the floor then reflects a stored picture.
     hall.u.body.value.z = HEAD; if (w > stage.host.clientWidth * 0.72) hall.reflect(stage.camera, w, h); else hall.u.mirrorOn.value = 0; hall.pixels.value = h / (2 * Math.tan((stage.camera.fov * Math.PI) / 360));
@@ -173,12 +174,18 @@ export async function laboratory(explorer, base, version, { small, onPlace, onIn
 
   lab.update = (dt) => {
     hall.clock.value += dt; const gone = leaving(dt);
-    const jack = !!lab.awake && !lab.apart && (still || lab.woke > BOOT[5].at + 0.25), up = lab.apart ? 0.85 : jack ? STAND : 0; if (Math.abs(up - lift) > 0.002) { lift += (up - lift) * (still ? 1 : 1 - Math.exp(-dt * 3.2)); table.position.y = 0.02 + lift; shade.scale.setScalar(1 + lift * 0.35); stand.position.y = under - 0.125; stand.children[2].position.y = -table.position.y - stand.position.y + 0.04; stand.visible = !lab.apart && lift > 0.01; stage.dirty = true; }
+    const jack = !!lab.awake && !lab.apart && (still || lab.woke > BOOT[5].at + 0.25), up = lab.apart ? 0.85 : jack ? STAND : 0; if (Math.abs(up - lift) > 0.0015 || Math.abs(rise) > 0.002) {
+      // The stand carries weight: it takes up the load, moves at a steady pace, brakes, and settles a few millimetres past its mark.
+      const top = lab.apart || !lab.awake ? 1.1 : 0.42; if (still) { lift = up; rise = 0; } else { rise += (Math.max(-top, Math.min(top, (up - lift) * 5.5)) - rise) * (1 - Math.exp(-dt * 7)); lift += rise * dt; if (Math.abs(up - lift) < 0.02 && Math.abs(rise) < 0.03) { lift += (up - lift) * Math.min(1, dt * 8); rise *= 0.8; } }
+      if (!landed && Math.abs(up - lift) < 0.012) { landed = true; nod -= 0.09; sound.play('stop'); } else if (Math.abs(up - lift) > 0.1) landed = false;
+      const shake = still ? 0 : Math.min(1, Math.abs(rise) * 2.2) * 0.0035 * Math.sin(lab.time * 71) * (lab.awake ? 1 : 0); table.position.y = 0.02 + lift + shake; shade.scale.setScalar(1 + lift * 0.35); stand.position.y = under - 0.125; stand.children[2].position.y = -table.position.y - stand.position.y + 0.04; stand.visible = !lab.apart && lift > 0.01; stage.dirty = true; }
+    // The body answers its own motor: it leans back when the wheels speed up, forward when they brake.
+    if (!still) { const pull = lab.drive(), push = dt > 0 ? (pull - last) / dt : 0; last = pull; nod += (-push * 0.0045 - sway * 90 - nod * 9) * dt * (lab.apart ? 0 : 1); sway += nod * dt; if (lab.apart) sway *= 0.8; rover.root.rotation.z = -sway; }
     if (lab.cut > 0) { lab.cut -= dt; now.phase += dt * 5; if (lab.cut <= 0) { want.dots = 0; want.line = 0.5; } }
     lab.time += dt; const busy = things.update(dt, lab.time);
     const pan = lab.panTo?.(stage.host.clientWidth, stage.host.clientHeight) ?? lab.pan; if (Math.abs(pan[0] - lab.pan[0]) + Math.abs(pan[1] - lab.pan[1]) > 0.5) { const q = still ? 1 : 1 - Math.exp(-dt * 3); lab.pan = lab.pan.map((v, i) => v + (pan[i] - v) * q); stage.onResize(stage.host.clientWidth, stage.host.clientHeight); stage.camera.updateProjectionMatrix(); stage.dirty = true; }
     if (!lab.place && !stage.tween && !out && !lab.walk?.active) stage.controls.maxDistance = lab.apart || lab.awake ? (stage.host.clientWidth < 700 ? 40 : 22) : 11.5; if (!stage.tween) lab.flat = !!(lab.awake || lab.apart);
-    if (lab.awake) { lab.woke += dt; boot(dt); now.spin += ((lab.sensing ? 1.9 : 6.5) - now.spin) * (1 - Math.exp(-dt * 1.6)); }
+    if (lab.awake) { lab.woke += dt * (lab.pace ?? 1); boot(dt); const off = lab.booting && lab.woke < BOOT[3].at; now.spin += ((off ? 0 : lab.sensing ? 1.9 : 6.5) - now.spin) * (1 - Math.exp(-dt * (off ? 5 : 1.1))); }
     if (lab.intro !== null) { direct(dt); apply(); return true; }
     if (lab.place) {
       const gap = (((want.aim + 0.35 * Math.sin((now.hold += dt) * 1.3) - now.phase + Math.PI) % TURN) + TURN) % TURN - Math.PI; now.phase += gap * (1 - Math.exp(-dt * 4)); if (now.hold > 1.9) { want.dots = 0; want.line = 0.35; }

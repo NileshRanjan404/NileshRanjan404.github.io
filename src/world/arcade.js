@@ -9,7 +9,7 @@ export const land = (x, z, b) => {
   for (const [cx, v] of SCORES) if (Math.abs(x - cx) < 3 && Math.abs(z + 42) < 3) return [bar(v), v === 684 ? rgb('#b98a1c') : rgb('#4b5470'), 0];
   if (Math.abs(x) < 36 && z > -34 && z < 22) return [-0.03 - b.r * 0.05, shade(FLOOR, 0.7 + b.q * 0.45), 0];
   if (z <= -34 && z > -56 && Math.abs(x) < 40) return [-0.1, shade(DARK, 1), 0]; const out = Math.max(Math.abs(x) - 36, -34 - z, z - 22);
-  return [(1.6 + b.r * 2.5 + noise(x * 0.08, z * 0.08) * 9 * step(2, 34, out)) * (z > 20 ? 0.3 : 1), shade(DARK, 0.8 + b.q), b.q > 0.93 && b.w + b.d === 4 ? 0.7 : 0];
+  return [(1.6 + b.r * 2.5 + noise(x * 0.08, z * 0.08) * 9 * step(2, 34, out)) * (z > 20 ? 0.3 : 1), shade(DARK, 0.8 + b.q), 0];
 };
 // Our own creatures, two poses each.
 const SHAPES = [[['..#...#..', '...###...', '..#####..', '.##.#.##.', '#########', '#.#...#.#', '..##.##..'], ['..#...#..', '#..###..#', '#.#####.#', '###.#.###', '.#######.', '..#...#..', '.#.....#.']],

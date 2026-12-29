@@ -33,11 +33,12 @@ export const build = {
     return el('div', {}, g, el('p', { className: 'cap', textContent: 'The 18 curves it is choosing from, left to right. Taller is better, red would hit something. Click one to look at it.' }), steps, p);
   },
   say: (r) => { const p = el('p', { className: 'say' }); p.setAttribute('aria-live', 'polite'); let was; ticks.push(() => { const t = r.say(); if (t !== was) p.textContent = was = t; }); return p; },
+  more: (r) => { const d = el('details', { className: 'more-about', open: !!r.open }, el('summary', { textContent: r.more }), ...r.rows.map((q) => build[kind(q)](q))); d.addEventListener('toggle', () => r.on(d.open)); return d; },
   pipe: (r) => { const o = el('ol', { className: 'pipe' }); ticks.push(() => { const v = r.pipe(); while (o.children.length < v.length) o.append(el('li')); v.forEach(([t, on], i) => { const l = o.children[i]; if (l.textContent !== t) l.textContent = t; l.classList.toggle('on', on); }); }); return o; },
   code: (r) => { const c = el('code', { className: 'block' }); ticks.push(() => { const t = r.code(); if (c.textContent !== t) c.textContent = t; }); return c; },
   list: (r) => el('div', {}, el('h3', { textContent: r.title }), el('ul', {}, ...r.list.map((t) => el('li', { textContent: t })))),
 };
-const kind = (row) => ['facts', 'stepper', 'switch', 'choices', 'range', 'figure', 'pad', 'bars', 'buttons', 'links', 'list', 'code', 'pipe', 'say'].find((k) => k in row);
+const kind = (row) => ['more', 'facts', 'stepper', 'switch', 'choices', 'range', 'figure', 'pad', 'bars', 'buttons', 'links', 'list', 'code', 'pipe', 'say'].find((k) => k in row);
 // Each place has a page of its own under /see/, with its own title and preview picture, that opens the place.
 export const address = (id) => `https://nileshranjan404.github.io/see/${location.hash === '#/robot/apart' ? 'robot-apart' : id}/`;
 const share = (id) => {
@@ -74,7 +75,7 @@ export class Universe {
   show(which, instant) { const lab = which === 'lab', f = this.getField(true); document.body.classList.toggle('in-field', !lab); if (f) f.stage.paused = lab; const l = this.getLab(true); if (l) l.stage.paused = !lab; void instant; }
   wait(on, text = 'Building this place') { document.body.classList.toggle('building', on); if (on) $('#hero-load').lastChild.textContent = text; }
   async route() {
-    const id = this.place(); if (id === null) return; if (id === 'text') { this.text(); this.at = null; scrollTo(0, 0); return; }
+    if (location.hash === '#/show') { this.film?.(); return; } const id = this.place(); if (id === null) return; if (id === 'text') { this.text(); this.at = null; scrollTo(0, 0); return; }
     if (!document.body.classList.contains('world')) { document.body.classList.add('world'); scrollTo(0, 0); }
     if (this.busy) { this.queued = true; return; } if (id === this.at) { if (LAB.includes(id)) { const lab = this.getLab(true); if (id === 'robot') { lab?.inspect(this.more); this.name(id); } } else this.enter?.(this.more); return; }
     this.busy = true; const from = this.at; this.at = id; this.mark(id);

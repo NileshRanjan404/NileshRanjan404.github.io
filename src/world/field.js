@@ -6,6 +6,7 @@ import { Film } from '../scenes/hall.js';
 import { Spots } from '../lib/spots.js';
 import { Blocks, lightWall, WALL } from './blocks.js';
 import { ease, rgb, shade, blend, step, noise } from './kit.js';
+import { roadwork } from './roadwork.js';
 import { MAP, PX, PZ, Chart, ground, pad, plot } from './land.js';
 
 export { rgb, shade, blend, step, noise } from './kit.js';
@@ -14,7 +15,7 @@ const V = (...a) => new THREE.Vector3(...a), caster = new THREE.Raycaster(), pla
 export const SKY = { top: '#05070c', low: '#0d131d', fog: 0.0062, key: '#dfe9ff', power: 2.2, from: [-26, 40, 22], hemi: 0.5, wall: 0.42, rest: -84, height: WALL };
 
 export class Field {
-  constructor(host, { small, onChange }) {
+  constructor(host, { small, onChange, names }) {
     this.worlds = {}; this.small = small; this.onChange = onChange; this.sky = { ...SKY };
     const s = (this.stage = new Stage(host, { from: [0, 30, 50], target: [0, 0, 0], fov: 32, min: 8, max: 130, floor: 0, light: 1, label: 'A floor of steel blocks that turns into each project. Drag to look around. The controls are in the panel.' }));
     s.paused = true; s.camera.near = 0.4; s.camera.far = 420; s.controls.maxPolarAngle = 1.5; s.canvas.style.touchAction = 'none'; s.controls.enableZoom = true; s.scene.background = null;
@@ -22,10 +23,10 @@ export class Field {
     key.shadow.mapSize.set(small ? 1024 : 2048, small ? 1024 : 2048); s.shadowSize(46); Object.assign(key.shadow.camera, { near: 5, far: 150 }); key.shadow.camera.updateProjectionMatrix(); key.shadow.normalBias = 0.12; key.shadow.bias = -0.0006; key.shadow.radius = 3;
     this.hemi = new THREE.HemisphereLight('#9fb6dd', '#0a0d13', 0.5); s.scene.add(this.hemi); s.scene.fog = new THREE.FogExp2('#0d131d', 0.0085);
     this.blocks = new Blocks(s.scene, { cutsX: [-82, -80, 80, -36, -32, -6, -4, 4, 6, 32, 36, 82], cutsZ: [-105, -103, 41, -48, -25, -21, 21, 25, 43] });
-    this.wall = lightWall(this.blocks.u); s.scene.add(this.wall); this.dome(); this.environment();
+    this.wall = lightWall(this.blocks.u); s.scene.add(this.wall); this.dome(); this.environment(); this.works = roadwork(s.scene, this.blocks, names, this.skyU);
     this.film = new Film(small ? 2 : 4); this.film.last.uniforms.bloom.value = 0.42; this.film.last.uniforms.exposure.value = 1.2; this.keys = new Set(); this.shift = 0; this.want = 0; this.origin = [0, 0]; this.lands = {}; this.chart = new Chart(); s.cap = small ? 1.1e6 : 2.3e6;
     s.compose = (w, h) => this.film.draw(s.scene, s.camera, w, h, (scene, cam, ready) => { ready(); renderInto(scene, cam, w, h); });
-    s.onResize = (w, h) => this.frame(w, h); s.update = (dt) => this.update(dt); s.after = () => { this.world?.after?.(); this.world?.spots?.place(); };
+    s.onResize = (w, h) => this.frame(w, h); s.update = (dt) => this.update(dt); s.solo = true; s.before = () => this.world?.before?.(); s.after = () => { this.world?.after?.(); this.world?.spots?.place(); };
     this.pointer(); s.resize();
   }
   add(world) { this.worlds[world.id] = world; this.lands[world.id] = (x, z, b) => world.land(x, z, b); this.stage.scene.add(world.group); world.spots?.el && (world.spots.el.hidden = true); return world; }
@@ -38,30 +39,30 @@ export class Field {
   inside(id) { const f = ground(this.lands, id); return (x, z, b) => f(x + this.gx, z + this.gz, b); }
   // Makes a plot the middle of everything. All things in the scene move by the same amount.
   settle(i, j) {
-    const dx = (this.origin[0] - i) * PX, dz = (this.origin[1] - j) * PZ; this.origin = [i, j]; if (dx || dz) { const d = V(dx, 0, dz), s = this.stage; this.blocks.shift(dx, dz); s.camera.position.add(d); s.controls.target.add(d); if (s.tween) for (const k of ['a', 'b', 'c', 'd']) s.tween[k].add(d); this.roam?.shift(dx, dz); if (this.world) this.world.moved?.(dx, dz); }
+    const dx = (this.origin[0] - i) * PX, dz = (this.origin[1] - j) * PZ; this.origin = [i, j]; this.works.settle(i * PX, j * PZ); if (dx || dz) { const d = V(dx, 0, dz), s = this.stage; this.blocks.shift(dx, dz); s.camera.position.add(d); s.controls.target.add(d); if (s.tween) for (const k of ['a', 'b', 'c', 'd']) s.tween[k].add(d); this.roam?.shift(dx, dz); if (this.world) this.world.moved?.(dx, dz); }
     for (const [id, w] of Object.entries(this.worlds)) if (MAP[id]) { const [a, b] = MAP[id]; w.group.position.set((a - i) * PX, 0, (b - j) * PZ); }
   }
   // Only neighbours are drawn, and none while a place has the stage to itself.
-  show() { const alone = this.world && this.world !== this.roam && !this.move; for (const [id, w] of Object.entries(this.worlds)) if (MAP[id]) { const p = w.group.position; w.group.visible = w === this.world || (!alone && Math.abs(p.x) < PX * 1.2 && Math.abs(p.z) < PZ * 1.2); } }
+  show() { const alone = this.world && this.world !== this.roam && !this.move; this.works.open(this.world && this.world !== this.roam ? this.world.id : null); for (const [id, w] of Object.entries(this.worlds)) if (MAP[id]) { const p = w.group.position; w.group.visible = w === this.world || (!alone && Math.abs(p.x) < PX * 1.2 && Math.abs(p.z) < PZ * 1.2); } }
   follow(x, z) { const s = this.stage, k = s.key; k.target.position.set(x, 0, z); this.sun = [x, z]; }
 
   // Sky that takes the wall's glow where the wall stands.
   dome() {
-    const u = (this.skyU = { top: { value: new THREE.Color() }, low: { value: new THREE.Color() }, wallZ: this.blocks.u.wallZ, wallLevel: this.blocks.u.wallLevel, wallColor: this.blocks.u.wallColor });
+    const u = (this.skyU = { top: { value: new THREE.Color() }, low: { value: new THREE.Color() }, dusk: this.blocks.u.lamps, wallZ: this.blocks.u.wallZ, wallLevel: this.blocks.u.wallLevel, wallColor: this.blocks.u.wallColor });
     const m = new THREE.Mesh(new THREE.SphereGeometry(300, 24, 16), new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, uniforms: u,
       vertexShader: 'varying vec3 d; void main(){ d = position; gl_Position = projectionMatrix * viewMatrix * vec4(position + cameraPosition, 1.); }',
-      fragmentShader: `varying vec3 d; uniform vec3 top, low, wallColor; uniform float wallZ, wallLevel; void main(){ vec3 n = normalize(d); float h = max(n.y, 0.), toward = smoothstep(-.2, 1., n.z * sign(wallZ - cameraPosition.z)), near_ = 30. / (30. + abs(wallZ - cameraPosition.z));
-        vec3 c = mix(low, top, smoothstep(0., .5, h)) + mix(vec3(1., .5, .1), wallColor, .4) * wallLevel * toward * (.12 + near_ * .6) * exp(-h * 7.); gl_FragColor = vec4(c, 1.); }` }));
+      fragmentShader: `varying vec3 d; uniform vec3 top, low, wallColor; uniform float wallZ, wallLevel, dusk; void main(){ vec3 n = normalize(d); float h = max(n.y, 0.), toward = smoothstep(-.2, 1., n.z * sign(wallZ - cameraPosition.z)), near_ = 30. / (30. + abs(wallZ - cameraPosition.z));
+        vec3 c = mix(low, top, smoothstep(0., .5, h)) + mix(vec3(1., .5, .1), wallColor, .4) * wallLevel * toward * (.12 + near_ * .6) * exp(-h * 7.); c += (vec3(.1, .13, .19) * exp(-h * 9.) + vec3(.16, .085, .03) * exp(-h * 26.) * smoothstep(-.2, .9, -n.z)) * dusk; gl_FragColor = vec4(c, 1.); }` }));
     m.frustumCulled = false; m.renderOrder = -10; this.stage.scene.add(m); this.domeMesh = m;
   }
   // What the metal reflects: a dark hall with three long lamps.
   environment() {
     const sc = new THREE.Scene(), box = (c, k, w, h, p) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ color: new THREE.Color(c).multiplyScalar(k), side: THREE.DoubleSide })); m.position.set(...p); m.lookAt(0, 0, 0); sc.add(m); };
-    sc.background = new THREE.Color('#0a0f18'); box('#dfeaff', 5, 16, 1.6, [-3, 9, 3]); box('#bcd2ff', 3, 14, 1.2, [6, 8, -5]); box('#ffcf74', 2.2, 24, 2, [0, 1.5, -12]); box('#6f8fc4', 0.7, 24, 8, [0, 5, 14]);
+    sc.background = new THREE.Color('#0a0f18'); box('#dfeaff', 5, 16, 1.6, [-3, 9, 3]); box('#bcd2ff', 3, 14, 1.2, [6, 8, -5]); box('#d8c39a', 0.7, 24, 2, [0, 1.5, -12]); box('#6f8fc4', 0.7, 24, 8, [0, 5, 14]);
     const r = gl(), pm = new THREE.PMREMGenerator(r); this.stage.scene.environment = pm.fromScene(sc, 0.02, 0.1, 100).texture; r.setRenderTarget(null); pm.dispose(); this.stage.scene.environmentIntensity = 0.55;
   }
   frame(w, h) {
-    const c = this.stage.camera, side = w > 900; c.fov = side ? 32 : 40;
+    const c = this.stage.camera, side = w > 900; c.fov = (side ? 32 : 40) + 12 * (1 - this.shift);
     c.setViewOffset(w, h, side ? 186 * this.shift : 0, side ? h * 0.01 : h * 0.135 * this.shift, w, h);
     if (this.world?.view && !this.stage.touched && !this.move) { const [f, t] = this.view(this.world); c.position.copy(f); this.stage.controls.target.copy(t); }
   }
@@ -109,6 +110,7 @@ export class Field {
       m.t += dt; const T = 1.7, k = ease(m.t / T), b = { ...SKY, ...this.world.sky }; this.paintSky(this.fromSky, b, k); u.wallZ.value = m.z0 + (b.rest - m.z0) * k;
       s.camera.position.lerpVectors(m.a, m.f, k); s.controls.target.lerpVectors(m.b, m.t0, k); if (m.t >= T) { this.move = null; s.controls.enabled = true; this.show(); } busy = true;
     } else if (this.dim) { const d = this.dim; d.t += dt; const k = ease(d.t / d.seconds); this.paintSky(d.a, d.b, k); if (k >= 1) this.dim = null; busy = true; }
+    const out = this.world === this.roam; u.lamps.value += ((out ? 1 : 0.45) - u.lamps.value) * Math.min(1, dt * 3); if (!out && this.world.id !== 'arena') u.body.value.w = 0;
     u.wallLevel.value = this.sky.wall; u.wallH.value = this.sky.height; if (still && this.world !== this.roam) u.wallZ.value = this.sky.rest;
     this.wall.position.z = u.wallZ.value; this.wall.position.x = s.controls.target.x; this.wall.visible = u.wallLevel.value > 0.01; const rim = this.lamps[1], dz = u.wallZ.value - s.controls.target.z; rim.target = s.key.target; rim.position.set(s.key.target.position.x, 9, s.key.target.position.z + Math.sign(dz || 1) * 30); rim.intensity = u.wallLevel.value * 2.4 * (1 - Math.abs(dz) / Math.hypot(dz, WALL * 6));
     busy = this.blocks.update(dt, true) || busy; busy = this.world.update(dt) || busy; if (this.world !== this.roam) this.roam?.rest(dt);

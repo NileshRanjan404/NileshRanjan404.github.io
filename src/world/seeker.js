@@ -4,7 +4,7 @@ import { still, snapshot } from '../lib/stage.js';
 import { std, mesh, rgb, shade, step, noise, plate } from './field.js';
 
 const FLOOR = rgb('#333d4d'), DARK = rgb('#1a212c'), VW = 320, VH = 240, FOV = 1.06, U = 10, FAST = 3;
-export const land = (x, z, b) => { const r = Math.hypot(x * 0.82, z); if (r < 30) return [-0.03 - b.r * 0.05, shade(FLOOR, 0.72 + b.q * 0.45), 0]; const k = r - 30; return [(1.5 + Math.min(12, k * 0.5) * (0.35 + b.r * 0.65) + noise(x * 0.07, z * 0.07) * 3) * (z > 18 ? 0.25 : 1), shade(DARK, 0.8 + b.q * 0.9), b.q > 0.92 && b.w + b.d === 4 ? 0.7 : 0]; };
+export const land = (x, z, b) => { const r = Math.hypot(x * 0.82, z); if (r < 30) return [-0.03 - b.r * 0.05, shade(FLOOR, 0.72 + b.q * 0.45), 0]; const k = r - 30; return [(1.5 + Math.min(12, k * 0.5) * (0.35 + b.r * 0.65) + noise(x * 0.07, z * 0.07) * 3) * (z > 18 ? 0.25 : 1), shade(DARK, 0.8 + b.q * 0.9), 0]; };
 
 function things() {
   const red = std('#c42e22', 0.45, 0.1), wood = std('#a8713f', 0.7), green = std('#2f7d3f', 0.8), clay = std('#b4603a', 0.8), white = std('#e8e8e4', 0.5), steel = std('#8f98a3', 0.3, 0.9), G = () => new THREE.Group(), cyl = (r, s, h, n = 28) => new THREE.CylinderGeometry(r, s, h, n);
@@ -39,7 +39,7 @@ export function seeker(F) {
     const c = Math.cos(S.yaw), s = Math.sin(S.yaw); u.eye.value.set(S.x + c * 1.5, 2.85, S.z - s * 1.5, 0); u.look.value.set(c, -s, Math.cos(FOV / 2), 34); W.k += ((W.depth ? 1 : 0) - W.k) * (still ? 1 : 1 - Math.exp(-dt * 5)); u.depthOn.value = W.k;
     beamLine.visible = S.d != null; if (S.d != null) { const o = all[W.want], a = Math.atan2(-(o[3] - S.z), o[2] - S.x); beamLine.position.set(S.x + c * 1.5, 2.85, S.z - s * 1.5); beamLine.rotation.y = a; beamLine.scale.x = Math.max(0.1, S.d * U); } return v > 0 || w > 0 || Math.abs((W.depth ? 1 : 0) - W.k) > 0.01;
   };
-  W.after = () => {
+  W.before = () => {
     if (clock < 1 / 12 || F.move) return; clock = 0; const keep = u.depthOn.value; u.depthOn.value = 0; cam.updateWorldMatrix(true, false); cam.matrixWorldInverse.copy(cam.matrixWorld).invert(); snapshot(F.stage.scene, cam, VW, VH, pic); u.depthOn.value = keep;
     if (W.want && S.d != null) { let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9; const b = boxes[W.want], p = new THREE.Vector3(); for (let i = 0; i < 8; i++) { p.set(i & 1 ? b.max.x : b.min.x, i & 2 ? b.max.y : b.min.y, i & 4 ? b.max.z : b.min.z).project(cam); const x = ((p.x + 1) / 2) * VW, y = ((1 - p.y) / 2) * VH; x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
       x0 = Math.max(2, x0); y0 = Math.max(2, y0); x1 = Math.min(VW - 2, x1); y1 = Math.min(VH - 2, y1); pic.strokeStyle = '#ffd43b'; pic.lineWidth = 2.5; pic.strokeRect(x0, y0, x1 - x0, y1 - y0); { const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2; pic.fillStyle = '#0b0f17'; pic.fillRect(cx - 5, cy - 5, 10, 10); pic.fillStyle = '#6fd3a2'; pic.fillRect(cx - 3.5, cy - 3.5, 7, 7); } pic.font = '600 14px -apple-system, "Segoe UI", sans-serif'; const t = `${W.want}  ${S.d.toFixed(2)} m`, w = pic.measureText(t).width + 12, ty = y0 > 24 ? y0 - 22 : y0 + 2; pic.fillStyle = '#ffd43b'; pic.fillRect(x0, ty, w, 21); pic.fillStyle = '#0b0f17'; pic.fillText(t, x0 + 6, ty + 15.5); }

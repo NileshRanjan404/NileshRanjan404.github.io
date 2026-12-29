@@ -9,16 +9,17 @@ export const MAP = {
   'eureka-lite': [-1, 0], lab: [0, 0], 'real-robot': [1, 0],
 };
 const at = Object.fromEntries(Object.entries(MAP).map(([id, [i, j]]) => [`${i},${j}`, id]));
-const FRONT = { arena: 21, terrarover: 30, 'space-invaders': 22, 'rover-arm': 31, 'object-seeking-robot': 30, 'eureka-lite': 27, control: 37, 'real-robot': 30 };
-const ROAD = rgb('#2b3442'), ROCK = rgb('#141a24'), HULL = rgb('#2a3342'), KERB = rgb('#3a4454'), W = 6;
-const AVENUES = [-1.5, -0.5, 0.5, 1.5].map((k) => k * PX), STREETS = [-3, -2, -1, 0].map((k) => k * PZ + SOUTH);
-const WEST = AVENUES[0], EAST = AVENUES[3], TOP = STREETS[0], BOTTOM = STREETS[3];
+export const FRONT = { arena: 21, terrarover: 30, 'space-invaders': 22, 'rover-arm': 31, 'object-seeking-robot': 30, 'eureka-lite': 27, control: 37, 'real-robot': 30 };
+const ROAD = rgb('#2b3442'), ROCK = rgb('#1a212d'), HULL = rgb('#343f50'), KERB = rgb('#56606f'), VERGE = rgb('#1f2733');
+export const W = 6;
+export const AVENUES = [-1.5, -0.5, 0.5, 1.5].map((k) => k * PX), STREETS = [-3, -2, -1, 0].map((k) => k * PZ + SOUTH);
+export const WEST = AVENUES[0], EAST = AVENUES[3], TOP = STREETS[0], BOTTOM = STREETS[3];
 
 export const plot = (x, z) => [Math.floor((x + PX / 2) / PX), Math.floor((z - NORTH) / PZ)];
 export const placeAt = (x, z) => at[plot(x, z).join()];
 // Where the robot stops in front of a place, and the point of the street before it.
 export const pad = (id) => { const [i, j] = MAP[id]; return [i * PX, j * PZ + (id === 'lab' ? -58 : id === 'arena' ? 12 : 39)]; };
-const gate = (id) => { const [i, j] = MAP[id]; return [i * PX, j * PZ + (id === 'lab' ? NORTH : SOUTH)]; };
+export const gate = (id) => { const [i, j] = MAP[id]; return [i * PX, j * PZ + (id === 'lab' ? NORTH : SOUTH)]; };
 
 function nearest(x, z) {                                             // distance to the closest street, and the position along it
   let d = 1e9, along = 0;
@@ -26,21 +27,23 @@ function nearest(x, z) {                                             // distance
   if (x > WEST - W && x < EAST + W) for (const s of STREETS) if (Math.abs(z - s) < d) { d = Math.abs(z - s); along = x; }
   return [d, along];
 }
+// Cut banks: whole steps instead of loose heights, so the ground reads as built rather than grown.
+const terrace = (h, b) => Math.round(h / 2.2) * 2.2 + (h > 1.1 ? b.r * 0.18 : 0);
 // The lab from outside: a hall with its door to the north.
 const hall = (x, z, b) => {
-  if (Math.abs(x) < 34 && z > -48 && z < 8) { const roof = Math.max(Math.abs(x) - 26, -z - 40, z) > 0 ? 15 : 19; return [roof + (b.r > 0.9 ? 1.2 : 0), shade(HULL, 0.8 + b.q * 0.35), b.q > 0.9 && b.w + b.d === 4 ? 0.8 : 0]; }
-  return [-0.05 - b.r * 0.08 + step(48, 90, Math.hypot(x, z + 20)) * noise(x * 0.06, z * 0.06) * 9, shade(ROAD, 0.7 + b.q * 0.4), 0];
+  if (Math.abs(x) < 34 && z > -48 && z < 8) { const roof = Math.max(Math.abs(x) - 26, -z - 40, z) > 0 ? 15 : 19; return [roof, shade(HULL, 0.9 + b.q * 0.15), 0]; }
+  return [-0.05 - b.r * 0.05 + terrace(step(48, 90, Math.hypot(x, z + 20)) * noise(x * 0.06, z * 0.06) * 9, b), shade(VERGE, 0.9 + b.q * 0.3), 0];
 };
 // Height, colour and glow of the block at a point of the land. `lands` holds each place's own ground.
 export function ground(lands, closed = null) {
   return (x, z, b) => {
-    const [i, j] = plot(x, z), id = at[`${i},${j}`], lx = x - i * PX, lz = z - j * PZ, [d, along] = nearest(x, z);
-    if (d < W) return [-0.08 - b.r * 0.04, shade(ROAD, 0.85 + b.q * 0.2), 0];
-    const spur = id && Math.abs(lx) < 6 && (id === 'lab' ? lz < -48 : lz > FRONT[id]); if (d < W + 2 && !spur) return [0.35, KERB, Math.floor(along / 8) % 2 === 0 ? 0.34 : 0];
-    let [h, c, g = 0] = id === 'lab' ? hall(lx, lz, b) : id ? lands[id](lx, lz, b) : [5 + b.r * 6 + noise(x * 0.04, z * 0.04) * 22, shade(ROCK, 0.7 + b.q * 0.8), b.q > 0.95 && b.w + b.d === 4 ? 0.7 : 0];
+    const [i, j] = plot(x, z), id = at[`${i},${j}`], lx = x - i * PX, lz = z - j * PZ, [d] = nearest(x, z);
+    if (d < W) return [-0.1, ROAD, -1];                              // the road itself is laid on top (roadwork.js)
+    const spur = id && Math.abs(lx) < 6 && (id === 'lab' ? lz < -48 : lz > FRONT[id]); if (d < W + 2 && !spur) return [0.3, KERB, 0]; if (d < W + 5 && !spur) return [0.12, shade(VERGE, 0.85 + b.q * 0.25), 0];
+    let [h, c, g = 0] = id === 'lab' ? hall(lx, lz, b) : id ? lands[id](lx, lz, b) : [terrace(1.5 + (2 + noise(x * 0.035, z * 0.035) * 24 + noise(x * 0.11, z * 0.11) * 5) * step(W + 4, 62, d), b), shade(ROCK, 0.85 + b.q * 0.35), 0];
     if (d < W + 14) h = h > 0 ? h * step(W - 1, W + 14, d) : h;
     // the way in
-    if (id && (id === 'lab' ? lz < -48 : lz > FRONT[id] && !(id === closed && lz < 29))) { const a = Math.abs(lx); if (a < 6) return [-0.08 - b.r * 0.05, shade(ROAD, 0.8 + b.q * 0.35), a > 3.9 && b.w + b.d <= 6 && Math.floor(lz / 6) % 2 === 0 ? 0.4 : 0]; if (a < 16 && h > 0) h *= step(5, 16, a); }
+    if (id && (id === 'lab' ? lz < -48 : lz > FRONT[id] && !(id === closed && lz < 29))) { const a = Math.abs(lx); if (a < 6) return [-0.1, ROAD, -1]; if (a < 8) return [0.3, KERB, 0]; if (a < 16 && h > 0) h *= step(5, 16, a); }
     return [h, c, g];
   };
 }

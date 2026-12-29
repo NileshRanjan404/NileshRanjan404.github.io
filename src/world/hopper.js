@@ -7,7 +7,7 @@ import { std, mesh, rgb, shade, step, noise, plate } from './field.js';
 const N = 12, S = 5, X0 = -34, RUN = 6, HZ = 240, FLOOR = rgb('#1d2c2a'), DARK = rgb('#111a1b'), lane = (i) => -20 + i * 4 + 1;
 export const land = (x, z, b) => {
   if (x > X0 - 6 && x < 40 && z > -23 && z < 27) { const odd = Math.floor((z + 25) / 4) % 2; return [-0.03 - b.r * 0.04, shade(FLOOR, (odd ? 0.95 : 0.7) + b.q * 0.25), 0]; } if (z <= -23 && z > -37 && x > X0 - 6 && x < 40) return [-0.1, shade(DARK, 1.2), 0];
-  const out = Math.max(X0 - 6 - x, x - 40, -37 - z, z - 27); return [(1.4 + b.r * 2.6 + noise(x * 0.07, z * 0.07) * 9 * step(3, 36, out)) * (z > 20 ? 0.3 : 1), shade(DARK, 0.8 + b.q), b.q > 0.93 && b.w + b.d === 4 ? 0.7 : 0];
+  const out = Math.max(X0 - 6 - x, x - 40, -37 - z, z - 27); return [(1.4 + b.r * 2.6 + noise(x * 0.07, z * 0.07) * 9 * step(3, 36, out)) * (z > 20 ? 0.3 : 1), shade(DARK, 0.8 + b.q), 0];
 };
 const gauss = () => Math.sqrt(-2 * Math.log(1 - Math.random())) * Math.cos(2 * Math.PI * Math.random());
 
