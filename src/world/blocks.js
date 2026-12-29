@@ -147,7 +147,7 @@ export class Blocks {
       if (whole) s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform vec2 area; uniform vec4 wave;');
       if (!full) return;
       s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\n${road ? 'varying vec3 bW;\n' : ''}${GLSL}`)
-        .replace('#include <color_fragment>', road ? ASPHALT : soil ? EARTH.replace('WHOLE_', whole ? 'if (bP.x > sheet.x && bP.z > sheet.y && bP.x < sheet.z && bP.z < sheet.w) discard;' : '') : prop ? '#include <color_fragment>' + PROP : `
+        .replace('#include <color_fragment>', road ? ASPHALT : soil ? EARTH.replace('WHOLE_', whole ? 'if (bP.x > sheet.x + .4 && bP.z > sheet.y + .4 && bP.x < sheet.z - .4 && bP.z < sheet.w - .4) discard;' : '') : prop ? '#include <color_fragment>' + PROP : `
           bool up = bN.y > .9; vec2 q = up ? bP.xz : abs(bN.x) > abs(bN.z) ? bP.zy : bP.xy; vec3 g1 = texture2D(grain, q * .07 + bR).rgb, g2 = texture2D(grain, q * .41 + bR * 3.).rgb;
           vec4 g0 = texture2D(soilMap, q * .011), g5 = texture2D(soilMap, q * .07 + bR); diffuseColor.rgb = bT.rgb * (.6 + .5 * g0.r + .25 * g5.b) * (.84 + .32 * g5.a) * (.92 + .16 * g2.g); if (up) diffuseColor.rgb *= 1. - .3 * smoothstep(.55, .72, g0.b);
           vec2 edge = bS * .5 - abs(bL.xz); float near_ = min(edge.x, edge.y), px = fwidth(near_), seam = 0.;
@@ -166,7 +166,7 @@ export class Blocks {
           if (sight > .001) {                               // only what the turning LiDAR can reach stays lit
             vec2 d = bP.xz - eye.xz; float r = length(d), a = atan(-d.y, d.x), far = texture2D(range, vec2(fract(a / 6.2831853), .5)).r;
             float seen = 1. - smoothstep(far + .25, far + .9, r), age = mod(beamAt - a, 6.2831853);
-            float glow = seen * (.42 + 1.1 * exp(-age * .8)) * exp(-r * .01);
+            float glow = seen * (.42 + .16 * white + (1.1 - .9 * white) * exp(-age * .8)) * exp(-r * .01);
             vec3 lit = outgoingLight * (.11 + 1.45 * glow) + wallColor * seen * (diffuseColor.rgb * .5 * exp(-age * 2.4) / (1. + r * .05));
             float line = (1. - smoothstep(.05, .05 + fwidth(bP.y) * 1.5, abs(bP.y - eye.y))) * ${soil ? 'smoothstep(.0, .12, 1. - bN.y)' : '(up ? 0. : 1.)'}; lit += wallColor * line * seen * (.6 + 3.5 * exp(-age * 3.));
             float rim = exp(-pow((r - far) * 2.2, 2.)) * (up ? .16 : 0.) * (.3 + exp(-age * 2.)); lit += wallColor * rim * step(bP.y, eye.y);

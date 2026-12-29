@@ -26,7 +26,9 @@ export const hud = {
       const [gx, gz] = R.here(), [a, b] = chart.spot(gx, gz); g.save(); g.translate(ox + a * S, oy + b * S); g.rotate(-R.yaw); g.beginPath(); g.moveTo(12, 0); g.lineTo(-8, 8); g.lineTo(-4, 0); g.lineTo(-8, -8); g.closePath(); g.fillStyle = '#ff7a45'; g.fill(); g.strokeStyle = '#0b0f17'; g.lineWidth = 1.5; g.stroke(); g.restore();
       const n = all.filter((id) => id !== 'lab' && chart.places.has(id)).length, t = n === all.length - 1 ? 'You found every place' : `${n} of ${all.length - 1} places found`; if (t !== was) $('#found').textContent = was = t;
     };
-    setInterval(draw, 100); void still;
+    // In a place: the way back to its first view, once the camera has been moved.
+    const first = $('#reset-view'), moved = () => { const w = F.world, on = !!w && w !== R && !F.move && F.stage.touched && document.body.classList.contains('in-field'); if (first.hidden === on) first.hidden = !on; }; first.addEventListener('click', () => { const w = F.world; if (w.eye) w.eye('wide'); else F.home(); first.hidden = true; });
+    setInterval(() => { draw(); moved(); }, 100); void still;
     const near = (e) => { const r = box.getBoundingClientRect(), x = ((e.clientX - r.left) / r.width) * W, y = ((e.clientY - r.top) / r.height) * H; return all.map((id) => [id, Math.hypot(spot(id)[0] - x, spot(id)[1] - y)]).sort((p, q) => p[1] - q[1])[0]; };
     box.addEventListener('click', (e) => { const [id, d] = near(e); if (d < 34) { if (fly.on) fly.choose(id); else location.hash = `#/${id}`; } }); box.addEventListener('pointermove', (e) => { const [id, d] = near(e), on = d < 34; box.style.cursor = on ? 'pointer' : 'default'; chart.point(on ? id : null); box.title = on ? `${fly.on ? 'Look at' : 'Drive to'} ${F.names?.[id] ?? 'the lab'}` : ''; }); box.addEventListener('pointerleave', () => chart.point(null));
   },

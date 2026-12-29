@@ -8,15 +8,26 @@ import { LAMPS } from './light.js';
 export const SPAN = 176, SIZE = 1024;                                  // the picture of the tyre tracks: how much land it covers, and its size
 // Sets `white`: how much of this point is covered. bP is the point, bN the way it faces, `zero` where the land's middle is.
 export const SNOW = (kind) => /* glsl */`
-  float white = 0.; if (snow > .001) {
+  float white = 0.; ${kind === 'soil' ? PATH : ''} if (snow > .001) {
     vec2 q0 = bP.xz + zero; vec4 s1 = texture2D(soilMap, q0 * .0061 + .13), s2 = texture2D(soilMap, q0 * .031 + .7), s3 = texture2D(soilMap, q0 * .21 + .3); float drift = s1.r * .45 + s2.b * .35 + s3.a * .2, fill = 1.35 - snow * .9;
     vec2 m = abs(q0 - vec2(-176., -191.)) - vec2(82., 74.); float mars = smoothstep(-7., 3., max(m.x, m.y) + (s2.r - .5) * 9.);
     float trod = distance(bP.xz, body.xy) < 84. ? texture2D(tracks, q0 / ${SPAN}.).r : 0.;
-    ${{ soil: 'white = smoothstep(fill - .02, fill + .16, drift + .06) * smoothstep(.62, .9, bN.y) * mars; white = max(white, smoothstep(fill - .16, fill + .1, drift) * .45 * mars * smoothstep(.6, .85, bN.y)); white *= 1. - .85 * trod;',
+    ${{ soil: 'white = smoothstep(fill - .12, fill + .16, drift + .08) * smoothstep(.62, .9, bN.y) * mars; white = max(white, smoothstep(fill - .16, fill + .1, drift) * .45 * mars * smoothstep(.6, .85, bN.y)); white *= 1. - .85 * trod; white *= 1. - walk * (.72 + .28 * s3.b); white = max(white, kerb * .8 * smoothstep(.62, .85, bN.y));',
       road: 'float e_ = abs(bW.x); float lie = bW.z > .5 && bW.z < 1.5 ? .1 : max(smoothstep(4.5, 6., e_ + (s2.b - .5) * 2.6), .6 * smoothstep(2.5, 1.5, e_)) + .14; white = lie * smoothstep(fill - .3, fill + .12, drift + s3.b * .12) * (1. - .95 * trod) * .9; paint *= 1. - white;',
       prop: 'white = smoothstep(.55, .86, bN.y) * smoothstep(.5, 1.1, bP.y) * smoothstep(fill - .35, fill - .05, drift);',
       '': 'white = step(.9, bN.y) * smoothstep(10., 12., bP.y) * smoothstep(fill - .2, fill, drift);' }[kind]}
     diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.40, .455, .54) * (.86 + .22 * s3.a) * (.9 + .2 * s2.r), white);
+  }`;
+
+// Footpaths: one round every plot and a short one out to each avenue, swept clear, with the snow pushed to both sides.
+const PATH = /* glsl */`
+  float walk = 0., kerb = 0.; {
+    vec2 g_ = bP.xz + zero, l_ = vec2(mod(g_.x + 88., 176.) - 88., mod(g_.y + 111., 160.) - 80.), c_ = floor((g_ + vec2(88., 111.)) / vec2(176., 160.));
+    if (abs(g_.x) < 264. && g_.y > -431. && g_.y < 49. && !(c_.x == -1. && c_.y == -1.)) {
+      vec2 r_ = abs(l_) - vec2(67., 61.) + 16.; float d_ = abs(length(max(r_, 0.)) + min(max(r_.x, r_.y), 0.) - 16.); d_ = min(d_, max(abs(l_.y), 67. - abs(l_.x)));
+      float w_ = fwidth(d_), rough_ = (texture2D(soilMap, g_ * .09).r - .5) * .5; walk = 1. - smoothstep(1.7 - w_, 1.75 + w_, d_ + rough_ * .3); kerb = smoothstep(1.6, 2., d_) * (1. - smoothstep(2.4, 3.4, d_ + rough_));
+      vec2 j_ = abs(fract(g_ / 3.4) - .5) * 3.4; float seam_ = smoothstep(1.62, 1.68, max(j_.x, j_.y)) * (1. - smoothstep(.05, .5, w_)); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.105, .115, .13) * (.8 + .5 * texture2D(soilMap, g_ * .17).g) * (1. - .45 * seam_), walk * .92); bump *= 1. - walk * .8;
+    }
   }`;
 
 export class Snow {

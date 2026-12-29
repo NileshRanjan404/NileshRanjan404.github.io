@@ -17,7 +17,7 @@
 <meta property="og:site_name" content="Nilesh Ranjan Bharti">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="assets/mark.svg" type="image/svg+xml">
-<link rel="stylesheet" href="assets/site.css?v=17">
+<link rel="stylesheet" href="assets/site.css?v=18">
 <link rel="preload" href="assets/models/robot.glb" as="fetch" crossorigin>
 <script type="application/ld+json">{"@context": "https://schema.org", "@type": "Person", "name": "Nilesh Ranjan Bharti", "url": "https://nileshranjan404.github.io/", "description": "Metallurgical Engineering student at IIT Bombay who builds robots", "affiliation": {"@type": "CollegeOrUniversity", "name": "Indian Institute of Technology Bombay"}, "knowsAbout": ["ROS 2", "Motion planning", "Robot perception", "State estimation", "Reinforcement learning"], "email": "mailto:25b2498@iitb.ac.in", "sameAs": ["https://github.com/NileshRanjan404", "https://www.linkedin.com/in/nilesh-ranjan-bharti-792163369/"]}</script>
 </head>
@@ -82,6 +82,7 @@
     <div id="chart"><canvas width="280" height="256" role="img" aria-label="Map drawn from the robot's simulated LiDAR"></canvas><p id="found"></p></div>
     <div id="wheel"></div>
   </div>
+  <button type="button" id="reset-view" class="only3d" data-icon="recentre" hidden>First view</button>
   <aside id="world-panel" class="panel only3d" aria-label="Controls for this place" hidden></aside>
 </header>
 <main id="main">
@@ -324,6 +325,8 @@ alive = 1.0 if (height &gt; 0.7 and abs(angle) &lt; 0.2) else 0.0</code></p></li
       <div><dt>What the robot sees is worked out live</dt><dd>In the arena, 360 laser distances are calculated for each picture, and the floor lights up only where the laser reaches. In the ball test, the robot’s camera picture is really drawn and searched for yellow.</dd></div>
       <div><dt>The lab was lit beforehand</dt><dd>The hall was modelled in Blender, and its light was calculated there and stored in pictures. The browser only mixes them, which is why lamps can switch on one by one without slowing down.</dd></div>
       <div><dt>The land is one shape, 3,838 times</dt><dd>Outside, every steel block is the same block drawn at once, and they move to become Mars, an arcade or an arena.</dd></div>
+      <div><dt>One land, three ways to see it</dt><dd>Driving, exploring and the view from above use the same campus and one camera. On the road only the ground near the robot is drawn, and from above the rest of the land is added.</dd></div>
+      <div><dt>The snow is worked out by the graphics card</dt><dd>It lies on level tops and open ground, thinner on the roads, and never on Mars. The robot leaves tracks that slowly fill up again. The snowflake button switches it off.</dd></div>
       <div><dt>It rests when you do</dt><dd>A place is downloaded only when somebody goes there, only one is drawn at a time, and the picture gets coarser on slow machines. Without 3D, or with reduced motion, this page still has everything.</dd></div>
     </dl>
     <p class="wide fine">Made with <a href="https://threejs.org">three.js</a> (MIT licence), esbuild and Blender. The sounds are made in the browser. The robot’s photos, films and CAD files are mine. The game picture is Atari’s Space Invaders, shown as my agent played it.</p>
@@ -451,6 +454,6 @@ alive = 1.0 if (height &gt; 0.7 and abs(angle) &lt; 0.2) else 0.0</code></p></li
   </div>
 </dialog>
 <noscript><style>.only3d{display:none!important}</style></noscript>
-<script src="assets/main.js?v=28" defer></script>
+<script src="assets/main.js?v=29" defer></script>
 </body>
 </html>

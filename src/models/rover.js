@@ -123,7 +123,12 @@ export function buildRover(parts) {
     const k = new THREE.Group(); if (side < 0) k.rotation.z = Math.PI; pivot.add(k);   // its export is upside down
     real('steering', side > 0 ? 'knuckle_left' : 'knuckle_right', 'red', k);
     const spindle = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.6, 16), mat('steering', 'steel')); spindle.rotation.x = Math.PI / 2; spindle.position.set(0, 0, side * 0.42); pivot.add(spindle);
-    const bearing = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.13, 0.09, 24), mat('steering', 'steel')); bearing.rotation.x = Math.PI / 2; bearing.position.set(0, 0, side * 0.24); pivot.add(bearing);
+    // KFL08: an oval cast flange with two holes 36 mm apart, a ball insert behind a dark seal, and a collar with a grub screw
+    const put = (g, look, x, y, z, turn = true) => { const m = new THREE.Mesh(g, mat('steering', look)); if (turn) m.rotation.x = Math.PI / 2; m.position.set(x, y, side * z); pivot.add(m); };
+    const oval = new THREE.Shape(); oval.absarc(0.18, 0, 0.06, -1.15, 1.15); oval.absarc(0, 0, 0.135, 1.15, Math.PI - 1.15); oval.absarc(-0.18, 0, 0.06, Math.PI - 1.15, Math.PI + 1.15); oval.absarc(0, 0, 0.135, Math.PI + 1.15, Math.PI * 2 - 1.15); oval.closePath();
+    put(new THREE.ExtrudeGeometry(oval, { depth: 0.035, bevelEnabled: true, bevelSize: 0.006, bevelThickness: 0.006, bevelSegments: 2, curveSegments: 14 }).translate(0, 0, side > 0 ? 0 : -0.035), 'port', 0, 0, 0.215, false);
+    put(new THREE.CylinderGeometry(0.112, 0.122, 0.05, 32), 'port', 0, 0, 0.27); put(new THREE.CylinderGeometry(0.088, 0.088, 0.054, 28), 'black', 0, 0, 0.271); put(new THREE.CylinderGeometry(0.066, 0.066, 0.1, 28), 'steel', 0, 0, 0.29);
+    put(new THREE.CylinderGeometry(0.014, 0.014, 0.01, 6), 'black', 0, 0.066, 0.325, false); for (const x of [-0.18, 0.18]) { put(new THREE.CylinderGeometry(0.043, 0.043, 0.03, 6), 'screw', x, 0, 0.268); put(new THREE.CylinderGeometry(0.02, 0.02, 0.06, 12), 'steel', x, 0, 0.29); }
   }
 
   fittings({ rod, box, wire, ring, tie }, { pivots: [...pivots], servo });

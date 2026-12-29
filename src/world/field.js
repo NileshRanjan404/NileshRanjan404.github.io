@@ -97,7 +97,7 @@ export class Field {
   enter(id, pose = null) {
     const next = this.worlds[id], s = this.stage; this.settle(...MAP[id]); s.chase = null; s.tween = null; s.touched = false; s.dirty = true; this.world?.stop?.();
     this.next = next; this.chart.places.add(id); this.markPlot(id); this.chart.save(); this.onChange(id);
-    const [f, t] = this.view(next); s.controls.minDistance = next.view.min ?? 14; s.controls.maxDistance = Math.max(next.view.max ?? 110, f.distanceTo(t) * 1.2); s.controls.maxPolarAngle = 1.5; s.controls.enabled = false;
+    const [f, t] = this.view(next); s.controls.minDistance = 6; s.controls.maxDistance = Math.max(next.view.max ?? 110, f.distanceTo(t) * 1.2); s.controls.maxPolarAngle = 1.56; s.controls.enabled = false; s.controls.enablePan = s.controls.zoomToCursor = true; s.controls.screenSpacePanning = false;
     const [px, pz] = pose ? [pose.x, pose.z] : [0, 39]; const high = this.fly?.diving; for (const i of this.blocks.centre(0, -31)) this.blocks.move(i, -6); this.world = next; next.start?.(); next.pose?.(pose); this.dim = null; if (high) { this.blocks.build((x, z, b) => this.seen_(x + this.gx, z + this.gz, b), () => 0, 0.1); this.blocks.finish(); } const land = (this.blocks.raw = this.inside(id)); this.closed = id; this.blocks.list.forEach((b) => { b.lit = true; });
     this.blocks.build(land, still ? () => 0 : (b) => Math.max(0, Math.hypot(b.x - px, b.z - pz) - 14) / 95 + b.r * 0.12, 0.75); this.want = 1; this.follow(0, 0); this.fromSky = { ...this.sky }; this.roam?.park(id, pose);
     if (still) { this.blocks.finish(); this.shift = 1; this.stage.resize(); this.paintSky(this.fromSky, { ...SKY, ...next.sky }, 1); s.camera.position.copy(f); s.controls.target.copy(t); s.controls.enabled = true; this.show(); this.film.last.uniforms.flood.value = 0; return; }
@@ -119,6 +119,11 @@ export class Field {
   }
   // Changes the light of the current world, for example to darken the room.
   light(sky, seconds = 0.8) { this.dim = { t: 0, seconds: still ? 0.01 : seconds, a: { ...this.sky }, b: { ...SKY, ...this.world.sky, ...sky } }; this.stage.dirty = true; }
+  // Inside a place the camera may go anywhere round it, but it stays on the plot and out of the ground.
+  hold() {
+    const { camera: { position: p }, controls: { target: t } } = this.stage, x = Math.max(-46, Math.min(46, t.x)), z = Math.max(-46, Math.min(40, t.z)), y = Math.max(0, Math.min(16, t.y));
+    p.x += x - t.x; p.y += y - t.y; p.z += z - t.z; t.set(x, y, z); const low = Math.max(0, this.blocks.height(p.x, p.z)) + 1.6; if (p.y < low) { p.y = low; } this.stage.camera.lookAt(t);
+  }
   // Rebuilds the floor inside a world, as a ripple from one point.
   reshape(land, x = 0, z = 0, speed = 60) { void land; this.blocks.build((this.blocks.raw = this.inside(this.world.id)), still ? () => 0 : (b) => Math.hypot(b.x - x, b.z - z) / speed, 0.6); if (still) this.blocks.finish(); this.stage.dirty = true; }
 
@@ -134,6 +139,7 @@ export class Field {
     u.wallLevel.value = this.sky.wall; u.wallH.value = this.sky.height; if (still && this.world !== this.roam) u.wallZ.value = this.sky.rest;
     this.wall.position.z = u.wallZ.value; this.wall.position.x = s.controls.target.x; this.wall.visible = u.wallLevel.value > 0.01; const rim = this.lamps[1], dz = u.wallZ.value - s.controls.target.z; rim.target = s.key.target; rim.position.set(s.key.target.position.x, 9, s.key.target.position.z + Math.sign(dz || 1) * 30); rim.intensity = u.wallLevel.value * 2.4 * (1 - Math.abs(dz) / Math.hypot(dz, WALL * 6));
     busy = this.blocks.update(dt, true) || busy; busy = this.world.update(dt) || busy; this.fly?.air(dt); busy = this.snow.update(dt, this.world === this.roam || !!this.fly?.diving, this.fly?.k ?? 0) || busy; if (this.world !== this.roam) this.roam?.rest(dt);
+    if (this.world !== this.roam && !m && !s.tween && s.touched) this.hold();
     return busy;
   }
 

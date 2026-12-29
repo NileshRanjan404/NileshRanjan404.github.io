@@ -18,7 +18,7 @@ export function fly(F, { names }) {
   const s = F.stage, R = F.roam, B = F.blocks, cam = s.camera, c = s.canvas, plane = new THREE.Plane(V(0, 1, 0), 0), caster = new THREE.Raycaster(), ray = new THREE.Ray();
   // x, z: the point looked at, across the whole land. d: distance. az, el: direction the camera stands in.
   const at = { x: 0, z: 0, y: 0, d: 40, az: 0, el: 0.5 }, want = { ...at }, look = { x: 0, y: 0, tx: 0, ty: 0 }, kept = {}, keys = new Set(), fingers = new Map();
-  const C = { on: false, mode: 'above', k: 0, pick: null, trip: null, at, want, whole: null }; let hold = null, hovered = null, climb = 0, wave = 0, boxes = null, onChange = () => {}; F.fly = C;
+  const C = { on: false, mode: 'above', k: 0, pick: null, trip: null, at, want, whole: null }; let hold = null, hovered = null, calm = 0, climb = 0, wave = 0, boxes = null, onChange = () => {}; F.fly = C;
   const visible = (on) => { C.whole.group.visible = on; F.works.plain.visible = !on; };
   C.listen = (f) => { onChange = f; };
   const far = () => { const w = s.host.clientWidth, h = s.host.clientHeight, a = w / h; return clamp(735 / Math.min(1.75, a) ** 0.62, 480, 1150); };
@@ -31,7 +31,7 @@ export function fly(F, { names }) {
 
   // ---- limits: the further away, the closer to the middle
   const bound = (p) => { p.d = clamp(p.d, NEAR, far() * 1.12); const k = 1 - 0.92 * step(170, far(), p.d), hx = (EAST - WEST) / 2 + 40, hz = (BOTTOM - TOP) / 2 + 40; p.x = clamp(p.x, MID[0] - hx * k, MID[0] + hx * k); p.z = clamp(p.z, MID[1] - hz * k, MID[1] + hz * k); p.el = clamp(p.el, LOW, HIGH); return p; };
-  const over = (narrow = s.host.clientWidth < s.host.clientHeight) => ({ x: MID[0], z: MID[1] + (narrow ? 0 : 58), d: far() * (narrow ? 1 : 1.07), az: narrow ? 0 : 0.42, el: narrow ? 1.12 : 0.74 });
+  const over = (narrow = s.host.clientWidth < s.host.clientHeight) => ({ x: MID[0], z: MID[1] + (narrow ? 0 : 78), d: far() * (narrow ? 1 : 1.12), az: narrow ? 0 : 0.42, el: narrow ? 1.12 : 0.74 });
   const beside = () => { const [x, z] = R.here(); return { x, z, d: 44, az: wrap(Math.atan2(-Math.cos(R.yaw), Math.sin(R.yaw)) + 0.5), el: 0.36 }; };
   const behind = () => { const [x, z] = R.here(); return { x, z, d: 17, az: Math.atan2(-Math.cos(R.yaw), Math.sin(R.yaw)), el: 0.22 }; };
   const round = (id) => { const [i, j] = MAP[id]; return { x: i * PX, z: j * PZ + (id === 'lab' ? -22 : 0), d: id === 'control' ? 150 : 122, az: want.az, el: clamp(want.el, 0.5, 0.95) }; };
@@ -136,7 +136,7 @@ export function fly(F, { names }) {
   };
   // The air: thin and wide when the camera is high, as it is on the ground when it is low.
   C.air = (dt) => {
-    const g = C.whole?.group; if (!g?.visible) { if (!C.on && C.whole?.todo.length) C.whole.build(); return; } const m = F.move, y = cam.position.y, p = m ? 1 - ease(m.t / m.T) : 1; C.k = step(26, 210, y) * p; const k = C.k, { u } = B; if (wave < 1200) wave += dt * (90 + wave * 1.6); u.wave.value.set(C.wx - F.gx, C.wz - F.gz, wave, 1);
+    const g = C.whole?.group; if (!g?.visible) { if (!C.on && !F.move && (calm += dt) > 2 && !F.small) { C.whole ??= new Whole(F); if (C.whole.todo.length) { C.whole.build(); calm = 1.6; } } return; } const m = F.move, y = cam.position.y, p = m ? 1 - ease(m.t / m.T) : 1; C.k = step(26, 210, y) * p; const k = C.k, { u } = B; if (wave < 1200) wave += dt * (90 + wave * 1.6); u.wave.value.set(C.wx - F.gx, C.wz - F.gz, wave, 1);
     if (!C.on && !m) { visible(false); C.diving = false; C.k = 0; F.air(0, 46, s.controls.target); F.show(); return; } const t = s.controls.target; F.air(k, clamp(cam.position.distanceTo(t) * 0.62, 46, 330), t);
   };
   return C;
