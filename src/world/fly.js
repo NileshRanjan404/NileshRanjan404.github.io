@@ -135,7 +135,14 @@ export function fly(F, { names }) {
     if (way.visible && way.drawn < 1) { way.drawn = Math.min(1, way.drawn + dt * 1.8); way.geometry.setDrawRange(0, Math.floor((way.count * ease(way.drawn)) / 6) * 6); } if (shown) mark(shown);
   };
   // The air: thin and wide when the camera is high, as it is on the ground when it is low.
+  // From high up, parts smaller than a few pixels are left out, and the shadows are drawn again only when they would change.
+  let small = null, bare = false, wait = 0, last = [0, 0, 0];
+  const thin = () => {
+    const high = C.on && cam.position.y > 230, sh = s.key.shadow; if (high !== bare) { bare = high; small ??= (() => { const l = [], q = new THREE.Sphere(); for (const w of Object.values(F.worlds)) if (w !== R) w.group.traverse((o) => { if (!o.isMesh || o.isInstancedMesh) return; o.geometry.boundingSphere ?? o.geometry.computeBoundingSphere(); if (q.copy(o.geometry.boundingSphere).applyMatrix4(o.matrixWorld).radius < 0.8) l.push([o, o.layers.mask]); }); return l; })(); for (const [o, m] of small) o.layers.mask = high ? 0 : m; }
+    const t = s.controls.target, moved = Math.abs(t.x - last[0]) + Math.abs(t.z - last[1]) + Math.abs(F.reach - last[2]) > 0.01; sh.autoUpdate = !bare; if (bare && (moved || (wait -= 1) < 0)) { sh.needsUpdate = true; wait = 8; last = [t.x, t.z, F.reach]; }
+  };
   C.air = (dt) => {
+    thin();
     const g = C.whole?.group; if (!g?.visible) { if (!C.on && !F.move && (calm += dt) > 2 && !F.small) { C.whole ??= new Whole(F); if (C.whole.todo.length) { C.whole.build(); calm = 1.6; } } return; } const m = F.move, y = cam.position.y, p = m ? 1 - ease(m.t / m.T) : 1; C.k = step(26, 210, y) * p; const k = C.k, { u } = B; if (wave < 1200) wave += dt * (90 + wave * 1.6); u.wave.value.set(C.wx - F.gx, C.wz - F.gz, wave, 1);
     if (!C.on && !m) { visible(false); C.diving = false; C.k = 0; F.air(0, 46, s.controls.target); F.show(); return; } const t = s.controls.target; F.air(k, clamp(cam.position.distanceTo(t) * 0.62, 46, 330), t);
   };
