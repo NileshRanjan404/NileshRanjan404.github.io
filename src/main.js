@@ -130,6 +130,7 @@ function start() {
   function frame(now) {
     const dt = Math.min(0.05, (now - last) / 1000); last = now;
     // With nobody there for a while, the dots slow down and stop, which saves battery.
+    if (document.body.classList.contains('world') && document.body.classList.contains('ready')) { gone = 1; requestAnimationFrame(frame); return; }
     const pace = Math.max(0, Math.min(1, 1 - (now - used - 45000) / 2000));
     if (!pace) { requestAnimationFrame(frame); return; }
     const active = now - P.seen < (hover ? 60000 : 1400);
@@ -166,7 +167,7 @@ document.addEventListener('pointerover', (e) => document.body.classList.toggle('
 
 // The 3D scenes are a separate, larger file. It is fetched once the page itself is up.
 if (!document.body.classList.contains('flat')) {
-  const load = () => { const s = document.createElement('script'); s.src = 'assets/lab.js?v=9'; s.onerror = () => document.body.classList.add('flat'); document.body.append(s); };
+  const load = () => { const s = document.createElement('script'); s.type = 'module'; s.src = 'assets/lab.js?v=10'; s.onerror = () => document.body.classList.add('flat'); document.body.append(s); };
   if (document.readyState === 'complete') load(); else addEventListener('load', load);
 }
 

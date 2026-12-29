@@ -1,6 +1,6 @@
 # nileshranjan404.github.io
 
-My robotics page. It opens in a 3D laboratory with my ball-following robot in the middle. You can scan the lab with the robot's LiDAR beam, visit the project stations, turn the robot around, take it apart, and try browser versions of its obstacle avoidance and target following.
+My robotics page, built as one 3D world. It opens in a laboratory with my ball-following robot in the middle. You can take the robot apart, open the door to a dark test arena lit only by the robot's LiDAR, and enter a place for each project. The places share one floor of steel blocks, and a wall of light rebuilds it each time you move on. The same content is also a normal page, under "Text version".
 
 Live at https://nileshranjan404.github.io/
 
@@ -14,6 +14,9 @@ Live at https://nileshranjan404.github.io/
 - `src/scenes/hall.js`, `laboratory.js`, `screens.js`: the laboratory, its opening, the scan and the stations. The lab is imagined; the robot in it is built from its CAD files.
 - `tools/build_lab.py`, `tools/pack_lab.py`: model the laboratory in Blender, bake its lighting into `assets/lab/`, and shrink the result. Six lighting circuits share two pictures, so each one can be dimmed on its own.
 - `play/`: a 3D version of the robot that you can drive around boxes.
+
+- `src/universe.js`: the addresses (`#/arena`, `#/terrarover` and so on), the panel with each place's controls, and the way between places.
+- `src/world/`: the floor of blocks (`blocks.js`), the director that moves the light and the camera (`field.js`), and one file per place. `arm.js` uses my inverse kinematics formula, `mars.js` my rover's wheel speed and steering formulas. All of them are browser simulations and say so on the page.
 
 ## Build and test
 

@@ -16,11 +16,11 @@ export function walls(scene, room) {
 }
 
 // The turning LiDAR beam: a thin fan that fades behind its leading edge.
-export function beam(radius, strength) {
+export function beam(radius, strength, colour = '#598cff') {
   const fan = new THREE.Mesh(new THREE.CircleGeometry(radius, 24, -0.5, 0.5), new THREE.ShaderMaterial({
-    transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, uniforms: { radius: { value: radius }, strength: { value: strength } },
+    transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, uniforms: { radius: { value: radius }, strength: { value: strength }, colour: { value: new THREE.Color().setStyle(colour, '') } },
     vertexShader: 'varying vec2 p; void main(){ p = position.xy; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
-    fragmentShader: 'varying vec2 p; uniform float radius, strength; void main(){ float a = -atan(p.y, p.x) / .5; gl_FragColor = vec4(.35, .55, 1., strength * pow(max(1. - a, 0.), 2.) * (1. - length(p) / radius)); }',
+    fragmentShader: 'varying vec2 p; uniform float radius, strength; uniform vec3 colour; void main(){ float a = -atan(p.y, p.x) / .5; gl_FragColor = vec4(colour, strength * pow(max(1. - a, 0.), 2.) * (1. - length(p) / radius)); }',
   }));
   fan.rotation.x = -Math.PI / 2;
   const spin = new THREE.Group(); spin.add(fan);
@@ -29,25 +29,25 @@ export function beam(radius, strength) {
 
 // LiDAR points, each lit up as the beam passes it and fading until the next turn.
 export class Cloud {
-  constructor(scene, max = 400) {
+  constructor(scene, max = 400, { wall = [0.42, 0.62, 0.95], box: hot = [1, 0.45, 0.33], fan = '#598cff', glow = 0.16 } = {}) {
     this.max = max;
     const g = (this.geometry = new THREE.BufferGeometry());
     g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(max * 3), 3).setUsage(THREE.DynamicDrawUsage));
     g.setAttribute('angle', new THREE.BufferAttribute(new Float32Array(max), 1).setUsage(THREE.DynamicDrawUsage));
     g.setAttribute('box', new THREE.BufferAttribute(new Float32Array(max), 1).setUsage(THREE.DynamicDrawUsage));
-    this.uniforms = { beam: { value: 0 }, px: { value: 1 }, flat: { value: 0 } };
+    this.uniforms = { beam: { value: 0 }, px: { value: 1 }, flat: { value: 0 }, wallC: { value: new THREE.Vector3(...wall) }, boxC: { value: new THREE.Vector3(...hot) } };
     const m = new THREE.ShaderMaterial({
       transparent: true, depthWrite: false, uniforms: this.uniforms,
-      vertexShader: `attribute float angle, box; uniform float beam, px, flat_; varying vec3 c; varying float a;
+      vertexShader: `attribute float angle, box; uniform float beam, px, flat_; uniform vec3 wallC, boxC; varying vec3 c; varying float a;
         void main(){ float age = fract((beam - angle) / 6.2831853); age = mix(age, .3, flat_);
-          c = mix(vec3(.42, .62, .95), vec3(1., .45, .33), box); a = mix(.95, .28, age);
+          c = mix(wallC, boxC, box); a = mix(.95, .28, age);
           vec4 v = modelViewMatrix * vec4(position, 1.); gl_Position = projectionMatrix * v;
           gl_PointSize = px * (2.3 + box * .5 + (1. - smoothstep(0., .08, age)) * .9) / -v.z; }`.replaceAll('flat_', 'flatAge'),
       fragmentShader: 'varying vec3 c; varying float a; void main(){ float r = length(gl_PointCoord - .5); if (r > .5) discard; gl_FragColor = vec4(c, a * smoothstep(.5, .35, r)); }',
     });
     this.uniforms.flatAge = this.uniforms.flat; delete this.uniforms.flat;
     this.points = new THREE.Points(g, m); this.points.frustumCulled = false; scene.add(over(this.points));
-    this.spin = beam(4 * S, 0.16); scene.add(over(this.spin));
+    this.spin = beam(4 * S, glow, fan); scene.add(over(this.spin));
   }
   set(car, scan, height = 1.4) {
     const { position, angle, box } = this.geometry.attributes, n = Math.min(this.max, scan.points.length / 2);

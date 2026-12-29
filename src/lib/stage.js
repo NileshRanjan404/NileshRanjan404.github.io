@@ -30,7 +30,7 @@ function loop(now) {
   requestAnimationFrame(loop);
   const dt = Math.min(0.05, (now - last) / 1000), gap = now - last;
   last = now;
-  const visible = stages.filter((s) => s.visible && s.w > 0);
+  const visible = stages.filter((s) => s.visible && !s.paused && s.w > 0);
   if (!visible.length) return;
   if (stale) { stale = false; stages.forEach((s) => s.resize()); }   // here, so the cleared canvas is redrawn in the same frame
   let drew = false;

@@ -143,9 +143,11 @@ export function buildRover(parts) {
       links.forEach((m, i) => { m.position.z = linkHome[i] + (i === 2 ? shift : -shift * 0.5); });
       for (const [w, side] of spinners) w.rotation.z = (-side * rolled) / 0.337;
     },
+    // One part leaves after another: LiDAR first, wheels last.
     explode(k) {
-      for (const g of Object.values(groups)) g.position.copy(g.userData.apart).multiplyScalar(k);
-      for (const w of wheels) w.position.copy(w.userData.home).addScaledVector(w.userData.apart, k);
+      const order = ['lidar', 'pi', 'arduino', 'camera', 'steering', 'driver', 'battery', 'motor', 'wheels', 'chassis'], at = (id) => { const t = Math.min(1, Math.max(0, k * 1.9 - order.indexOf(id) * 0.1)); return t * t * (3 - 2 * t); };
+      for (const [id, g] of Object.entries(groups)) g.position.copy(g.userData.apart).multiplyScalar(at(id));
+      for (const w of wheels) w.position.copy(w.userData.home).addScaledVector(w.userData.apart, at('wheels'));
       for (const [m, y] of lifted) m.position.y = y + m.userData.lift * k;
     },
     // Fades and highlights. ghost 0..1 hides a part partly, glow 0..1 tints it yellow.

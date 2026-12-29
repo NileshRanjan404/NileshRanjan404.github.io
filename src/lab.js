@@ -8,6 +8,7 @@ import { FollowScene } from './scenes/follow.js';
 import { Spots } from './lib/spots.js';
 import { laboratory, PLACES } from './scenes/laboratory.js';
 import { explain, scores } from './sim/explain.js';
+import { Universe, ORDER, panel, build } from './universe.js';
 
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const part = (id) => $(`#parts [data-part="${id}"]`);
@@ -37,13 +38,13 @@ async function hero(cad) {
   const ex = new Explorer(host, cad, {
     from: [-1.9, 1.75, 8.1], target: [0, 0.95, 0], fov: 31, min: 3.4, max: 11.5, floor: 0,
     label: 'My robot in a 3D laboratory. Arrow keys turn the view, plus and minus zoom, N selects the next part of the robot.',
-    onHover: hint, spots: { el: $('#hero-spots'), items: spotList(['lidar', 'camera', 'pi', 'steering'], false), focusable: true },
+    onHover: hint, spots: { el: $('#hero-spots'), items: spotList($$('#parts li').map((li) => li.dataset.part), true), focusable: true },
     onSelect: (id) => {
       top.classList.toggle('busy', !!id); box.hidden = !id;
       if (!id) return;
       const li = part(id);
       card(name(id), $('.pick span', li).textContent, $$('.more dd', li)[1].textContent, [
-        ['Take it apart', () => { $('#explorer').scrollIntoView(); pending = id; window.explorer?.select(id); }, 'main'],
+        ...(lab.apart ? [] : [['Take it apart', () => { location.hash = '#/robot'; }, 'main']]),
         ['Close', () => ex.select(null)],
       ]);
     },
@@ -65,19 +66,19 @@ async function hero(cad) {
 
   const texts = {
     bench: ['Electronics bench', 'The software side', 'How the robots sense, plan and steer, drawn from their real code.', '#architecture', 'Architecture'],
-    arena: ['Test arena', 'Browser simulation', 'Put boxes in the robot’s way and watch its planner choose between 18 paths, or drive it yourself.', '#avoid', 'Watch the planner', 'play/', 'Drive'],
-    control: ['Control room', 'About me', 'Who I am, what I study, and how to reach me.', '#about', 'Meet me'],
+    arena: ['Test arena', 'Browser simulation', 'A dark room lit only by the robot’s LiDAR. Get in its way, lead it with a ball, or drive it yourself.', '#/arena', 'Open the door'],
+    control: ['Control room', 'About me', 'Who I am, what I study, how to reach me, and a map of this place.', '#/control', 'Go up'],
   };
   const project = (id) => {
     const c = $(`#projects a[href="#${id}"]`).closest('.card');
-    return [$('h3', c).textContent, $('.kind', c).textContent, $('p:not(.kind):not(.tools):not(.go)', c)?.textContent ?? '', `#${id}`, 'Case study'];
+    return [$('h3', c).textContent, $('.kind', c).textContent, $('p:not(.kind):not(.tools):not(.go)', c)?.textContent ?? '', `#/${id}`, 'Enter this world', `#${id}`, 'Case study'];
   };
   const info = Object.fromEntries(Object.keys(PLACES).map((id) => [id, texts[id] ?? project(id)]));
   const anchors = Object.fromEntries(Object.entries(PLACES).map(([id, p]) => {
     const o = new THREE.Object3D(); o.position.copy(p.at); o.updateMatrixWorld(); return [id, o];
   }));
   const marks = new Spots($('#places'), stage, Object.keys(PLACES).map((id) => ({ id, name: info[id][0], label: true })), {
-    anchor: (id) => anchors[id], focusable: true, onPick: (id) => { if (ex.selected) ex.select(null); lab.go(id); },
+    anchor: (id) => anchors[id], focusable: true, onPick: (id) => { if (ex.selected) ex.select(null); if (ORDER.includes(id)) location.hash = `#/${id}`; else lab.go(id); },
   });
 
   lab = await laboratory(ex, 'assets/lab/', HALL, {
@@ -100,11 +101,11 @@ async function hero(cad) {
   let energy = 1, quiet = 0, turn = 0;
   for (const e of ['pointermove', 'pointerdown', 'scroll', 'keydown']) addEventListener(e, () => { quiet = 0; stage.dirty = true; }, { passive: true });
   stage.update = (dt) => {
-    const a = parts(dt), b = lab.update(dt);
+    const a = parts(dt), b = lab.update(dt); if (!still && Math.abs(wish - steer) > 0.02) { steer += (wish - steer) * (1 - Math.exp(-dt * 5)); ex.rover.pose(steer, 0); stage.dirty = true; }
     if (!still) {
       quiet += dt; energy = Math.max(0, Math.min(1, energy + (quiet > 45 ? -dt : dt) / 2));
       stage.animate = energy > 0 || lab.intro !== null;
-      if (!stage.touched && !ex.selected && !stage.tween && !lab.place && lab.intro === null) {
+      if (!stage.touched && !ex.selected && !stage.tween && !lab.place && !lab.apart && lab.intro === null) {
         turn += dt * energy;
         stage.camera.position.copy(start.copy(stage.home.from).applyAxisAngle(up, Math.sin(turn * 0.16) * 0.2 + scrollY * 0.0005));
         stage.camera.position.y += scrollY * 0.0022;
@@ -124,21 +125,40 @@ async function hero(cad) {
     for (const { b } of marks.items) { const [, x, y] = b.style.transform.match(/\(([-\d.]+)px, ?([-\d.]+)px/) ?? [0, 0, 0]; if (+x < edge || +y < base) b.style.visibility = 'hidden'; }
   };
 
+  // The robot notices you: its front wheels turn towards the pointer.
+  let steer = 0, wish = 0; host.addEventListener('pointermove', (e) => { const b = host.getBoundingClientRect(); wish = Math.max(-11, Math.min(11, -(((e.clientX - b.left) / b.width) * 2 - 1 - 0.3) * 13)); });
+  // Clicking the arena door opens it.
+  let press = null; stage.canvas.addEventListener('pointerdown', (e) => { press = [e.clientX, e.clientY]; }); const ray = new THREE.Raycaster(), door = new THREE.Plane(new THREE.Vector3(0, 0, 1), 35.2), atDoor = (e) => { if (lab.apart || lab.intro !== null || ex.pick(e)) return false; const q = stage.ray(e, ray).ray.intersectPlane(door, new THREE.Vector3()); return !!q && Math.abs(q.x) < 6.3 && q.y > 0 && q.y < 9.1; };
+  stage.canvas.addEventListener('pointerup', (e) => { if (press && Math.hypot(e.clientX - press[0], e.clientY - press[1]) < 7 && atDoor(e)) location.hash = '#/arena'; });
+  stage.canvas.addEventListener('pointermove', (e) => { if (e.pointerType === 'mouse' && !e.buttons && atDoor(e)) stage.canvas.style.cursor = 'pointer'; });
+
   const fresh = () => { ex.select(null); lab.leave(); stage.touched = false; turn = 0; };
-  tools($('.hero-tools'), stage, { home: () => { fresh(); stage.goHome(); } });
+  tools($('.hero-tools'), stage, { home: () => { if (lab.apart) { ex.select(null, false); lab.fit(); return; } fresh(); stage.goHome(); } });
   $('#scan').addEventListener('click', () => { if (ex.selected) ex.select(null); box.hidden = true; $('#tour').hidden = true; lab.scan(); scrollTo({ top: 0, behavior: still ? 'auto' : 'smooth' }); });
   $('#tour').addEventListener('click', () => { if (ex.selected) ex.select(null); lab.go(Object.keys(PLACES)[0]); });
   $('#skip-intro').addEventListener('click', () => lab.finish());
-  $('#replay').addEventListener('click', () => { fresh(); lab.play(); });
+  $('#replay').addEventListener('click', () => { if (lab.apart) location.hash = '#/lab'; fresh(); lab.play(); });
+  host.classList.add('live');
   stage.canvas.addEventListener('keydown', (e) => { if (e.key === 'Escape') { if (lab.intro !== null) lab.finish(); else lab.leave(); } });
-  await warm(stage); stage.resize();
+  await warm(stage); stage.resize(); top.classList.add('has-lab');
   window.hero = ex; window.lab = lab;
-  // The opening plays once per visit, and only when the top of the page is what the visitor sees.
-  if (still || scrollY > 300 || sessionStorage.getItem('lab') || location.hash.length > 1) lab.finish(); else lab.play();
-  requestAnimationFrame(() => document.body.classList.add('ready'));
+  // ---- the workshop view: what the panel offers while the robot is in pieces
+  const workshop = lab.workshop, slide = { id: 'robot', title: 'My robot, in pieces', ui: () => ({
+    kind: 'Real CAD, with stand-ins for the electronics', href: '#ball-following-robot', code: 'https://github.com/NileshRanjan404/obstacle-avoidance-target-following',
+    text: 'Every plate, wheel, clamp and red steering part is from my Fusion 360 files. Pick a part to see what it does and what it talks to.',
+    rows: [{ choices: ex.rover.ids.map(name), value: ex.selected && name(ex.selected), on: (n) => { const id = ex.rover.ids.find((q) => name(q) === n); ex.select(ex.selected === id ? null : id); } }, ...(ex.selected ? [{ facts: ex.selected }] : []), { range: 'Pull apart', min: 0, max: 100, value: Math.round(ex.wanted * 100), unit: ' %', on: (v) => ex.setApart(v / 100) }],
+    note: ex.selected ? '' : 'The electronics are simple shapes sized from photos. Drag to turn the robot, scroll to zoom.',
+  }) };
+  build.facts = ({ facts }) => { const d = $('.more dl', part(facts)).cloneNode(true), o = $('.more .origin', part(facts)).cloneNode(true), box_ = el('div', { className: 'facts' }); box_.append(o, d); return box_; };
+  const select = ex.onSelect; ex.onSelect = (id) => { if (!lab.apart) { select(id); return; } box.hidden = true; slide.changed?.(); };
+  lab.workshop = (on) => { const was = !!lab.apart; if (on) ex.select(null, false); workshop(on); if (on === was) return; top.classList.toggle('apart', on); box.hidden = true; top.classList.remove('busy'); if (on) setTimeout(() => { if (lab.apart) panel(slide); }, still ? 0 : 700); else panel(null); };
+  lab.stage = stage; lab.quiet = () => { lab.workshop(false); lab.leave(); if (lab.intro !== null) lab.finish(); };
+  // The opening plays once per visit, and only when the visitor arrives at the lab.
+  lab.open = () => { if (still || scrollY > 300 || sessionStorage.getItem('lab') || !document.body.classList.contains('world')) lab.finish(); else lab.play(); };
+  lab.finish();
+  return lab;
 }
 
-let pending = null;
 function explorer(cad) {
   const host = $('#explorer3d'), slider = $('#apart'), detail = $('#part-detail'), empty = detail.firstElementChild;
   const ex = new Explorer(host, cad, {
@@ -173,7 +193,6 @@ function explorer(cad) {
     $('.eye', li).addEventListener('click', (e) => e.currentTarget.setAttribute('aria-pressed', ex.toggle(id)));
   }
   tools(host, ex.stage); host.classList.add('loaded');
-  if (pending) ex.select(pending);
 }
 
 // Live values: shown under each simulation, and in "The numbers" for the one used last.
@@ -238,12 +257,20 @@ function follow(cad) {
 // A scene that fails must not take the page down with it.
 const guard = (run, host) => async (cad) => { try { await run(cad); } catch (err) { console.error(err); const w = $('.wait', host); if (w) w.textContent = 'This 3D scene could not start in your browser.'; } };
 
+// Everything is built only when somebody goes there.
+const once = (make) => { let p = null, v = null; return (peek) => { if (peek) return v; p ??= make().then((r) => (v = r)); return p; }; };
+
 (async () => {
   try {
     if (!$('#hero3d')) return;
     initRenderer();
-    const cad = await loadCad('assets/models/robot.glb');
-    await guard(hero, $('#hero3d'))(cad);
+    const cad = await loadCad('assets/models/robot.glb'), small = matchMedia('(max-width: 760px)').matches;
+    const getLab = once(async () => { await hero(cad); return window.lab; });
+    const getField = once(async () => { const { facility } = await import('./world/index.js'); return (window.field = await facility($('#world3d'), cad, { small })); });
+    const go = (window.universe = new Universe({ lab: getLab, field: getField, isWorld: () => document.body.classList.contains('world') }));
+    if (go.isWorld()) { const id = go.place(); if (id === null) { go.at = 'lab'; await getLab(); window.lab.finish(); } else await go.route(); } else await getLab();
+    requestAnimationFrame(() => document.body.classList.add('ready'));
     for (const [id, run] of [['#explorer3d', explorer], ['#avoid3d', avoid], ['#follow3d', follow]]) near($(id), () => guard(run, $(id))(cad));
+    if (go.isWorld() && !getLab(true)) return; if (go.isWorld() && !navigator.connection?.saveData) setTimeout(getField, 2500);      // ready before the visitor asks for it
   } catch (err) { console.error(err); document.body.classList.add('flat'); }
 })();

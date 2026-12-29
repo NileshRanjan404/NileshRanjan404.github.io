@@ -49,13 +49,14 @@ const COMMON = /* glsl */`
   }`;
 
 const VERT = /* glsl */`
-  attribute vec4 color; varying vec3 P, N; varying vec4 C; varying vec2 U;
-  void main() { vec4 w = modelMatrix * vec4(position, 1.); P = w.xyz; N = normalize(mat3(modelMatrix) * normal); C = color; U = uv; gl_Position = projectionMatrix * viewMatrix * w; }`;
+  attribute vec4 color; attribute float leaf; uniform float open; varying vec3 P, N; varying vec4 C; varying vec2 U; varying float D;
+  void main() { vec4 w = modelMatrix * vec4(position, 1.); D = leaf; w.x += leaf * open * 6.5; P = w.xyz; N = normalize(mat3(modelMatrix) * normal); C = color; U = uv; gl_Position = projectionMatrix * viewMatrix * w; }`;
 
 const SURFACE = /* glsl */`
-  varying vec3 P, N; varying vec4 C; varying vec2 U; uniform sampler2D lightA, lightB; uniform float gain[6];
+  varying vec3 P, N; varying vec4 C; varying vec2 U; varying float D; uniform sampler2D lightA, lightB; uniform float gain[6], open;
   ${COMMON}
   void main() {
+    if (abs(D) > .5 && abs(P.x) > 6.45) discard;                 // an open door leaf is inside the wall
     vec3 n = normalize(N), v = normalize(cameraPosition - P), a = abs(n);
     bool metal = C.a < .5; float rough = metal ? C.a * 2. : C.a * 2. - 1.;
     vec2 q = a.y > .6 ? P.xz : a.x > a.z ? P.zy : P.xy;
@@ -69,6 +70,7 @@ const SURFACE = /* glsl */`
     float open = clamp(dot(light, vec3(.5)) * 2.2, .06, 1.);
     vec3 c = base * light * (metal ? .55 : 1.) + room(P, reflect(-v, n), rough) * F * open * 1.5;
     c += scan(P, n);
+    if (open > .001) { float d = P.z + 36.; vec3 L = vec3(clamp(P.x, -6.2 * open, 6.2 * open), clamp(P.y, 0., 9.), -36.) - P; float q = dot(L, L); c += beamColor * open * base * max(dot(n, normalize(L + 1e-4)), 0.) * 26. / (6. + q) * step(.0, d); }
     gl_FragColor = vec4(haze(c, distance(cameraPosition, P)), 1.);
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
@@ -146,7 +148,7 @@ const GLASS = /* glsl */`
   }`;
 
 // A small tiling texture: blotches, fine grain and streaks.
-function grainTexture(n = 256) {
+export function grainTexture(n = 256) {
   const out = new Uint8Array(n * n * 4), rnd = (() => { let s = 7; return () => (s = (s * 16807) % 2147483647) / 2147483647; })();
   const layer = (cx, cy) => { const c = Float32Array.from({ length: cx * cy }, rnd); return (x, y) => {
     const u = (x / n) * cx, v = (y / n) * cy, i = Math.floor(u), j = Math.floor(v), s = (t) => t * t * (3 - 2 * t), a = s(u - i), b = s(v - j), at = (p, q) => c[(q % cy) * cx + (p % cx)];
@@ -174,7 +176,7 @@ export class Hall {
     const u = (this.u = {
       level: { value: [0, 0, 0, 0, 0, 0] }, tint: { value: TINTS.map((c) => new THREE.Color(c)) }, eye: { value: EYE.clone() }, beamColor: { value: YELLOW },
       env: { value: null }, range: { value: null }, grain: { value: grainTexture() }, envLevel: { value: 0 }, dots: { value: 0 }, line: { value: 0 }, phase: { value: 0 }, swept: { value: 0 },
-      sector: { value: 0 }, aim: { value: 0 }, fogAmount: { value: 0 }, ring: { value: 0 }, power: { value: 0 }, mirror: { value: null }, mirrorOn: { value: 0 }, mirrorMatrix: { value: new THREE.Matrix4() }, body: { value: new THREE.Vector3() }, map: { value: null },
+      sector: { value: 0 }, aim: { value: 0 }, fogAmount: { value: 0 }, ring: { value: 0 }, power: { value: 0 }, mirror: { value: null }, mirrorOn: { value: 0 }, mirrorMatrix: { value: new THREE.Matrix4() }, body: { value: new THREE.Vector3() }, map: { value: null }, open: { value: 0 },
     });
     const make = (fragmentShader, more = {}, set = {}) => new THREE.ShaderMaterial({ uniforms: { ...u, ...more }, vertexShader: VERT, fragmentShader, ...set });
     const gains = (name) => ({ value: CIRCUITS.map((_, i) => light[name + i] * GAIN[i]) });
@@ -184,10 +186,23 @@ export class Hall {
     };
     this.group = new THREE.Group(); this.mesh = {};
     for (const [name, m] of Object.entries(mesh)) { if (!looks[name]) continue; const o = new THREE.Mesh(m.geometry, looks[name]); m.matrixWorld.decompose(o.position, o.quaternion, o.scale); o.frustumCulled = false; this.group.add(o); this.mesh[name] = o; }
-    stage.scene.add(this.group);
+    this.door(); stage.scene.add(this.group);
     this.measure(); this.portrait();
     this.air();
     this.mirrorCamera = stage.camera.clone(); this.target = null;
+  }
+
+  // The arena door is part of the hall's one mesh. Its two leaves are found by position and given a side, so the shader can slide them.
+  door() {
+    const g = this.mesh.lab.geometry, m = this.mesh.lab, p = g.attributes.position, ix = g.index, side = new Float32Array(p.count), v = [0, 1, 2].map(() => new THREE.Vector3()); m.updateMatrix();
+    for (let i = 0; i < ix.count; i += 3) {
+      v.forEach((q, k) => q.fromBufferAttribute(p, ix.getX(i + k)).applyMatrix4(m.matrix)); if (!v.every((q) => Math.abs(q.x) < 6.4 && q.y < 9.2 && q.y > -0.1 && q.z < -34.9 && q.z > -35.92)) continue;
+      const x = (v[0].x + v[1].x + v[2].x) / 3, y = (v[0].y + v[1].y + v[2].y) / 3, seam = y > 2.6 && y < 6.6 ? Math.min(1, y - 2.6, 6.6 - y) : 0; if (y < 0.11 && v.every((q) => q.y < 0.12 && q.z > -35.6)) continue; for (let k = 0; k < 3; k++) side[ix.getX(i + k)] = x < seam ? -1 : 1;
+    }
+    for (const o of Object.values(this.mesh)) o.geometry.setAttribute('leaf', o === m ? new THREE.BufferAttribute(side, 1) : new THREE.BufferAttribute(new Float32Array(o.geometry.attributes.position.count), 1));
+    const u = this.u, way = new THREE.Mesh(new THREE.PlaneGeometry(12.7, 9.2).translate(0, 4.6, 0), new THREE.ShaderMaterial({ uniforms: { open: u.open, beamColor: u.beamColor, grain: u.grain, phase: u.phase }, vertexShader: 'varying vec3 P; void main(){ vec4 w = modelMatrix * vec4(position, 1.); P = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }',
+      fragmentShader: 'varying vec3 P; uniform float open; uniform vec3 beamColor; uniform sampler2D grain; void main(){ float s = texture2D(grain, vec2(P.x * .03, P.y * .4)).b * .6 + texture2D(grain, vec2(P.x * .09, P.y * .9)).g * .4; float h = P.y / 9.; gl_FragColor = vec4(mix(vec3(1., .5, .05), beamColor, h) * open * (.7 + 1.5 * s + 2. * exp(-(1. - h) * 9.)), 1.); }' }));
+    way.position.z = -35.95; way.frustumCulled = false; this.group.add(way); this.way = way;
   }
 
   // Distance from the LiDAR to every surface around it, so that the beam cannot pass through things.
@@ -293,12 +308,14 @@ export class Film {
       void main(){ gl_FragColor = vec4((g(vec2(-1., -1.)) + g(vec2(1., -1.)) + g(vec2(-1., 1.)) + g(vec2(1., 1.))) * .25, 1.); }`, { t: { value: null }, s: { value: new THREE.Vector2() }, cut: { value: 0 } });
     this.up = pass('uniform sampler2D t; uniform vec2 s; void main(){ vec3 c = vec3(0.); for (int x = -1; x < 2; x++) for (int y = -1; y < 2; y++) c += texture2D(t, v + vec2(x, y) * s).rgb * (x == 0 ? 2. : 1.) * (y == 0 ? 2. : 1.); gl_FragColor = vec4(c / 16., 1.); }', { t: { value: null }, s: { value: new THREE.Vector2() } });
     this.up.blending = THREE.AdditiveBlending; this.up.transparent = true;
-    this.last = pass(`uniform sampler2D t, b; uniform float bloom, time, fade, exposure;
+    this.last = pass(`uniform sampler2D t, b; uniform float bloom, time, fade, exposure, flood;
       vec3 aces(vec3 x){ return clamp((x * (2.51 * x + .03)) / (x * (2.43 * x + .59) + .14), 0., 1.); }
       void main(){ vec2 c = v - .5; vec3 a = texture2D(t, v).rgb + texture2D(b, v).rgb * bloom; a *= exposure * (1. - dot(c, c) * .75);
         a = aces(a * .72); a = mix(vec3(dot(a, vec3(.2126, .7152, .0722))), a, 1.12); a = mix(a * 12.92, 1.055 * pow(max(a, vec3(0.)), vec3(1. / 2.4)) - .055, step(.0031308, a));
         float n = fract(sin(dot(gl_FragCoord.xy + time, vec2(12.9898, 78.233))) * 43758.5453); a += (n - .5) * .016;
-        gl_FragColor = vec4(mix(vec3(.043, .059, .09), a, fade), 1.); }`, { t: { value: null }, b: { value: null }, bloom: { value: 0.55 }, time: { value: 0 }, fade: { value: 1 }, exposure: { value: 1 } });
+        a = mix(vec3(.043, .059, .09), a, fade);
+        if (flood > .001) { float r = fract(sin(floor(v.y * 210.) * 12.99) * 43758.5), q = fract(sin(floor(v.y * 37.) * 78.23) * 24634.6); vec3 f = mix(vec3(1., .66, .08), vec3(1., .9, .55), .35 * r + .5 * q * (.5 + .5 * sin(v.x * 3. + q * 20.))); a = mix(a, f, clamp(flood * (1.15 - .3 * r), 0., 1.)); }
+        gl_FragColor = vec4(a, 1.); }`, { flood: { value: 0 }, t: { value: null }, b: { value: null }, bloom: { value: 0.55 }, time: { value: 0 }, fade: { value: 1 }, exposure: { value: 1 } });
   }
   size(w, h) {
     if (this.w === w && this.h === h) return;

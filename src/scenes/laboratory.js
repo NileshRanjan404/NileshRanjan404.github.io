@@ -43,6 +43,7 @@ export async function laboratory(explorer, base, version, { small, onPlace, onIn
 
   // What the lights and the beam should be doing, and what they are doing now.
   const want = { level: [1, 1, 1, 1, 1, 1], dots: 0, line: 0.4, ring: 1, power: 1, sector: 0, aim: 0, led: 1 };
+  let lift = 0;
   const now = { level: [0, 0, 0, 0, 0, 0], dots: 0, line: 0, ring: 0, power: 0, sector: 0, aim: 0, led: 0, phase: -2.4, swept: 0, spin: 0.55 };
   Object.assign(lab, { want, now });
 
@@ -56,7 +57,7 @@ export async function laboratory(explorer, base, version, { small, onPlace, onIn
 
   stage.compose = (w, h) => {
     // A machine that had to lower its resolution also skips the mirror image; the floor then reflects a stored picture.
-    if (w > stage.host.clientWidth * 0.72) hall.reflect(stage.camera, w, h); else hall.u.mirrorOn.value = 0; hall.pixels.value = h / (2 * Math.tan((stage.camera.fov * Math.PI) / 360));
+    hall.u.body.value.z = HEAD; if (w > stage.host.clientWidth * 0.72) hall.reflect(stage.camera, w, h); else hall.u.mirrorOn.value = 0; hall.pixels.value = h / (2 * Math.tan((stage.camera.fov * Math.PI) / 360));
     film.draw(stage.scene, stage.camera, w, h, (scene, cam, ready) => { ready(); renderInto(scene, cam, w, h); });
   };
   // Keep the camera inside the hall and out of the robot.
@@ -108,10 +109,32 @@ export async function laboratory(explorer, base, version, { small, onPlace, onIn
   };
   lab.leave = () => { if (!lab.place) return; lab.place = null; rest(); stage.goHome(); onPlace(null); stage.dirty = true; };
 
+  // ---- the workshop: the robot rises off its turntable and comes apart while the beam passes through it
+  lab.workshop = (on) => {
+    if (lab.intro !== null) lab.finish(); if (on === !!lab.apart) return; if (lab.place) lab.leave(); lab.apart = on; lab.scanTime = null; lab.cut = on ? 1.5 : 0; stage.dirty = true; explorer.setApart(on ? 1 : 0);
+    if (on) { Object.assign(want, { level: [1.15, 0.24, 0.16, 0.3, 0.22, 0.22], dots: 0.9, line: 0.8, ring: 1.2, power: 0.5, sector: 0 }); stage.touched = true; lab.fit(); } else { rest(); explorer.select(null, false); stage.touched = false; stage.goHome(); }
+  };
+  lab.fit = () => { const a = stage.camera.aspect, k = a < 0.8 ? 2.15 : Math.max(1, 1.5 / a); stage.look(V(4.6, 4.4, 8.6).multiplyScalar(k), V(0, 1.85, 0), 1.7); };
+  // ---- leaving: the door slides open, or the beam fills the picture
+  const flood = film.last.uniforms.flood; let out = null;
+  lab.exit = (id, done) => {
+    if (lab.intro !== null) lab.finish(); if (lab.apart) lab.workshop(false); if (still) { done(); return; } const door = id === 'arena', p = PLACES[id]; stage.controls.enabled = false; stage.controls.maxDistance = 40;
+    if (door) { stage.look(V(0, 3.2, -15), V(0, 4.2, -36), 1.5); Object.assign(want, { level: [0.5, 0.6, 0.9, 0.6, 0.5, 0.5] }); } else if (p) { lab.go(id); stage.look(p.from.clone().lerp(p.look, 0.42), p.look, 1.15); }
+    out = { t: 0, door, done, length: door ? 2.5 : p ? 1.25 : 0.6 }; stage.dirty = true;
+  };
+  lab.arrive = () => { out = null; hall.u.open.value = 0; flood.value = still ? 0 : 1; lab.place = null; rest(); stage.controls.enabled = true; stage.tween = null; stage.camera.position.copy(stage.home.from); stage.controls.target.copy(stage.home.target); stage.touched = false; onPlace(null); stage.dirty = true; };
+  const leaving = (dt) => {
+    if (!out) { if (flood.value > 0) { flood.value = Math.max(0, flood.value - dt * 1.5); return true; } return false; }
+    out.t += dt; const t = out.t; if (out.door) { hall.u.open.value = slow((t - 0.35) / 1.3); if (t > 1.5 && !out.run) { out.run = true; stage.look(V(0, 4.2, -31.5), V(0, 4.4, -40), 1.1); } } flood.value = ease((t - (out.length - 0.5)) / 0.5); now.dots = Math.max(now.dots, flood.value);
+    if (t >= out.length) { const { done } = out; out = null; done(); } return true;
+  };
+
   lab.update = (dt) => {
-    hall.clock.value += dt;
-    const side = lab.place ? 1 : 0; if (Math.abs(side - lab.shift) > 0.001) { lab.shift += (side - lab.shift) * (still ? 1 : 1 - Math.exp(-dt * 3)); stage.onResize(stage.host.clientWidth, stage.host.clientHeight); stage.camera.updateProjectionMatrix(); stage.dirty = true; }
-    if (!lab.place && !stage.tween) stage.controls.maxDistance = 11.5;
+    hall.clock.value += dt; const gone = leaving(dt);
+    const up = lab.apart ? 0.85 : 0; if (Math.abs(up - lift) > 0.002) { lift += (up - lift) * (still ? 1 : 1 - Math.exp(-dt * 3.2)); table.position.y = 0.02 + lift; shade.scale.setScalar(1 + lift * 0.35); stage.dirty = true; }
+    if (lab.cut > 0) { lab.cut -= dt; now.phase += dt * 5; if (lab.cut <= 0) { want.dots = 0; want.line = 0.5; } }
+    const side = lab.place || lab.apart ? 1 : 0; if (Math.abs(side - lab.shift) > 0.001) { lab.shift += (side - lab.shift) * (still ? 1 : 1 - Math.exp(-dt * 3)); stage.onResize(stage.host.clientWidth, stage.host.clientHeight); stage.camera.updateProjectionMatrix(); stage.dirty = true; }
+    if (!lab.place && !stage.tween && !out) stage.controls.maxDistance = lab.apart ? 19 : 11.5;
     if (lab.intro !== null) { direct(dt); apply(); return true; }
     if (lab.scanTime !== null && lab.scanTime !== undefined) sweep(dt);
     else if (lab.place) {
@@ -120,7 +143,7 @@ export async function laboratory(explorer, base, version, { small, onPlace, onIn
     let moving = 0; const k = still ? 1 : 1 - Math.exp(-dt * 6);
     const to = (o, key_, v) => { const d = v - o[key_]; if (Math.abs(d) > 0.002) { o[key_] += d * k; moving++; } else o[key_] = v; };
     want.level.forEach((v, i) => to(now.level, i, v)); for (const key_ of ['dots', 'line', 'ring', 'power', 'led']) to(now, key_, want[key_]); now.sector = now.dots > 0.02 ? want.sector : 0;
-    apply(); return moving > 0;
+    apply(); return moving > 0 || gone;
   };
   apply();
   return lab;

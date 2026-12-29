@@ -9,42 +9,49 @@
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://nileshranjan404.github.io/">
 <meta property="og:title" content="Nilesh Ranjan Bharti | Robotics projects">
-<meta property="og:description" content="Turn my ball-following robot around in 3D, take it apart, and try its obstacle avoidance in your browser.">
+<meta property="og:description" content="A 3D world of my robotics work. Take my robot apart, get in the way of its LiDAR, and walk into each project.">
 <meta property="og:image" content="https://nileshranjan404.github.io/assets/preview.jpg">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="627">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="assets/robot.png">
-<link rel="stylesheet" href="assets/site.css?v=7">
+<link rel="stylesheet" href="assets/site.css?v=8">
 <link rel="preload" href="assets/models/robot.glb" as="fetch" crossorigin>
 <script type="application/ld+json">{"@context": "https://schema.org", "@type": "Person", "name": "Nilesh Ranjan Bharti", "url": "https://nileshranjan404.github.io/", "description": "Metallurgical Engineering student at IIT Bombay who builds robots", "affiliation": {"@type": "CollegeOrUniversity", "name": "Indian Institute of Technology Bombay"}, "knowsAbout": ["ROS 2", "Motion planning", "Robot perception", "State estimation", "Reinforcement learning"], "email": "mailto:25b2498@iitb.ac.in", "sameAs": ["https://github.com/NileshRanjan404", "https://www.linkedin.com/in/nilesh-ranjan-bharti-792163369/"]}</script>
 </head>
 <body>
+<script>/^#(?!\/(?!text))(explorer|avoid|follow|architecture|numbers|projects|eureka|about|flow-|main|\/text)/.test(location.hash)||document.body.classList.add("world")</script>
 <a class="skip" href="#main">Skip to content</a>
 <canvas id="field" aria-hidden="true"></canvas>
 <svg id="mark" viewBox="-25 -25 50 50" fill="none" stroke="#ee5a47" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M-23-12V-23H-12M12-23H23V-12M23 12V23H12M-12 23H-23V12"/></svg>
 <nav class="bar" aria-label="Main">
   <a class="me" href="#top">Nilesh Ranjan Bharti</a>
   <div><a href="#explorer">Robot</a><a href="#avoid">LiDAR</a><a href="#follow">Following</a><a href="#architecture">How it works</a><a href="#projects">Projects</a><a href="#about">About</a></div>
+  <div class="rail"><a href="#/lab">Lab</a><a href="#/robot">Robot</a><a href="#/arena">Test arena</a><a href="#/terrarover">TerraROVER</a><a href="#/rover-arm">Arm</a><a href="#/space-invaders">Arcade</a><a href="#/object-seeking-robot">Object search</a><a href="#/eureka-lite">Eureka-lite</a><a href="#/control">Control room</a></div>
+  <a class="mode to-text" href="#/text">Text version</a><a class="mode to-world only3d" href="#/lab">3D version</a>
 </nav>
 <header class="hero" id="top">
   <div id="hero3d" class="stage3d"><div id="hero-spots" class="spots"></div><div id="places" class="spots places"></div></div>
   <div class="intro">
     <h1>Nilesh Ranjan Bharti</h1>
-    <p class="lead">I build robots. Explore how they work.</p>
-    <p>I study Metallurgical Engineering at IIT Bombay, with a minor in Electrical Engineering. The robot here follows a ball.</p>
+    <p class="lead">I build machines that perceive, decide and move.</p>
+    <p class="fields">Robotics | Autonomous Systems | Intelligent Machines</p>
+    <p class="who">I study Metallurgical Engineering at IIT Bombay, with a minor in Electrical Engineering.</p>
     <div class="links">
-      <button type="button" class="main only3d" id="scan">Scan the lab</button>
-      <a class="button" href="#explorer">Explore my robots</a>
-      <a class="button" href="#projects">View projects</a>
+      <a class="button main only3d" href="#/robot">Take my robot apart</a>
+      <a class="button only3d" href="#/arena">Open the test arena</a>
+      <button type="button" class="only3d" id="scan">Scan the lab</button>
+      <a class="button in-text" href="#projects">View projects</a>
     </div>
-    <p class="also"><a href="https://github.com/NileshRanjan404">GitHub</a><a href="https://www.linkedin.com/in/nilesh-ranjan-bharti-792163369/">LinkedIn</a><a href="mailto:25b2498@iitb.ac.in">Email</a><a href="play/">Drive my robot</a></p>
+    <p class="also"><a href="https://github.com/NileshRanjan404">GitHub</a><a href="https://www.linkedin.com/in/nilesh-ranjan-bharti-792163369/">LinkedIn</a><a href="mailto:25b2498@iitb.ac.in">Email</a><a href="#projects">All projects</a></p>
   </div>
   <div id="robot" role="img" aria-label="My ball-following robot standing in the laboratory."></div>
   <button type="button" class="only3d" id="skip-intro">Skip intro</button>
   <div class="only3d hero-tools"><p>The robot is built from its CAD files. The lab is imagined.</p><div class="tools-3d"><button type="button" id="tour" class="main" hidden>Take the tour</button><button type="button" data-do="in" aria-label="Zoom in">+</button><button type="button" data-do="out" aria-label="Zoom out">−</button><button type="button" data-do="home">Reset view</button><button type="button" id="replay">Replay intro</button></div></div>
   <p id="hero-load" class="only3d load" role="status"><i></i>Powering up the lab</p>
   <aside id="hero-part" class="panel" aria-live="polite" hidden></aside>
+  <div id="world3d" class="stage3d only3d"></div>
+  <aside id="world-panel" class="panel only3d" aria-label="Controls for this place" hidden></aside>
 </header>
 <main id="main">
   <section id="explorer">
@@ -195,7 +202,7 @@
 
   <section id="numbers">
     <h2>The numbers</h2>
-    <p>The three numbers at the top of this page, and what they mean. All three are settings I chose, not test results.</p>
+    <p>Three numbers from my projects, and what they mean. All three are settings I chose, not test results.</p>
     <dl class="big">
       <div><dt>20 Hz</dt><dd><b>Obstacle planner</b>How often the <a href="#ball-following-robot">ball-following robot</a> scores its 18 curves again. At its top speed setting, 0.38 m/s, it moves about 2 cm between decisions.</dd></div>
       <div><dt>35 Hz</dt><dd><b>Rover Kalman filter</b>How often the simulated <a href="#terrarover">TerraROVER</a> updates its estimate of where it is.</dd></div>
@@ -304,7 +311,7 @@ alive = 1.0 if (height &gt; 0.7 and abs(angle) &lt; 0.2) else 0.0</code></p></li
     <h3>Results</h3><p>The robot follows the ball around the lab arena in the video, which is made of short clips of real runs. Its target gap is 30 cm. I have not measured a success rate.</p><div class="figs"><figure><img src="assets/robot-front.jpg" width="800" height="720" alt="Front of the real robot, with the webcam below the LiDAR" loading="lazy"><figcaption>Front of the real robot, with the webcam below the LiDAR</figcaption></figure><figure><img src="assets/robot-steering.jpg" width="800" height="720" alt="The red 3D-printed steering linkage on the workbench" loading="lazy"><figcaption>The red 3D-printed steering linkage on the workbench</figcaption></figure></div>
     <h3>Limits</h3><p>Reverse is switched off until I fix the motor wiring. The LiDAR sees only at its own height, so thin netting and low things are invisible to it.</p>
     <h3>Built with</h3><p>ROS 2 Jazzy, Python, C++, OpenCV, Raspberry Pi 5, Arduino GIGA R1, Fusion 360</p>
-    <p class="jump"><a class="button main" href="https://github.com/NileshRanjan404/obstacle-avoidance-target-following">Code on GitHub</a><a class="button" href="#explorer">Take the robot apart</a><a class="button" href="#avoid">Try the planner</a><a class="button" href="play/">Drive it</a></p>
+    <p class="jump"><a class="button main" href="https://github.com/NileshRanjan404/obstacle-avoidance-target-following">Code on GitHub</a><a class="button" href="#explorer">Take the robot apart</a><a class="button" href="#avoid">Try the planner</a><a class="button only3d" href="#/arena">Open the test arena</a><a class="button" href="play/">Drive it</a></p>
     <p class="turn"><a href="#eureka-lite"><span>Previous</span>Eureka-lite</a><a href="#terrarover"><span>Next</span>TerraROVER</a></p>
   </div>
 </dialog>
@@ -322,7 +329,7 @@ alive = 1.0 if (height &gt; 0.7 and abs(angle) &lt; 0.2) else 0.0</code></p></li
     <h3>Results</h3><p>In the recorded run, the rover drives by keyboard and then reaches two goals by itself.</p><div class="figs"><figure><img src="assets/terrarover-map.jpg" width="1000" height="554" alt="The map in RViz: the terrain coloured by height, with the rover and its planned path in red" loading="lazy"><figcaption>The map in RViz: the terrain coloured by height, with the rover and its planned path in red</figcaption></figure></div>
     <h3>Limits</h3><p>Simulation only: no physical rover was built. The project started from assignment code. The rover still prefers safe routes over tight gaps that it would fit through. The simulator ran at about 10% of real time, so the video is sped up.</p>
     <h3>Built with</h3><p>ROS 2 Jazzy, Nav2, RTAB-Map, Gazebo, RViz, Python</p>
-    <p class="jump"><a class="button main" href="https://github.com/NileshRanjan404/terrarover-ros2">Code on GitHub</a></p>
+    <p class="jump"><a class="button main" href="https://github.com/NileshRanjan404/terrarover-ros2">Code on GitHub</a><a class="button only3d" href="#/terrarover">Enter this world</a></p>
     <p class="turn"><a href="#ball-following-robot"><span>Previous</span>Ball-following robot</a><a href="#rover-arm"><span>Next</span>Rover navigation and arm control</a></p>
   </div>
 </dialog>
@@ -340,7 +347,7 @@ alive = 1.0 if (height &gt; 0.7 and abs(angle) &lt; 0.2) else 0.0</code></p></li
     <h3>Results</h3><p>In the recorded runs, the rover reached all three waypoints, and the arm’s controller reported success for the target (0.25, 0.10, 0.15) m.</p>
     <h3>Limits</h3><p>Simulation only, in Gazebo. The robot models, worlds and launch files come from the Summer of Robotics course, and I wrote the two nodes. The solver does not check joint limits or obstacles.</p>
     <h3>Built with</h3><p>ROS 2 Jazzy, Nav2, AMCL, Gazebo, Python</p>
-    <p class="jump"><a class="button main" href="https://github.com/NileshRanjan404/SLAM-and-Manipulation">Code on GitHub</a></p>
+    <p class="jump"><a class="button main" href="https://github.com/NileshRanjan404/SLAM-and-Manipulation">Code on GitHub</a><a class="button only3d" href="#/rover-arm">Enter this world</a></p>
     <p class="turn"><a href="#terrarover"><span>Previous</span>TerraROVER</a><a href="#space-invaders"><span>Next</span>Learning to play Space Invaders</a></p>
   </div>
 </dialog>
@@ -358,7 +365,7 @@ alive = 1.0 if (height &gt; 0.7 and abs(angle) &lt; 0.2) else 0.0</code></p></li
     <h3>Results</h3><p>After 1,000,000 steps, 54 minutes on Google Colab, it averaged 684 points over 100 full games played after training. Random play averaged 152 over 300 games. My first version, trained for 150,000 steps, averaged 261 in its training games.</p><div class="figs"><figure><img src="assets/space-invaders-scores.jpg?v=2" width="1000" height="525" alt="Chart of the average score per game during one million training steps, rising from about 150 to 613, above the random-play average of 152" loading="lazy"><figcaption>Average score during training. The dashed line is random play.</figcaption></figure></div>
     <h3>Limits</h3><p>This is one training run with one random seed, and a million steps is still short for this game. Stable-Baselines3 provides the DQN itself. I set up the environment, chose the settings, and trained and tested the agent.</p>
     <h3>Built with</h3><p>Python, PyTorch, Stable-Baselines3, Gymnasium</p>
-    <p class="jump"><a class="button main" href="https://github.com/NileshRanjan404/deep-rl-space-invaders">Code on GitHub</a></p>
+    <p class="jump"><a class="button main" href="https://github.com/NileshRanjan404/deep-rl-space-invaders">Code on GitHub</a><a class="button only3d" href="#/space-invaders">Enter this world</a></p>
     <p class="turn"><a href="#rover-arm"><span>Previous</span>Rover navigation and arm control</a><a href="#object-seeking-robot"><span>Next</span>Object-seeking robot</a></p>
   </div>
 </dialog>
@@ -376,7 +383,7 @@ alive = 1.0 if (height &gt; 0.7 and abs(angle) &lt; 0.2) else 0.0</code></p></li
     <h3>Results</h3><p>In the recorded run it found a fire hydrant and reported “Mission Completed” at 0.72 m. That run was made before I improved the depth handling.</p>
     <h3>Limits</h3><p>Simulation only, in Gazebo. Detection ran at about 0.5 frames a second in the recorded run, so the robot reacts late. It does not avoid obstacles. The detection code comes from the course, and I added the search, distance, approach and stopping.</p>
     <h3>Built with</h3><p>ROS 2 Jazzy, YOLOv8, OpenCV, Gazebo, Python</p>
-    <p class="jump"><a class="button main" href="https://github.com/NileshRanjan404/yolov8-object-seeking-robot">Code on GitHub</a></p>
+    <p class="jump"><a class="button main" href="https://github.com/NileshRanjan404/yolov8-object-seeking-robot">Code on GitHub</a><a class="button only3d" href="#/object-seeking-robot">Enter this world</a></p>
     <p class="turn"><a href="#space-invaders"><span>Previous</span>Learning to play Space Invaders</a><a href="#eureka-lite"><span>Next</span>Eureka-lite</a></p>
   </div>
 </dialog>
@@ -394,11 +401,11 @@ alive = 1.0 if (height &gt; 0.7 and abs(angle) &lt; 0.2) else 0.0</code></p></li
     <h3>Results</h3><p>All four weeks are published, with notebooks, tests and a project guide.</p>
     <h3>Limits</h3><p>Software and simulated robots only. It is a small version of NVIDIA’s Eureka, with far fewer rounds and shorter training than the paper.</p>
     <h3>Built with</h3><p>Python, MuJoCo, Gymnasium, Stable-Baselines3, Gemini API</p>
-    <p class="jump"><a class="button main" href="https://github.com/NileshRanjan404/Eureka-lite-WiDS">Code on GitHub</a></p>
+    <p class="jump"><a class="button main" href="https://github.com/NileshRanjan404/Eureka-lite-WiDS">Code on GitHub</a><a class="button only3d" href="#/eureka-lite">Enter this world</a></p>
     <p class="turn"><a href="#object-seeking-robot"><span>Previous</span>Object-seeking robot</a><a href="#ball-following-robot"><span>Next</span>Ball-following robot</a></p>
   </div>
 </dialog>
 <noscript><style>.only3d{display:none!important}</style></noscript>
-<script src="assets/main.js?v=14" defer></script>
+<script src="assets/main.js?v=15" defer></script>
 </body>
 </html>
