@@ -233,7 +233,7 @@ dialog video,dialog img{display:block;width:100%;height:auto;max-height:52vh;obj
 .flat .tall{height:auto;min-height:150px}.flat .fallback{display:block}.flat .lab .fallback{display:grid}
 
 /* the 3D world: the page is one room at a time, and the text version is one click away */
-.bar .rail{display:none;gap:22px;margin:0 auto}.bar .mode{font-weight:600;color:var(--text);border:1px solid var(--control);border-radius:8px;padding:7px 12px;font-size:14.5px}.bar .to-text{display:none}.bar .mode:hover{border-color:var(--accent)}
+.bar .rail{display:none;gap:18px;margin:0 auto}.bar .mode{font-weight:600;color:var(--text);border:1px solid var(--control);border-radius:8px;padding:7px 12px;font-size:14.5px}.bar .to-text{display:none}.bar .mode:hover{border-color:var(--accent)}
 .world:not(.flat){overflow:hidden}.world:not(.flat) main,.world:not(.flat) .bar>div:not(.rail),.world:not(.flat) .to-world,.world:not(.flat) .in-text{display:none}
 .world:not(.flat) .rail{display:flex}.world:not(.flat) .to-text{display:block}.flat .rail,.flat .to-text{display:none}
 .world:not(.flat) .hero{height:calc(100dvh - 58px);max-height:none;min-height:0}
@@ -257,6 +257,15 @@ dialog video,dialog img{display:block;width:100%;height:auto;max-height:52vh;obj
 #world-panel ul{margin:0;padding-left:18px;font-size:15.5px;color:#c3cfdf}#world-panel h3{margin:0 0 6px;font-size:15px;color:var(--soft);font-weight:600}
 .facts dl{display:grid;gap:9px}.facts dt{color:var(--soft);font-size:14px}.facts dd{font-size:15.5px;color:#d5deea}#world-panel .facts .origin{margin:0 0 9px;font-size:14px}
 .pad{display:grid;grid-template-columns:repeat(3,58px);grid-template-areas:". u ." "l d r";gap:7px;justify-content:center}.pad.line{grid-template-columns:repeat(3,72px);grid-template-areas:"l f r"}#world-panel .pad button{padding:0;height:54px;touch-action:none;user-select:none;-webkit-user-select:none}.pad svg{width:24px;fill:currentColor}.k-up{grid-area:u}.k-down{grid-area:d}.k-left{grid-area:l}.k-right{grid-area:r}.k-fire{grid-area:f}#world-panel .pad button:active{background:var(--accent);color:var(--bg)}
+#world-panel .fold{position:absolute;right:10px;top:10px;width:44px;min-height:44px;padding:0;border-color:#0000;background:none;display:grid;place-items:center}.fold svg{width:22px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round;transition:rotate .2s}.folded .fold svg{rotate:180deg}#world-panel .where,#world-panel h2{padding-right:44px}#world-panel.folded>:not(.fold):not(.where):not(h2){display:none}
+.more-about{border-top:1px solid var(--line)}.more-about summary{cursor:pointer;font-weight:600;font-size:15px;padding:11px 0 9px}.more-about p{margin:0 0 8px}#world-panel .go .on{color:var(--accent)}
+/* driving across the land */
+#hud{display:none}.roaming #hud{display:block}#hud>*{position:absolute;z-index:5;margin:0}
+#tell{left:50%;translate:-50% 0;bottom:24px;max-width:min(620px,calc(100vw - 520px));text-align:center;font-size:16px;font-weight:550;background:#0f1520e6;border-radius:10px;padding:10px 16px;text-wrap:balance}
+#skip-ride{left:50%;translate:-50% 0;bottom:94px}#skip-ride[hidden]{display:none}
+#chart{right:max(20px,calc((100vw - 1240px)/2));bottom:20px;background:#0f1520f0;border:1px solid var(--line);border-radius:var(--r);padding:10px 10px 8px;width:210px}#chart canvas{display:block;width:100%;height:auto;border-radius:6px;background:#121823}#found{margin:7px 2px 0;font-size:14px;color:#c3cfdf;font-variant-numeric:tabular-nums}
+#wheel{display:none;left:14px;bottom:16px}#wheel button{padding:0;height:58px;background:#151c28d9;touch-action:none;user-select:none;-webkit-user-select:none}#wheel button:active{background:var(--accent);color:var(--bg)}
+@media(pointer:coarse){#wheel{display:block}#tell{bottom:auto;top:14px}}
 @media(max-width:1180px){.bar .rail{gap:16px}.world .bar{gap:14px}}
 
 @media(max-width:1080px){
@@ -296,7 +305,10 @@ dialog video,dialog img{display:block;width:100%;height:auto;max-height:52vh;obj
 }
 @media(max-width:760px){
   .bar .rail{margin:0 -20px;padding:0 20px}.bar .mode{position:absolute;right:20px;top:6px;padding:5px 10px}.world:not(.flat) .hero{height:calc(100dvh - 86px);min-height:0}
-  #world-panel{left:0;right:0;bottom:0;top:auto;width:auto;max-height:46%;border-radius:16px 16px 0 0;border-width:1px 0 0;gap:10px;padding:14px 18px 18px}#world-panel h2{font-size:20px}#world-panel p{font-size:15px}
+  #world-panel .btns:not(.stack),#world-panel .choices{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin-right:-18px;padding-right:18px}#world-panel .btns:not(.stack)>*,#world-panel .choices>*{flex:none}#world-panel .hint{font-size:15px;line-height:1.35}
+  #world-panel .pad:not(.line){grid-template-columns:repeat(4,1fr);grid-template-areas:"l u d r"}
+  #chart{width:132px;right:12px;bottom:14px;padding:7px}#found{font-size:13px;margin-top:5px}#tell{max-width:calc(100vw - 28px);width:max-content;font-size:14.5px;padding:8px 12px;top:10px;bottom:auto}#skip-ride{bottom:auto;top:78px}
+  #world-panel{left:0;right:0;bottom:0;top:auto;width:auto;max-height:36%;border-radius:16px 16px 0 0;border-width:1px 0 0;gap:10px;padding:14px 18px 18px}#world-panel h2{font-size:20px}#world-panel p{font-size:15px}
   .intro .fields{font-size:14px;margin-bottom:8px}.intro .who{font-size:15.5px;margin-bottom:12px}.intro .links .main{grid-column:1/-1}.field-spots .spot span{font-size:13px}
   .hero.apart .hero-tools{position:absolute;left:0;top:8px;padding:0 14px}.hero.apart #hero-spots .spot span{display:none}
 }

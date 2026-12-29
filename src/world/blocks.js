@@ -40,7 +40,7 @@ function mosaic({ x0, x1, z0, z1 }, cutsX, cutsZ) {
     for (let k = 1; k < w; k++) if (cx.has(i + k) || owner[j * nx + i + k] >= 0) { w = k; break; }
     for (let k = 1; k < d; k++) if (cz.has(j + k)) { d = k; break; }
     for (let a = 0; a < d; a++) for (let b = 0; b < w; b++) owner[(j + a) * nx + i + b] = list.length;
-    list.push({ x: x0 + (i + w / 2) * CELL, z: z0 + (j + d / 2) * CELL, w: w * CELL, d: d * CELL, r: rnd(), q: rnd() });
+    list.push({ lit: true, x: x0 + (i + w / 2) * CELL, z: z0 + (j + d / 2) * CELL, w: w * CELL, d: d * CELL, r: rnd(), q: rnd() });
   }
   return { list, owner, nx, nz, x0, z0 };
 }
@@ -116,7 +116,22 @@ export class Blocks {
   }
   move(i, h) { this.h[i] = h; const b = this.list[i], a = this.mesh.instanceMatrix.array, o = i * 16; a[o + 12] = b.x; a[o + 13] = h; a[o + 14] = b.z; this.mesh.instanceMatrix.needsUpdate = true; }
   paint(i, r, g, b, glow = 0) { this.tint.set([r, g, b, glow], i * 4); this.tintAttr.needsUpdate = true; }
-  find(x, z) { const i = Math.floor((x - this.x0) / CELL), j = Math.floor((z - this.z0) / CELL); return i < 0 || j < 0 || i >= this.nx || j >= this.nz ? -1 : this.owner[j * this.nx + i]; }
+  // The pattern repeats, and there is one copy of every block, so any point has exactly one block that can stand there.
+  find(x, z) { const { nx, nz } = this, i = ((Math.floor((x - this.x0) / CELL) % nx) + nx) % nx, j = ((Math.floor((z - this.z0) / CELL) % nz) + nz) % nz; return this.owner[j * nx + i]; }
+  // Where the ground will stand once it has settled.
+  h1busy(x, z) { const i = this.find(x, z); return this.busy ? this.h1[i] : this.h[i]; }
+  // Moves the floor along: blocks that fall behind reappear in front. Returns the ones that moved.
+  centre(x, z) {
+    const w = this.nx * CELL, d = this.nz * CELL, out = [];
+    this.list.forEach((b, i) => { const kx = Math.round((x - b.x) / w), kz = Math.round((z - b.z) / d); if (kx || kz) { b.x += kx * w; b.z += kz * d; out.push(i); } }); return out;
+  }
+  // The land's zero point moved: everything keeps its place on screen.
+  shift(dx, dz) { this.list.forEach((b, i) => { b.x += dx; b.z += dz; this.move(i, this.h[i]); }); }
+  // Gives one block a new height and colour without disturbing the others.
+  aim(i, [h, c, glow = 0], delay = 0) {
+    if (!this.busy) { this.time = 0; this.span = 0.8; this.late.fill(-9); this.h0.set(this.h); this.h1.set(this.h); this.c0.set(this.tint); this.c1.set(this.tint); this.busy = true; }
+    this.h0[i] = this.h[i]; this.h1[i] = h; for (let j = 0; j < 4; j++) this.c0[i * 4 + j] = this.tint[i * 4 + j]; this.c1.set([c[0], c[1], c[2], glow], i * 4); this.late[i] = this.time + delay;
+  }
   height(x, z) { const i = this.find(x, z); return i < 0 ? 0 : this.h[i]; }
   // Starts rebuilding the ground. late(b) gives the second at which a block begins to move; Infinity waits for `front`.
   build(land, late, span = 0.8) {
@@ -131,7 +146,7 @@ export class Blocks {
     this.time += dt; let left = 0;
     for (let i = 0; i < this.n; i++) {
       const b = this.list[i]; if (this.late[i] === Infinity && front !== null && (front === true || b.z > front)) this.late[i] = this.time + b.r * 0.22;
-      const t = (this.time - this.late[i]) / this.span; if (t < 1) left++; if (t <= 0) continue;
+      const t = (this.time - this.late[i]) / this.span; if (t < 1) left++; else if (t > 1.5) continue; if (t <= 0) continue;
       const k = t >= 1 ? 1 : 1 + 2.1 * (t - 1) ** 3 + 1.1 * (t - 1) ** 2;                     // slightly past the mark, then back
       this.move(i, this.h0[i] + (this.h1[i] - this.h0[i]) * k + (t < 1 ? Math.sin(t * Math.PI) * (0.5 + b.q * 1.6) : 0));
       const c = Math.min(1, t * 2); for (let j = i * 4; j < i * 4 + 4; j++) this.tint[j] = this.c0[j] + (this.c1[j] - this.c0[j]) * c;

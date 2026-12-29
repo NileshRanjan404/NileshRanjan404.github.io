@@ -15,7 +15,7 @@
 <meta property="og:image:height" content="627">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="assets/robot.png">
-<link rel="stylesheet" href="assets/site.css?v=8">
+<link rel="stylesheet" href="assets/site.css?v=9">
 <link rel="preload" href="assets/models/robot.glb" as="fetch" crossorigin>
 <script type="application/ld+json">{"@context": "https://schema.org", "@type": "Person", "name": "Nilesh Ranjan Bharti", "url": "https://nileshranjan404.github.io/", "description": "Metallurgical Engineering student at IIT Bombay who builds robots", "affiliation": {"@type": "CollegeOrUniversity", "name": "Indian Institute of Technology Bombay"}, "knowsAbout": ["ROS 2", "Motion planning", "Robot perception", "State estimation", "Reinforcement learning"], "email": "mailto:25b2498@iitb.ac.in", "sameAs": ["https://github.com/NileshRanjan404", "https://www.linkedin.com/in/nilesh-ranjan-bharti-792163369/"]}</script>
 </head>
@@ -27,7 +27,7 @@
 <nav class="bar" aria-label="Main">
   <a class="me" href="#top">Nilesh Ranjan Bharti</a>
   <div><a href="#explorer">Robot</a><a href="#avoid">LiDAR</a><a href="#follow">Following</a><a href="#architecture">How it works</a><a href="#projects">Projects</a><a href="#about">About</a></div>
-  <div class="rail"><a href="#/lab">Lab</a><a href="#/robot">Robot</a><a href="#/arena">Test arena</a><a href="#/terrarover">TerraROVER</a><a href="#/rover-arm">Arm</a><a href="#/space-invaders">Arcade</a><a href="#/object-seeking-robot">Object search</a><a href="#/eureka-lite">Eureka-lite</a><a href="#/control">Control room</a></div>
+  <div class="rail"><a href="#/lab">Lab</a><a href="#/robot">Robot</a><a href="#/drive">Drive</a><a href="#/arena">Test arena</a><a href="#/terrarover">TerraROVER</a><a href="#/rover-arm">Arm</a><a href="#/control">Control room</a><a href="#/object-seeking-robot">Object search</a><a href="#/space-invaders">Arcade</a><a href="#/real-robot">Real robot</a><a href="#/eureka-lite">Eureka-lite</a></div>
   <a class="mode to-text" href="#/text">Text version</a><a class="mode to-world only3d" href="#/lab">3D version</a>
 </nav>
 <header class="hero" id="top">
@@ -38,8 +38,8 @@
     <p class="fields">Robotics | Autonomous Systems | Intelligent Machines</p>
     <p class="who">I study Metallurgical Engineering at IIT Bombay, with a minor in Electrical Engineering.</p>
     <div class="links">
-      <a class="button main only3d" href="#/robot">Take my robot apart</a>
-      <a class="button only3d" href="#/arena">Open the test arena</a>
+      <a class="button main only3d" href="#/drive">Drive my robot</a>
+      <a class="button only3d" href="#/robot">Take it apart</a>
       <button type="button" class="only3d" id="scan">Scan the lab</button>
       <a class="button in-text" href="#projects">View projects</a>
     </div>
@@ -51,6 +51,12 @@
   <p id="hero-load" class="only3d load" role="status"><i></i>Powering up the lab</p>
   <aside id="hero-part" class="panel" aria-live="polite" hidden></aside>
   <div id="world3d" class="stage3d only3d"></div>
+  <div id="hud" class="only3d">
+    <p id="tell" role="status"></p>
+    <button type="button" id="skip-ride" hidden>Skip the ride</button>
+    <div id="chart"><canvas width="280" height="256" role="img" aria-label="Map drawn from the robot's simulated LiDAR"></canvas><p id="found"></p></div>
+    <div id="wheel"></div>
+  </div>
   <aside id="world-panel" class="panel only3d" aria-label="Controls for this place" hidden></aside>
 </header>
 <main id="main">
@@ -311,7 +317,7 @@ alive = 1.0 if (height &gt; 0.7 and abs(angle) &lt; 0.2) else 0.0</code></p></li
     <h3>Results</h3><p>The robot follows the ball around the lab arena in the video, which is made of short clips of real runs. Its target gap is 30 cm. I have not measured a success rate.</p><div class="figs"><figure><img src="assets/robot-front.jpg" width="800" height="720" alt="Front of the real robot, with the webcam below the LiDAR" loading="lazy"><figcaption>Front of the real robot, with the webcam below the LiDAR</figcaption></figure><figure><img src="assets/robot-steering.jpg" width="800" height="720" alt="The red 3D-printed steering linkage on the workbench" loading="lazy"><figcaption>The red 3D-printed steering linkage on the workbench</figcaption></figure></div>
     <h3>Limits</h3><p>Reverse is switched off until I fix the motor wiring. The LiDAR sees only at its own height, so thin netting and low things are invisible to it.</p>
     <h3>Built with</h3><p>ROS 2 Jazzy, Python, C++, OpenCV, Raspberry Pi 5, Arduino GIGA R1, Fusion 360</p>
-    <p class="jump"><a class="button main" href="https://github.com/NileshRanjan404/obstacle-avoidance-target-following">Code on GitHub</a><a class="button" href="#explorer">Take the robot apart</a><a class="button" href="#avoid">Try the planner</a><a class="button only3d" href="#/arena">Open the test arena</a><a class="button" href="play/">Drive it</a></p>
+    <p class="jump"><a class="button main" href="https://github.com/NileshRanjan404/obstacle-avoidance-target-following">Code on GitHub</a><a class="button" href="#explorer">Take the robot apart</a><a class="button" href="#avoid">Try the planner</a><a class="button only3d" href="#/arena">Open the test arena</a><a class="button" href="#/drive">Drive it</a></p>
     <p class="turn"><a href="#eureka-lite"><span>Previous</span>Eureka-lite</a><a href="#terrarover"><span>Next</span>TerraROVER</a></p>
   </div>
 </dialog>
@@ -406,6 +412,6 @@ alive = 1.0 if (height &gt; 0.7 and abs(angle) &lt; 0.2) else 0.0</code></p></li
   </div>
 </dialog>
 <noscript><style>.only3d{display:none!important}</style></noscript>
-<script src="assets/main.js?v=16" defer></script>
+<script src="assets/main.js?v=17" defer></script>
 </body>
 </html>

@@ -1,13 +1,17 @@
-// Directs the second half of the facility: the floor of blocks, the wall of light that rebuilds it, and the camera.
+// Directs the land outside the lab: which plot is under the camera, the light over it, and the way in and out of each place.
+// The place you are in always has its middle at zero. Driving to the next plot moves the zero point, which nobody can see.
 import * as THREE from 'three';
 import { Stage, still, renderInto, gl } from '../lib/stage.js';
 import { Film } from '../scenes/hall.js';
 import { Spots } from '../lib/spots.js';
 import { Blocks, lightWall, WALL } from './blocks.js';
+import { ease, rgb, shade, blend, step, noise } from './kit.js';
+import { MAP, PX, PZ, Chart, ground, pad, plot } from './land.js';
+
+export { rgb, shade, blend, step, noise } from './kit.js';
 
 const V = (...a) => new THREE.Vector3(...a), caster = new THREE.Raycaster(), plane = new THREE.Plane(V(0, 1, 0), 0), hit = V();
-const ease = (t) => { t = Math.min(1, Math.max(0, t)); return t * t * (3 - 2 * t); };
-const SKY = { top: '#05070c', low: '#0d131d', fog: 0.0062, key: '#dfe9ff', power: 2.2, from: [-26, 40, 22], hemi: 0.5, wall: 0.42, rest: -84, height: WALL };
+export const SKY = { top: '#05070c', low: '#0d131d', fog: 0.0062, key: '#dfe9ff', power: 2.2, from: [-26, 40, 22], hemi: 0.5, wall: 0.42, rest: -84, height: WALL };
 
 export class Field {
   constructor(host, { small, onChange }) {
@@ -17,14 +21,29 @@ export class Field {
     this.lamps = s.scene.children.filter((o) => o.isDirectionalLight); const [key, rim, fill] = this.lamps; rim.color.set('#ffc85a'); fill.intensity = 0;
     key.shadow.mapSize.set(small ? 1024 : 2048, small ? 1024 : 2048); s.shadowSize(46); Object.assign(key.shadow.camera, { near: 5, far: 150 }); key.shadow.camera.updateProjectionMatrix(); key.shadow.normalBias = 0.12; key.shadow.bias = -0.0006; key.shadow.radius = 3;
     this.hemi = new THREE.HemisphereLight('#9fb6dd', '#0a0d13', 0.5); s.scene.add(this.hemi); s.scene.fog = new THREE.FogExp2('#0d131d', 0.0085);
-    this.blocks = new Blocks(s.scene, { area: small ? { x0: -64, x1: 64, z0: -91, z1: 45 } : undefined, cutsX: [-36, -32, 32, 36], cutsZ: [-25, -21, 21, 25] });
+    this.blocks = new Blocks(s.scene, { cutsX: [-82, -80, 80, -36, -32, -6, -4, 4, 6, 32, 36, 82], cutsZ: [-105, -103, 41, -48, -25, -21, 21, 25, 43] });
     this.wall = lightWall(this.blocks.u); s.scene.add(this.wall); this.dome(); this.environment();
-    this.film = new Film(small ? 2 : 4); this.film.last.uniforms.bloom.value = 0.42; this.film.last.uniforms.exposure.value = 1.2; this.keys = new Set(); this.shift = 1;
+    this.film = new Film(small ? 2 : 4); this.film.last.uniforms.bloom.value = 0.42; this.film.last.uniforms.exposure.value = 1.2; this.keys = new Set(); this.shift = 0; this.want = 0; this.origin = [0, 0]; this.lands = {}; this.chart = new Chart(); s.cap = small ? 1.1e6 : 2.3e6;
     s.compose = (w, h) => this.film.draw(s.scene, s.camera, w, h, (scene, cam, ready) => { ready(); renderInto(scene, cam, w, h); });
     s.onResize = (w, h) => this.frame(w, h); s.update = (dt) => this.update(dt); s.after = () => { this.world?.after?.(); this.world?.spots?.place(); };
     this.pointer(); s.resize();
   }
-  add(world) { this.worlds[world.id] = world; return world; }
+  add(world) { this.worlds[world.id] = world; this.lands[world.id] = (x, z, b) => world.land(x, z, b); this.stage.scene.add(world.group); world.spots?.el && (world.spots.el.hidden = true); return world; }
+
+  // ---- the land
+  get map() { return MAP; }
+  get gx() { return this.origin[0] * PX; } get gz() { return this.origin[1] * PZ; }
+  landAt(x, z, b) { this.whole ??= ground(this.lands); return this.whole(x + this.gx, z + this.gz, b); }
+  // The same, but with the gate behind the robot shut.
+  inside(id) { const f = ground(this.lands, id); return (x, z, b) => f(x + this.gx, z + this.gz, b); }
+  // Makes a plot the middle of everything. All things in the scene move by the same amount.
+  settle(i, j) {
+    const dx = (this.origin[0] - i) * PX, dz = (this.origin[1] - j) * PZ; this.origin = [i, j]; if (dx || dz) { const d = V(dx, 0, dz), s = this.stage; this.blocks.shift(dx, dz); s.camera.position.add(d); s.controls.target.add(d); if (s.tween) for (const k of ['a', 'b', 'c', 'd']) s.tween[k].add(d); this.roam?.shift(dx, dz); if (this.world) this.world.moved?.(dx, dz); }
+    for (const [id, w] of Object.entries(this.worlds)) if (MAP[id]) { const [a, b] = MAP[id]; w.group.position.set((a - i) * PX, 0, (b - j) * PZ); }
+  }
+  // Only neighbours are drawn, and none while a place has the stage to itself.
+  show() { const alone = this.world && this.world !== this.roam && !this.move; for (const [id, w] of Object.entries(this.worlds)) if (MAP[id]) { const p = w.group.position; w.group.visible = w === this.world || (!alone && Math.abs(p.x) < PX * 1.2 && Math.abs(p.z) < PZ * 1.2); } }
+  follow(x, z) { const s = this.stage, k = s.key; k.target.position.set(x, 0, z); this.sun = [x, z]; }
 
   // Sky that takes the wall's glow where the wall stands.
   dome() {
@@ -43,57 +62,56 @@ export class Field {
   }
   frame(w, h) {
     const c = this.stage.camera, side = w > 900; c.fov = side ? 32 : 40;
-    c.setViewOffset(w, h, side ? 186 * this.shift : 0, side ? h * 0.01 : h * 0.17 * this.shift, w, h);
-    if (this.world && !this.stage.touched && !this.move) { const [f, t] = this.view(this.world); c.position.copy(f); this.stage.controls.target.copy(t); }
+    c.setViewOffset(w, h, side ? 186 * this.shift : 0, side ? h * 0.01 : h * 0.135 * this.shift, w, h);
+    if (this.world?.view && !this.stage.touched && !this.move) { const [f, t] = this.view(this.world); c.position.copy(f); this.stage.controls.target.copy(t); }
   }
   // Pulls the camera back on narrow screens so that the whole scene still fits.
   view(world, v = world.view) {
     const w = this.stage.host.clientWidth, h = this.stage.host.clientHeight; if (w < 700 && v.tall) return [V(...v.tall), V(...(v.low ?? v.target))]; const a = (w > 900 ? w - 372 : w) / (w > 900 ? h : h * 0.62), k = Math.max(1, (v.wide ?? 1.35) / a * (w > 900 ? 1 : 0.8)), t = V(...v.target);
     return [V(...v.from).sub(t).multiplyScalar(Math.min(k, 2.3)).add(t), t];
   }
-  home() { this.stage.chase = null; this.stage.touched = false; const [f, t] = this.view(this.world); this.stage.look(f, t, 1.2); }
+  home() { if (!this.world?.view) { this.stage.touched = false; return; } this.stage.chase = null; this.stage.touched = false; const [f, t] = this.view(this.world); this.stage.look(f, t, 1.2); }
 
-  // Sends the wall of light through the room. It starts behind the camera, and everything it passes is rebuilt.
-  go(id, { flood = 0 } = {}) {
-    const next = this.worlds[id], s = this.stage; if (!next || (this.world === next && !this.move)) return;
-    this.next?.stop?.(); if (this.next) this.next.group.visible = false;
-    this.next = next; this.onChange(next); s.chase = null; s.tween = null; s.touched = false; s.dirty = true;
-    const [f, t] = this.view(next), d = f.clone().sub(t); s.controls.minDistance = next.view.min ?? 14; s.controls.maxDistance = Math.max(next.view.max ?? 110, d.length() * 1.2); s.controls.enabled = false;
-    if (still) { this.blocks.build(next.land, () => 0); this.blocks.finish(); this.swap(); this.mix = 1; this.fromSky = { ...SKY, ...next.sky }; this.paintSky(this.fromSky, this.fromSky, 1); this.blocks.u.wallZ.value = this.fromSky.rest; s.camera.position.copy(f); s.controls.target.copy(t); s.controls.enabled = true; this.film.last.uniforms.flood.value = 0; return; }
-    this.move = { t: 0, f, t0: t, a: flood ? f.clone().add(V(0, -f.y * 0.55, 8)) : s.camera.position.clone(), b: flood ? t.clone().add(V(0, 2, -14)) : s.controls.target.clone(), flood, z0: Math.max(f.z, s.camera.position.z) + (flood ? 1 : 24), swapped: false };
-    this.fromSky = { ...this.sky }; this.blocks.build(next.land, () => Infinity, 0.75);
+  // Enters the place whose plot the robot stands on. The ground rises around the robot, and the camera climbs to the place's own view.
+  enter(id, pose = null) {
+    const next = this.worlds[id], s = this.stage; this.settle(...MAP[id]); s.chase = null; s.tween = null; s.touched = false; s.dirty = true; this.world?.stop?.();
+    this.next = next; this.chart.places.add(id); this.markPlot(id); this.chart.save(); this.onChange(id);
+    const [f, t] = this.view(next); s.controls.minDistance = next.view.min ?? 14; s.controls.maxDistance = Math.max(next.view.max ?? 110, f.distanceTo(t) * 1.2); s.controls.maxPolarAngle = 1.5; s.controls.enabled = false;
+    const [px, pz] = pose ? [pose.x, pose.z] : [0, 39]; for (const i of this.blocks.centre(0, -31)) this.blocks.move(i, -6); this.world = next; next.start?.(); next.pose?.(pose); this.dim = null; const land = this.inside(id); this.closed = id; this.blocks.list.forEach((b) => { b.lit = true; });
+    this.blocks.build(land, still ? () => 0 : (b) => Math.max(0, Math.hypot(b.x - px, b.z - pz) - 14) / 95 + b.r * 0.12, 0.75); this.want = 1; this.follow(0, 0); this.fromSky = { ...this.sky }; this.roam?.park(id, pose);
+    if (still) { this.blocks.finish(); this.shift = 1; this.stage.resize(); this.paintSky(this.fromSky, { ...SKY, ...next.sky }, 1); s.camera.position.copy(f); s.controls.target.copy(t); s.controls.enabled = true; this.show(); this.film.last.uniforms.flood.value = 0; return; }
+    if (!pose) { s.camera.position.copy(f).add(V(0, -f.y * 0.5, 10)); s.controls.target.copy(t).add(V(0, 2, -10)); }
+    this.move = { t: 0, f, t0: t, a: s.camera.position.clone(), b: s.controls.target.clone(), z0: this.blocks.u.wallZ.value }; this.show();
   }
-  swap() {
-    if (this.world && this.world !== this.next) { this.world.stop?.(); this.world.group.visible = false; }
-    this.world = this.next; const w = this.world; if (!w.group.parent) this.stage.scene.add(w.group); w.group.visible = true; w.start?.(); if (this.move) this.move.swapped = true;
+  // Everything on a visited plot counts as mapped, so it is still there on the way back.
+  markPlot(id) { const [i, j] = MAP[id]; for (let x = -84; x <= 84; x += 4) for (let z = -107; z <= 45; z += 4) { const k = this.blocks.find(x, z), b = this.blocks.list[k], h = this.lands[id](x, z, b)[0]; if (Math.hypot(x, z) < 52) this.chart.mark(i * PX + x, j * PZ + z, h > 1.6 ? 2 : 1); } }
+  // Back to the wheel, from wherever the robot is now.
+  leave() {
+    const w = this.world; if (!this.roam || w === this.roam) return; const pose = w?.out?.(); w?.stop?.(); this.move = null; this.world = this.roam; this.next = null; this.closed = null; this.want = 0; this.stage.tween = null; this.dim = null; this.fromSky = { ...this.sky }; this.roam.start(pose); this.show();
+    this.blocks.list.forEach((b, i) => { if (Math.abs(b.x) < 8 && b.z > 18 && b.z < 32) this.blocks.aim(i, this.landAt(b.x, b.z, b), b.r * 0.1); });
   }
   paintSky(a, b, k) {
     const c = new THREE.Color(), n = (key) => a[key] + (b[key] - a[key]) * k, col = (key, out) => out.set(a[key]).lerp(c.set(b[key]), k), s = this.stage;
     col('top', this.skyU.top.value); col('low', this.skyU.low.value); s.scene.fog.color.copy(this.skyU.low.value); s.scene.fog.density = n('fog') * (this.small ? 0.5 : 1); col('key', s.key.color); s.key.intensity = n('power') * 1.55;
-    s.key.position.set(a.from[0] + (b.from[0] - a.from[0]) * k, a.from[1] + (b.from[1] - a.from[1]) * k, a.from[2] + (b.from[2] - a.from[2]) * k).multiplyScalar(1.4); this.hemi.intensity = n('hemi') * 1.9; s.scene.environmentIntensity = 0.35 + n('hemi') * 0.9;
-    this.sky = { ...b, ...Object.fromEntries(['fog', 'power', 'hemi', 'wall', 'height'].map((q) => [q, n(q)])), top: `#${this.skyU.top.value.getHexString()}`, low: `#${this.skyU.low.value.getHexString()}`, key: `#${s.key.color.getHexString()}` };
+    const from = a.from.map((v, i) => v + (b.from[i] - v) * k); s.key.position.set(...from).multiplyScalar(1.4).add(s.key.target.position); this.hemi.intensity = n('hemi') * 1.9; s.scene.environmentIntensity = 0.35 + n('hemi') * 0.9;
+    this.sky = { ...b, ...Object.fromEntries(['fog', 'power', 'hemi', 'wall', 'height'].map((q) => [q, n(q)])), from, top: `#${this.skyU.top.value.getHexString()}`, low: `#${this.skyU.low.value.getHexString()}`, key: `#${s.key.color.getHexString()}` };
   }
   // Changes the light of the current world, for example to darken the room.
   light(sky, seconds = 0.8) { this.dim = { t: 0, seconds: still ? 0.01 : seconds, a: { ...this.sky }, b: { ...SKY, ...this.world.sky, ...sky } }; this.stage.dirty = true; }
   // Rebuilds the floor inside a world, as a ripple from one point.
-  reshape(land, x = 0, z = 0, speed = 60) { this.blocks.build(land, still ? () => 0 : (b) => Math.hypot(b.x - x, b.z - z) / speed, 0.6); if (still) this.blocks.finish(); this.stage.dirty = true; }
+  reshape(land, x = 0, z = 0, speed = 60) { void land; this.blocks.build(this.inside(this.world.id), still ? () => 0 : (b) => Math.hypot(b.x - x, b.z - z) / speed, 0.6); if (still) this.blocks.finish(); this.stage.dirty = true; }
 
   update(dt) {
-    const s = this.stage, u = this.blocks.u, m = this.move, level = this.film.last.uniforms.flood; let busy = false;
+    const s = this.stage, u = this.blocks.u, m = this.move, level = this.film.last.uniforms.flood; let busy = false; if (!this.world) return false;
+    if (level.value > 0) { level.value = Math.max(0, level.value - dt * 1.6); busy = true; }
+    if (Math.abs(this.want - this.shift) > 0.002) { this.shift += (this.want - this.shift) * (still ? 1 : 1 - Math.exp(-dt * 4)); s.onResize(s.host.clientWidth, s.host.clientHeight); s.camera.updateProjectionMatrix(); busy = true; }
     if (m) {
-      m.t += dt; const T = 2.9, k = ease(m.t / T), b = { ...SKY, ...this.next.sky }, run = m.flood ? 0.12 : 0;
-      const p = Math.min(1, Math.max(0, m.t - run) / (T - 0.5)), z = m.z0 + (b.rest - m.z0) * (p * p * (2.2 - 1.2 * p)); u.wallZ.value = z; const dark = m.flood ? 0 : Math.max(0, 1 - m.t * 5) * this.fromSky.wall;
-      this.paintSky(this.fromSky, b, k); u.wallLevel.value = p < 1 ? Math.max(dark, 1.25 - 0.55 * p + (b.wall - 0.7) * ease((p - 0.6) / 0.4)) : b.wall; u.wallH.value = b.height;
-      s.camera.position.lerpVectors(m.a, m.f, k); s.camera.position.y += Math.sin(k * Math.PI) * (m.flood ? 0 : 4); s.controls.target.lerpVectors(m.b, m.t0, k);
-      const gap = z - s.camera.position.z; level.value = Math.max(m.flood ? 1 - ease(m.t / 0.55) : 0, Math.exp(-(gap * gap) / 60) * 0.75);
-      if (!m.swapped && z < 4) this.swap();
-      if (m.t >= T) { if (!m.swapped) this.swap(); this.move = null; s.controls.enabled = true; level.value = 0; }
-      busy = true;
+      m.t += dt; const T = 1.7, k = ease(m.t / T), b = { ...SKY, ...this.world.sky }; this.paintSky(this.fromSky, b, k); u.wallZ.value = m.z0 + (b.rest - m.z0) * k;
+      s.camera.position.lerpVectors(m.a, m.f, k); s.controls.target.lerpVectors(m.b, m.t0, k); if (m.t >= T) { this.move = null; s.controls.enabled = true; this.show(); } busy = true;
     } else if (this.dim) { const d = this.dim; d.t += dt; const k = ease(d.t / d.seconds); this.paintSky(d.a, d.b, k); if (k >= 1) this.dim = null; busy = true; }
-    if (!m && this.world) { u.wallLevel.value = this.sky.wall; u.wallH.value = this.sky.height; }
-    this.wall.position.z = u.wallZ.value; this.wall.visible = u.wallLevel.value > 0.01; const rim = this.lamps[1], dz = u.wallZ.value; rim.position.set(0, 9, Math.sign(dz || 1) * 30); rim.intensity = u.wallLevel.value * 2.4 * (1 - Math.abs(dz) / Math.hypot(dz, WALL * 6));
-    busy = this.blocks.update(dt, m ? u.wallZ.value : true) || busy;
-    if (this.world && !(m && !m.swapped)) busy = this.world.update(dt) || busy;
+    u.wallLevel.value = this.sky.wall; u.wallH.value = this.sky.height; if (still && this.world !== this.roam) u.wallZ.value = this.sky.rest;
+    this.wall.position.z = u.wallZ.value; this.wall.position.x = s.controls.target.x; this.wall.visible = u.wallLevel.value > 0.01; const rim = this.lamps[1], dz = u.wallZ.value - s.controls.target.z; rim.target = s.key.target; rim.position.set(s.key.target.position.x, 9, s.key.target.position.z + Math.sign(dz || 1) * 30); rim.intensity = u.wallLevel.value * 2.4 * (1 - Math.abs(dz) / Math.hypot(dz, WALL * 6));
+    busy = this.blocks.update(dt, true) || busy; busy = this.world.update(dt) || busy; if (this.world !== this.roam) this.roam?.rest(dt);
     return busy;
   }
 
@@ -114,7 +132,7 @@ export class Field {
       held = down = null; s.dirty = true;
     };
     c.addEventListener('pointerup', end); c.addEventListener('pointercancel', end);
-    const typing = (e) => e.target.closest?.('input, textarea, dialog') || document.querySelector('dialog[open]');
+    this.canvasReady = true; const typing = (e) => e.target.closest?.('input, textarea, dialog') || document.querySelector('dialog[open]');
     addEventListener('keydown', (e) => { if (s.paused || typing(e) || e.metaKey || e.ctrlKey || e.altKey) return; if (e.target.closest?.('button, a') && (e.key === ' ' || e.key === 'Enter')) return; if (on()?.key?.(e.key, true, e)) e.preventDefault(); });
     addEventListener('keyup', (e) => { if (!s.paused) this.world?.key?.(e.key, false, e); });
   }
@@ -126,12 +144,6 @@ export class Field {
 // ---- small things several worlds use
 export const std = (color, roughness = 0.6, metalness = 0, more = {}) => new THREE.MeshStandardMaterial({ color, roughness, metalness, ...more });
 export const mesh = (g, m, p = [0, 0, 0], parent = null) => { const o = new THREE.Mesh(g, m); o.position.set(...p); o.castShadow = o.receiveShadow = true; parent?.add(o); return o; };
-export const rgb = (hex) => { const c = new THREE.Color(hex); return [c.r, c.g, c.b]; };
-export const shade = (c, k) => [c[0] * k, c[1] * k, c[2] * k];
-export const blend = (a, b, k) => a.map((v, i) => v + (b[i] - v) * k);
-export const step = (a, b, x) => ease((x - a) / (b - a));
-const cell = (x, y) => { const s = Math.sin(x * 127.1 + y * 311.7) * 43758.5453; return s - Math.floor(s); };
-export const noise = (x, y) => { const i = Math.floor(x), j = Math.floor(y), a = ease(x - i), b = ease(y - j); return (cell(i, j) * (1 - a) + cell(i + 1, j) * a) * (1 - b) + (cell(i, j + 1) * (1 - a) + cell(i + 1, j + 1) * a) * b; };
 // A column of light that marks a goal.
 export function beacon(colour = '#ffc21a', r = 1.1, h = 13) {
   const g = new THREE.Group(), u = { c: { value: new THREE.Color(colour) }, k: { value: 1 } };

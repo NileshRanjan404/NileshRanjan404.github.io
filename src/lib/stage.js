@@ -108,7 +108,7 @@ export class Stage {
 
   resize() {
     const w = this.host.clientWidth, h = this.host.clientHeight;
-    const W = Math.round(w * quality.value), H = Math.round(h * quality.value);
+    const q = Math.min(quality.value, this.cap ? Math.sqrt(this.cap / Math.max(1, w * h)) : 9), W = Math.round(w * q), H = Math.round(h * q);
     if (!W || !H) { this.w = this.h = 0; return; }
     if (W === this.w && H === this.h && this.canvas.width === W) { this.onResize?.(w, h); this.camera.updateProjectionMatrix(); this.dirty = true; return; }
     this.w = W; this.h = H;

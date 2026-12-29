@@ -45,8 +45,8 @@ export function mars(F) {
   const N = 48, X0 = -48, Z0 = -58, look = (i, j) => [X0 + (i + 0.5) * CELL, Z0 + (j + 0.5) * CELL];
   const colour = (i) => { const b = B.list[i], [h, c] = land(b.x, b.z, b); if (!W.heat) return c; const k = step(-6, 9, h); return blend(blend(rgb('#17325f'), rgb('#2f8f83'), step(0, 0.45, k)), rgb('#ffd43b'), step(0.4, 1, k)); };
   const top = (x, z) => { const i = B.find(x, z); return i < 0 ? 0 : B.h1[i]; };
-  W.reset = () => { S = { x: -6, z: 14, yaw: 0.9, v: 0, turn: 0, far: 0, stuck: 0, back: 0 }; seen = new Uint8Array(B.n); path = null; queue = []; route.clear(); goal.visible = false; W.goal = null; W.state = 'Waiting for a goal'; W.share = 0; lift = 0; if (F.world === W) for (let i = 0; i < B.n; i++) { const c = W.land(B.list[i].x, B.list[i].z, B.list[i])[1]; B.paint(i, ...c); } };
-  W.start = () => W.reset();
+  W.reset = () => { S = { x: -6, z: 14, yaw: 0.9, v: 0, turn: 0, far: 0, stuck: 0, back: 0 }; seen = new Uint8Array(B.n); path = null; queue = []; route.clear(); goal.visible = false; W.goal = null; W.state = 'Waiting for a goal'; W.share = 0; lift = 0; if (F.world === W) for (let i = 0; i < B.n; i++) { const b = B.list[i], [, c, g = 0] = F.landAt(b.x, b.z, b); B.paint(i, ...c, g); } };
+  W.start = () => W.reset(); W.stop = () => { route.clear(); goal.visible = false; }; R.g.position.set(-6, height(-6, 14), 14); R.g.rotation.y = 0.9;
   // ---- mapping: the depth camera reaches 14 units, 45 degrees to each side, and only while nothing higher is in between
   const map = () => {
     const eye = top(S.x, S.z) + 4.2;
@@ -97,7 +97,7 @@ export function mars(F) {
     goal.userData.u.k.value = 1; return Math.abs(S.v) > 0.01 || queue.length > 0 || !!path || !still;
   };
   W.ui = () => ({
-    kind: 'Browser simulation of a simulated rover', href: '#terrarover', code: 'https://github.com/NileshRanjan404/terrarover-ros2', text: 'Click anywhere on the ground. The rover plans a way there, maps the terrain as it drives, and plans again when it meets something it did not know about.',
+    kind: 'Browser simulation of a simulated rover', href: '#terrarover', code: 'https://github.com/NileshRanjan404/terrarover-ros2', hint: 'Click the ground, and the rover finds a way there.', text: 'Click anywhere on the ground. The rover plans a way there, maps the terrain as it drives, and plans again when it meets something it did not know about.',
     rows: [{ buttons: [['Pick a goal for me', W.surprise, 'main'], [W.heat ? 'Real colours' : 'Colour by height', W.colours], ['Start over', () => W.reset()]] }, { say: () => W.state }],
     read: () => { const a = W.angles ?? [0, 0, 0, 0], v = W.speeds ?? [0, 0, 0, 0, 0, 0], one = (q) => `${Math.abs(q).toFixed(0)}`; return [['Left wheels', `${v.slice(0, 3).map(one).join(' ')} %`], ['Right wheels', `${v.slice(3).map(one).join(' ')} %`], ['Front steering', `${a[0].toFixed(0)}°, ${a[1].toFixed(0)}°`], ['Ground mapped', `${W.share} blocks`]]; },
     note: 'The wheel speeds and steering angles come from my rover’s own steering code. The planner here is a small stand-in for Nav2. No physical rover was built.',

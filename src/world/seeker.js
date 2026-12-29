@@ -26,7 +26,7 @@ export function seeker(F) {
   const view = document.createElement('canvas'); view.width = VW; view.height = VH; view.setAttribute('role', 'img'); view.setAttribute('aria-label', "The robot's camera picture with a box around the object it found"); const pic = view.getContext('2d');
   const beamLine = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 1, 6).rotateZ(Math.PI / 2).translate(0.5, 0, 0), new THREE.MeshBasicMaterial({ color: new THREE.Color('#ffc21a').multiplyScalar(1.8), transparent: true, opacity: 0.8 })); beamLine.layers.set(1); group.add(beamLine);
   const W = { id: 'object-seeking-robot', group, land, title: 'Object-seeking robot', view: { from: [-6, 34, 46], target: [0, 0, 0], wide: 1.5, tall: [-4, 104, 84] }, want: null, depth: true, k: 0, sky: { top: '#070b12', low: '#141d2a', key: '#e6efff', power: 2.5, hemi: 0.6, wall: 0.34, height: 12 } }; let S, clock = 1, spun = 0;
-  W.start = () => { S = { x: 0, z: 2, yaw: 0.4, state: 'idle', d: null, seen: null }; W.want = null; W.changed?.(); }; W.stop = () => { u.depthOn.value = 0; W.k = 0; }; W.start();
+  W.start = () => { u.depthOn.value = 0; S = { x: 0, z: 2, yaw: 0.4, state: 'idle', d: null, seen: null }; W.want = null; W.changed?.(); }; W.stop = () => { u.depthOn.value = 0; W.k = 0; }; W.start();
   const look = (n) => { const o = all[n], dx = o[2] - S.x, dz = o[3] - S.z, a = Math.atan2(-dz, dx) - S.yaw, e = Math.atan2(Math.sin(a), Math.cos(a)); return { e, d: (Math.hypot(dx, dz) - o[1] - 1.5) / U, in: Math.abs(e) < FOV / 2 - 0.05 }; };
   W.find = (n) => { W.want = n; S.state = 'search'; S.d = null; W.changed?.(); F.stage.dirty = true; };
   W.tap = (p, ray) => { let best = null; for (const [n, b] of Object.entries(boxes)) { const h = ray.ray.intersectBox(b.clone().expandByScalar(0.6), new THREE.Vector3()); if (h) best = n; } if (best) W.find(best); }; W.grab = () => null;
@@ -46,9 +46,9 @@ export function seeker(F) {
   };
   const says = () => ({ idle: 'Pick something for it to find.', search: `Turning on the spot until the ${W.want} comes into view.`, go: `Found the ${W.want}. Driving towards it and keeping it in the middle of the picture.`, done: `Mission completed: stopped ${S.d?.toFixed(2)} m from the ${W.want}.` })[S.state];
   W.ui = () => ({
-    kind: 'Browser simulation of a simulated robot', href: '#object-seeking-robot', code: 'https://github.com/NileshRanjan404/yolov8-object-seeking-robot', text: 'Name an object, or click it. The robot turns until it sees it, measures the distance and drives up to it. The colours on the floor are its depth camera: yellow is near, blue is far.',
+    kind: 'Browser simulation of a simulated robot', href: '#object-seeking-robot', code: 'https://github.com/NileshRanjan404/yolov8-object-seeking-robot', hint: 'Name an object, and the robot looks for it and drives up to it.', text: 'Name an object, or click it. The robot turns until it sees it, measures the distance and drives up to it. The colours on the floor are its depth camera: yellow is near, blue is far.',
     rows: [{ choices: Object.keys(all), value: W.want, on: (n) => W.find(n) }, { figure: view, caption: 'What the robot’s camera sees' }, { buttons: [[W.depth ? 'Hide depth' : 'Show depth', () => { W.depth = !W.depth; W.changed(); }], ['Start over', W.start]] }, { say: says }],
     read: () => [['Distance', S.d == null ? 'not seen' : `${S.d.toFixed(2)} m`], ['Stops at', '0.80 m']], note: 'In the project, YOLOv8 finds the object. Here the page already knows what each object is. The search, steering and stopping rules match my code. Shown at three times the speed.',
   });
-  return F.add(W);
+  F.add(W); W.update(0.01); u.depthOn.value = 0; W.k = 0; return W;
 }

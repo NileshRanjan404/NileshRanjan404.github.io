@@ -62,7 +62,12 @@ export function arena(F, cad) {
     const c = sim.car, t = at(), back = new THREE.Vector3(-Math.cos(c.yaw) * 15, 9.5, Math.sin(c.yaw) * 15); s.touched = true; s.look(back.add(t), t, 0.9); s.chase = at; W.changed?.();
   };
   const at = () => { const [x, y] = sim.car.toWorld(0.15, 0); return new THREE.Vector3(x * 10, 0.8, -y * 10); };
-  W.start = () => { if (!sim) W.set('avoid'); lit(); if (W.mode === 'drive') W.want = true; }; W.stop = () => { u.sight.value = 0; keys.clear(); };
+  // While somebody drives across the land the arena is empty: there is only one robot, and it is outside.
+  const crew = (on) => { for (const m of meshes.values()) m.visible = on; rover.root.visible = cloud.points.visible = cloud.spin.visible = curves.mesh.visible = goal.visible = on; if (!on) ball.visible = halo.visible = guess.visible = pick.visible = false; };
+  W.start = () => { if (!sim) W.set('avoid'); crew(true); ball.visible = halo.visible = W.mode === 'ball'; goal.visible = W.mode !== 'ball'; lit(); if (W.mode === 'drive') W.want = true; }; W.stop = () => { u.sight.value = 0; keys.clear(); W.want = false; following = false; crew(false); };
+  // The robot that drove in is the one that runs the test, from where it stands.
+  W.pose = (p) => { if (!p || W.mode === 'ball') return; const { car } = sim, x = Math.max(-2.7, Math.min(2.7, p.x / 10)), y = Math.max(-1.6, Math.min(1.6, -p.z / 10)); if (sim.room.boxes.some((b) => Math.hypot(b.x - x, b.y - y) < 0.5)) sim.room.boxes = sim.room.boxes.filter((b) => Math.hypot(b.x - x, b.y - y) >= 0.5); Object.assign(car, { x, y, yaw: p.yaw, v: 0, steer: 0 }); sim.think?.(); };
+  W.out = () => ({ x: sim.car.x * 10, z: -sim.car.y * 10, yaw: sim.car.yaw });
   W.toggleLights = () => { W.lights = !W.lights; lit(); W.changed?.(); };
 
   const sync = (dt) => {
@@ -103,6 +108,8 @@ export function arena(F, cad) {
     return null;
   };
   W.drag = (h, p) => { if (h.ball) sim.moveBall(p.x / 10, -p.z / 10); else { selected = h.b; if (sim.place(h.b, p.x / 10, -p.z / 10)) replan(); } };
+  // A box on the straight line between the robot and the ball.
+  W.block = () => { const { car, ball: b, room } = sim, d = Math.hypot(b[0] - car.x, b[1] - car.y), k = Math.max(0.5, Math.min(0.75, d * 0.55)) / Math.max(d, 0.01); if (room.boxes.length < 6 && d > 0.75) { const x = car.x + (b[0] - car.x) * k, y = car.y + (b[1] - car.y) * k; if (room.boxes.every((q) => Math.hypot(q.x - x, q.y - y) > 0.4)) room.boxes.push({ x, y, yaw: 0, hx: 0.16, hy: 0.16 }); } W.changed?.(); };
   W.drop = (h) => { if (h.b) selected = h.b; W.changed?.(); };
   W.tap = (p) => { const x = p.x / 10, y = -p.z / 10; if (W.mode === 'ball') sim.moveBall(x, y); if (W.mode === 'avoid' && Math.abs(x) < 3.2 && Math.abs(y) < 2.1) { const b = sim.addBox(x, y, 0); if (b) { selected = b; replan(); } } W.changed?.(); };
   const KEYS = { ArrowUp: 'up', w: 'up', W: 'up', ArrowDown: 'down', s: 'down', S: 'down', ArrowLeft: 'left', a: 'left', A: 'left', ArrowRight: 'right', d: 'right', D: 'right' };
@@ -120,11 +127,12 @@ export function arena(F, cad) {
   const angle = (d) => (Math.abs(d) < 0.3 ? 'straight' : `${Math.abs(d).toFixed(1)}° ${d > 0 ? 'left' : 'right'}`), speed = () => `${Math.abs(sim.car.v * 100).toFixed(0)} cm/s`;
   W.ui = () => ({
     kind: 'Browser simulation', href: '#ball-following-robot', code: 'https://github.com/NileshRanjan404/obstacle-avoidance-target-following',
+    hint: { avoid: 'Drag a block into its way, or click the floor to raise a new one.', ball: 'Drag the yellow ball and the robot follows it.', drive: 'Reach the column of light.' }[W.mode],
     text: { avoid: 'The room is dark and only the robot’s LiDAR lights it up. Drag a block into its way, or click the floor to raise a new one.', ball: 'Drag the ball. The robot knows only what it finds in its camera picture, and it keeps guessing when the ball leaves the view.', drive: 'You see what the LiDAR sees. Reach the column of light without hitting a block. The arrow keys or W A S D drive.' }[W.mode],
     rows: [
       { switch: 'What to do', value: W.mode, options: [['avoid', 'Block it'], ['ball', 'Lead it'], ['drive', 'Drive it']], on: (v) => W.set(v) },
       W.mode === 'avoid' ? { buttons: [['Raise a block in its path', W.addBox, 'main', sim?.room.boxes.length >= 8], ['Lower one', W.remove], [W.playing ? 'Pause' : 'Start', () => { W.playing = !W.playing; W.changed(); }]] } : null,
-      W.mode === 'ball' ? { figure: view, caption: 'What the robot’s camera sees' } : null, W.mode === 'ball' ? { buttons: [['Move the ball', W.hop, 'main'], ['Restart', () => W.set('ball')]] } : null,
+      W.mode === 'ball' ? { figure: view, caption: 'What the robot’s camera sees' } : null, W.mode === 'ball' ? { buttons: [['Move the ball', W.hop, 'main'], ['Drop a box in its way', W.block, '', sim?.room.boxes.length >= 6], ['Restart', () => W.set('ball')]] } : null,
       W.mode === 'drive' ? { pad: W.press } : null,
       { buttons: [[W.lights ? 'See like the robot' : 'Lights on', W.toggleLights], [following ? 'Wide view' : 'Ride along', () => { W.chase(!following); W.changed(); }], ...(W.mode === 'drive' ? [['Restart', () => W.set('drive')]] : [])] },
       W.mode === 'avoid' ? { bars: () => { const v = scores(sim.plan); return sim.plan.arcs.map((a, i) => ({ v: v[i], steer: a.steer, best: i === sim.plan.best })).sort((a, b) => b.steer - a.steer); }, say: () => explain(sim.plan, sim.mode) } : null,
@@ -136,5 +144,5 @@ export function arena(F, cad) {
     },
     note: { avoid: 'The planner is my robot’s own code, rewritten in JavaScript. Not connected to the real robot.', ball: 'The picture is really rendered and searched for yellow, then tracked with the robot’s Kalman filter.', drive: 'Same turning circle as the real robot, at twice the pace. The real one has reverse switched off.' }[W.mode],
   });
-  F.add(W); W.set('avoid'); return W;
+  F.add(W); W.set('avoid'); crew(false); return W;
 }

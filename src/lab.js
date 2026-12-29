@@ -8,7 +8,8 @@ import { FollowScene } from './scenes/follow.js';
 import { Spots } from './lib/spots.js';
 import { laboratory, PLACES } from './scenes/laboratory.js';
 import { explain, scores } from './sim/explain.js';
-import { Universe, ORDER, panel, build } from './universe.js';
+import { Universe, ORDER, NAMES, panel, build } from './universe.js';
+import { hud as driveHud } from './hud.js';
 
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const part = (id) => $(`#parts [data-part="${id}"]`);
@@ -66,7 +67,7 @@ async function hero(cad) {
 
   const texts = {
     bench: ['Electronics bench', 'The software side', 'How the robots sense, plan and steer, drawn from their real code.', '#architecture', 'Architecture'],
-    arena: ['Test arena', 'Browser simulation', 'A dark room lit only by the robot’s LiDAR. Get in its way, lead it with a ball, or drive it yourself.', '#/arena', 'Open the door'],
+    arena: ['Test arena', 'Browser simulation', 'A dark room lit only by the robot’s LiDAR. Get in its way, lead it with a ball, or drive it yourself.', '#/arena', 'Ride there'],
     control: ['Control room', 'About me', 'Who I am, what I study, how to reach me, and a map of this place.', '#/control', 'Go up'],
   };
   const project = (id) => {
@@ -129,7 +130,7 @@ async function hero(cad) {
   let steer = 0, wish = 0; host.addEventListener('pointermove', (e) => { const b = host.getBoundingClientRect(); wish = Math.max(-11, Math.min(11, -(((e.clientX - b.left) / b.width) * 2 - 1 - 0.3) * 13)); });
   // Clicking the arena door opens it.
   let press = null; stage.canvas.addEventListener('pointerdown', (e) => { press = [e.clientX, e.clientY]; }); const ray = new THREE.Raycaster(), door = new THREE.Plane(new THREE.Vector3(0, 0, 1), 35.2), atDoor = (e) => { if (lab.apart || lab.intro !== null || ex.pick(e)) return false; const q = stage.ray(e, ray).ray.intersectPlane(door, new THREE.Vector3()); return !!q && Math.abs(q.x) < 6.3 && q.y > 0 && q.y < 9.1; };
-  stage.canvas.addEventListener('pointerup', (e) => { if (press && Math.hypot(e.clientX - press[0], e.clientY - press[1]) < 7 && atDoor(e)) location.hash = '#/arena'; });
+  stage.canvas.addEventListener('pointerup', (e) => { if (press && Math.hypot(e.clientX - press[0], e.clientY - press[1]) < 7 && atDoor(e)) location.hash = '#/drive'; });
   stage.canvas.addEventListener('pointermove', (e) => { if (e.pointerType === 'mouse' && !e.buttons && atDoor(e)) stage.canvas.style.cursor = 'pointer'; });
 
   const fresh = () => { ex.select(null); lab.leave(); stage.touched = false; turn = 0; };
@@ -266,7 +267,7 @@ const once = (make) => { let p = null, v = null; return (peek) => { if (peek) re
     initRenderer();
     const cad = await loadCad('assets/models/robot.glb'), small = matchMedia('(max-width: 760px)').matches;
     const getLab = once(async () => { await hero(cad); return window.lab; });
-    const getField = once(async () => { const { facility } = await import('./world/index.js'); return (window.field = await facility($('#world3d'), cad, { small })); });
+    const getField = once(async () => { const { facility } = await import('./world/index.js'); window.field = await facility($('#world3d'), cad, { small, names: NAMES, onArrive: (id, pose) => window.universe.arrive(id, pose), onTell: (t) => driveHud.tell(t) }); driveHud.start(window.field, build.pad); return window.field; });
     const go = (window.universe = new Universe({ lab: getLab, field: getField, isWorld: () => document.body.classList.contains('world') }));
     if (go.isWorld()) { const id = go.place(); if (id === null) { go.at = 'lab'; await getLab(); window.lab.finish(); } else await go.route(); } else await getLab();
     requestAnimationFrame(() => document.body.classList.add('ready'));

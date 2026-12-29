@@ -1,6 +1,6 @@
 # nileshranjan404.github.io
 
-My robotics page, built as one 3D world. It opens in a laboratory with my ball-following robot in the middle. You can take the robot apart, open the door to a dark test arena lit only by the robot's LiDAR, and enter a place for each project. The places share one floor of steel blocks, and a wall of light rebuilds it each time you move on. The same content is also a normal page, under "Text version".
+My robotics page, built as one 3D world. It opens in a laboratory with my ball-following robot in the middle. You can take the robot apart, or drive it out of the door. Outside is one piece of land with a place for each project, a dark test arena lit only by the robot's LiDAR, and screens with photos and recordings of the real robot. The land is made of steel blocks that rise as the robot comes near, and its simulated LiDAR draws the map. The same content is also a normal page, under "Text version".
 
 Live at https://nileshranjan404.github.io/
 
@@ -13,10 +13,9 @@ Live at https://nileshranjan404.github.io/
 - `tools/build_robot_model.py`: makes `assets/models/robot.glb` from the robot's CAD files. The plates, clamps, wheels, servo and steering come from the CAD. The electronics are simple stand-ins drawn in `src/models/rover.js`.
 - `src/scenes/hall.js`, `laboratory.js`, `screens.js`: the laboratory, its opening, the scan and the stations. The lab is imagined; the robot in it is built from its CAD files.
 - `tools/build_lab.py`, `tools/pack_lab.py`: model the laboratory in Blender, bake its lighting into `assets/lab/`, and shrink the result. Six lighting circuits share two pictures, so each one can be dimmed on its own.
-- `play/`: a 3D version of the robot that you can drive around boxes.
-
+- `play/`: an old address that now leads to the driving part.
 - `src/universe.js`: the addresses (`#/arena`, `#/terrarover` and so on), the panel with each place's controls, and the way between places.
-- `src/world/`: the floor of blocks (`blocks.js`), the director that moves the light and the camera (`field.js`), and one file per place. `arm.js` uses my inverse kinematics formula, `mars.js` my rover's wheel speed and steering formulas. All of them are browser simulations and say so on the page.
+- `src/world/`: the floor of blocks (`blocks.js`), where everything stands and the streets between (`land.js`), driving, rides and the LiDAR map (`roam.js`), the light and the camera (`field.js`), and one file per place. `arm.js` uses my inverse kinematics formula, `mars.js` my rover's wheel speed and steering formulas. All of them are browser simulations and say so on the page.
 
 ## Build and test
 

@@ -28,7 +28,7 @@ export function armWorld(F) {
   const W = { id: 'rover-arm', group, land, title: 'Rover navigation and arm control', view: { from: [-9, 26, 51], target: [0, 6, 0], wide: 1.5, min: 16 }, sky: { top: '#07080c', low: '#17140f', key: '#ffe2b8', power: 2.6, from: [-22, 34, 26], hemi: 0.5, wall: 0.36, height: 11 }, target: [0.25, 0.1, 0.15], q: [0, 0.3, 1.1, 0], ok: true };
   let shown = null, draw = null, since = 1;
   const reach = () => {                                                     // floor blocks light up where the hand could go at this height
-    const z = W.target[2], key = z.toFixed(3); if (key === shown || B.busy) return; shown = key;
+    const z = W.target[2], key = z.toFixed(3); if (key === shown || B.busy || F.world !== W) return; shown = key;
     B.list.forEach((b, i) => { const r = Math.hypot(b.x, b.z); if (r > 31 || r < 5.2) return; const [, c] = land(b.x, b.z, b), can = !!solveIk(r / S, 0, z); B.paint(i, ...(can ? blend(c, WARM, 0.2) : shade(c, 0.8))); });
   };
   W.aim = (x, y, z) => { W.target = [x, y, Math.max(0.02, Math.min(0.46, z))]; W.ok = !!solveIk(...W.target); shown = shown; F.stage.dirty = true; };
@@ -49,11 +49,11 @@ export function armWorld(F) {
     return moving > 1e-4 || !!draw;
   };
   W.ui = () => ({
-    kind: 'Browser simulation of a simulated arm', href: '#rover-arm', code: 'https://github.com/NileshRanjan404/SLAM-and-Manipulation', text: 'Drag the yellow target. The arm works out its four joint angles with my own formula. The lit floor shows where the hand can reach at that height.',
+    kind: 'Browser simulation of a simulated arm', href: '#rover-arm', code: 'https://github.com/NileshRanjan404/SLAM-and-Manipulation', hint: 'Drag the yellow target. The lit floor is what the hand can reach.', text: 'Drag the yellow target. The arm works out its four joint angles with my own formula. The lit floor shows where the hand can reach at that height.',
     rows: [{ range: 'Target height', min: 2, max: 46, value: Math.round(W.target[2] * 100), unit: ' cm', live: () => Math.round(W.target[2] * 100), on: (v) => { draw = null; W.aim(W.target[0], W.target[1], v / 100); } }, { buttons: [['Write my initial', () => W.trace('n'), 'main'], ['Draw a circle', () => W.trace('circle')], ['My test target', () => { draw = null; trail.clear(); W.aim(0.25, 0.1, 0.15); }]] },
       { say: () => (W.ok ? W.gap < 0.004 ? 'On target. The wrist keeps the hand level.' : 'Moving to the target.' : 'Out of reach: the two links cannot make a triangle to this point, so the arm refuses to move.') }],
     read: () => W.q.map((v, i) => [['Base', 'Shoulder', 'Elbow', 'Wrist'][i], `${((v * 180) / Math.PI).toFixed(1)}°`]), note: 'The link lengths are the simulated arm’s: 20, 25 and 17.5 cm. It is drawn enlarged. Like my solver, it ignores joint limits and obstacles.',
   });
-  return F.add(W);
+  F.add(W); W.update(0.01); return W;
 }
 function ring0(parent) { const m = new THREE.Mesh(new THREE.RingGeometry(0.8, 0.98, 48), new THREE.MeshBasicMaterial({ color: '#ffd43b', transparent: true, depthWrite: false })); m.rotation.x = -Math.PI / 2; const g = new THREE.Group(); g.add(m); g.traverse((o) => o.layers.set(1)); parent.add(g); return g; }

@@ -39,16 +39,17 @@ export function hopper(F) {
   W.restart = () => { G = new Search(); goal = []; W.changed?.(); F.stage.dirty = true; }; W.start = () => { W.restart(); slots = null; }; W.weigh = (i, v) => { W.w[i] = v; }; W.skip = () => { G.skip(5, W.w); F.stage.dirty = true; W.changed?.(); };
   W.preset = (w) => { W.w = [...w]; W.restart(); };
   const chart = (dt) => {                                                   // the results stand at the back as blocks
-    if (B.busy) return; slots ??= Array.from({ length: 18 }, (_, k) => B.list.flatMap((b, i) => (b.z > -35 && b.z < -28 && Math.floor((b.x - b.w / 2 + 36) / 4) === k && b.x - b.w / 2 >= -36 ? [i] : []))); const h = G.history.slice(-18);
+    if (B.busy || F.world !== W) return; slots ??= Array.from({ length: 18 }, (_, k) => B.list.flatMap((b, i) => (b.z > -35 && b.z < -28 && Math.floor((b.x - b.w / 2 + 36) / 4) === k && b.x - b.w / 2 >= -36 ? [i] : []))); const h = G.history.slice(-18);
     slots.forEach((ids, k) => { const v = h[k], to = v == null ? -0.1 : 0.4 + Math.max(0, v) * 0.62; for (const i of ids) { const now = B.h[i]; if (Math.abs(now - to) > 0.01) B.move(i, now + (to - now) * Math.min(1, dt * 6)); if (goal[k] !== v) B.paint(i, ...(v == null ? shade(DARK, 1.2) : k === h.length - 1 ? rgb('#c9971f') : rgb('#3f6f5f'))); } goal[k] = v; });
   };
   W.update = (dt) => {
     if (!F.move && !still) G.step(dt * 1.5, W.w); chart(dt); const top = G.pack.reduce((a, h) => (!h.down && h.x > (a?.x ?? -1e9) ? h : a), null);
     bots.forEach((o, i) => { const h = G.pack[i]; o.g.position.set(X0 + h.x * S, h.y * 1.9 + 0.1, o.z); const L = h.leg * 1.9; o.leg.scale.y = L; o.leg.rotation.z = h.a; o.foot.scale.y = 1 / L; o.b.material = h.down ? fallen : h === top ? lead : body; o.g.rotation.z = h.down ? -1.2 : 0; }); return !still;
   };
+  W.idle = (dt) => W.update(dt);
   const f = (v) => v.toFixed(1);
   W.ui = () => ({
-    kind: 'A toy version that really learns', href: '#eureka-lite', code: 'https://github.com/NileshRanjan404/Eureka-lite-WiDS', text: 'You write the reward and twelve one-legged robots learn from it. The four with the most points shape the next round. Reward only staying up, and see what they work out.',
+    kind: 'A toy version that really learns', href: '#eureka-lite', code: 'https://github.com/NileshRanjan404/Eureka-lite-WiDS', hint: 'You write the reward. Twelve robots learn from it.', text: 'You write the reward and twelve one-legged robots learn from it. The four with the most points shape the next round. Reward only staying up, and see what they work out.',
     rows: [{ code: () => `reward = ${f(W.w[0])} * forward_speed\n       + ${f(W.w[1])} * still_up\n       - ${f(W.w[2])} * effort` }, ...['Moving forward', 'Staying up', 'Effort'].map((n, i) => ({ range: n, min: 0, max: 30, value: W.w[i] * 10, unit: '', show: (v) => f(v / 10), on: (v) => W.weigh(i, v / 10) })),
       { buttons: [['Skip 5 rounds', W.skip, 'main'], ['Only staying up', () => W.preset([0, 1, 0])], ['Forward and up', () => W.preset([1.5, 1, 0])], ['Start over', W.restart]] }],
     read: () => { const up = G.pack.filter((h) => !h.down).length; return [['Round', String(G.gen + 1)], ['Still up', `${up} of ${N}`], ['Best last round', G.last ? `${G.last.x.toFixed(1)} m` : '–']]; },
