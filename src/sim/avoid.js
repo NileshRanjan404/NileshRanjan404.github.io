@@ -11,7 +11,7 @@ export class AvoidSim {
   reset() {
     this.room = new Room(3.2, 2.1);
     this.car = new Car(0, -1.0, 0);
-    this.goal = 3; this.t = 0; this.next = 0; this.laps = 0;
+    this.own = null; this.goal = 3; this.t = 0; this.next = 0; this.laps = 0;
     this.scan = { points: [], hits: [] };
     this.plan = { arcs: [], best: -1 };
     this.command = [0, 0];
@@ -20,7 +20,13 @@ export class AvoidSim {
     this.addBox(-0.5, 0.95, 0.5);
     this.think();
   }
-  get target() { return GOALS[this.goal]; }
+  // Four marks to lap, unless somebody has put the target elsewhere. That one is dropped once it has been reached.
+  get target() { return this.own ?? GOALS[this.goal]; }
+  aim(x, y) {
+    const { halfX, halfY } = this.room, t = [Math.max(0.4 - halfX, Math.min(halfX - 0.4, x)), Math.max(0.4 - halfY, Math.min(halfY - 0.4, y))];
+    if (this.room.boxes.some((b) => inBox(b, ...t, 0.1))) return false;
+    this.own = t; this.since = this.t; return true;
+  }
   get goals() { return GOALS; }
   addBox(x, y, yaw = 0) {
     if (this.room.boxes.length >= MAX_BOXES) return null;
@@ -66,7 +72,7 @@ export class AvoidSim {
   removeBox(box) { this.room.boxes = this.room.boxes.filter((b) => b !== box); this.think(); }
   // One planner cycle: scan, score the 18 curves, choose one.
   think() {
-    if (Math.hypot(this.target[0] - this.car.x, this.target[1] - this.car.y) < 0.55
+    if (this.own) { if (Math.hypot(this.own[0] - this.car.x, this.own[1] - this.car.y) < 0.35 || this.t - this.since > 25) this.own = null; } else if (Math.hypot(this.target[0] - this.car.x, this.target[1] - this.car.y) < 0.55
       || this.room.boxes.some((b) => inBox(b, ...this.target, 0.25) && Math.hypot(b.x - this.car.x, b.y - this.car.y) < 0.9)) {
       this.goal = (this.goal + 1) % 4;
       if (this.goal === 0) this.laps++;

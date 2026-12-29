@@ -53,7 +53,7 @@ export class Explorer {
   }
   select(id, focus = true) {
     if (id && this.hidden.has(id)) this.toggle(id);
-    this.selected = id; this.stage.dirty = true;
+    this.selected = id; this.friends = id && this.near ? this.near(id) : null; if (this.alone || !id) this.solo(id && this.alone); this.stage.dirty = true;
     this.spots?.mark(id, this.hidden); this.onSelect?.(id);
     if (!focus) return;
     if (id) this.focus(id); else (this.whole ?? (() => this.stage.goHome()))();
@@ -63,10 +63,12 @@ export class Explorer {
     this.rover.explode(this.wanted); this.rover.root.updateWorldMatrix(true, true);
     const [c, size] = this.rover.centre(id);
     this.rover.explode(now);
-    const from = s.camera.position.clone().sub(s.controls.target).normalize(); from.y = Math.max(from.y, 0.32); from.normalize();
-    const d = Math.max(s.controls.minDistance, Math.min(this.fit ?? 9, 2.6 + size * 1.7) * (s.wide ?? 1));
+    const side = this.best?.[id], from = side ? new THREE.Vector3(...side).transformDirection(this.rover.root.matrixWorld) : s.camera.position.clone().sub(s.controls.target).normalize(); from.y = Math.max(from.y, 0.32); from.normalize();
+    const d = Math.max(s.controls.minDistance, Math.min(this.fit ?? 9, (this.alone ? 1.9 : this.near ? 3.6 : 2.6) + size * 1.7) * (s.wide ?? 1));
     s.look(from.multiplyScalar(d).add(c), c);
   }
+  // Shows the chosen part and nothing else.
+  solo(on) { const was = this.alone; this.alone = !!on && !!this.selected; if (was !== this.alone && this.selected) this.focus(this.selected); for (const id of this.rover.ids) this.rover.groups[id].visible = this.alone ? id === this.selected : !this.hidden.has(id); this.stage.dirty = true; }
   toggle(id) {
     if (this.hidden.has(id)) this.hidden.delete(id); else { this.hidden.add(id); if (this.selected === id) this.select(null, false); }
     this.rover.groups[id].visible = !this.hidden.has(id);
@@ -85,7 +87,7 @@ export class Explorer {
     const k = still ? 1 : 1 - Math.exp(-dt * 7);
     if (Math.abs(this.wanted - this.apart) > 0.001) { this.apart = this.pace && !still ? this.apart + Math.sign(this.wanted - this.apart) * Math.min(Math.abs(this.wanted - this.apart), dt / this.pace) : this.apart + (this.wanted - this.apart) * k; this.rover.explode(this.apart); busy = true; }
     for (const id of this.rover.ids) {
-      const p = this.paint[id], ghost = this.selected && this.selected !== id ? 1 : 0, glow = Math.max(id === this.selected ? 0.2 : id === this.hovered ? 0.8 : 0, this.lit ? 0.35 : 0, this.pulse?.(id) ?? 0);
+      const p = this.paint[id], ghost = this.selected && this.selected !== id ? (this.friends?.includes(id) ? 0.7 : 1) : 0, glow = Math.max(id === this.selected ? 0.2 : id === this.hovered ? 0.8 : 0, this.lit ? 0.35 : 0, this.pulse?.(id) ?? 0);
       if (Math.abs(p[0] - ghost) + Math.abs(p[1] - glow) < 0.01) continue;
       p[0] += (ghost - p[0]) * k; p[1] += (glow - p[1]) * k;
       if (Math.abs(p[0] - ghost) + Math.abs(p[1] - glow) < 0.02) { p[0] = ghost; p[1] = glow; }

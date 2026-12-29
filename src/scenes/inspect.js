@@ -13,6 +13,16 @@ export const SAYS = {
   arduino: ['Runs the servo and motor', 'runs servo and driver', ''], steering: ['Servo and linkage', 'turns the front wheels', ''], driver: ['BTS7960', 'feeds the motor', ''], motor: ['With an encoder', 'reports wheel counts', ''],
   battery: ['14.8 V', 'powers the driver', ''], chassis: ['Laser-cut plates', '', ''], wheels: ['7 cm across', '', ''],
 };
+// Numbers from the robot's README, firmware and agv.yaml. Nothing here is a measurement of how well the robot works.
+export const SPECS = {
+  lidar: [['Sits', '8 cm ahead of the rear axle'], ['Turned by', 'about 135° in its mount']], camera: [['Picture', '640 × 480'], ['View', '37.7° wide'], ['Sits', '20.5 cm ahead of the rear axle']],
+  pi: [['System', 'Ubuntu 24.04, ROS 2 Jazzy'], ['Planner', '18 curves, set to 20 Hz'], ['Supply', 'its own 5 V']], arduino: [['Motor loop', '50 Hz'], ['Stops after', '0.3 s without commands'], ['Link to the Pi', 'USB serial, 115,200 baud']],
+  steering: [['Servo', 'TowerPro MG946R, pin D9'], ['At the wheels', 'about 11° each way'], ['Turning circle', 'about 1.4 m']], driver: [['Speed', 'pins D5 and D6'], ['Enable', 'pins D7 and D8']], motor: [['Encoder', '2,340 counts a wheel turn'], ['Signal', 'channel A on pin D2']],
+  battery: [['Pack', '4 Li-ion cells in series'], ['Rating', '14.8 V, 2,800 mAh']], chassis: [['Plates', '3, laser cut'], ['Wheelbase', '14 cm']], wheels: [['Across', '7 cm'], ['Robot width', '28 cm'], ['Front bearings', '2 × KFL08, 8 mm bore']],
+};
+// What each part is joined to, and how.
+const JOINS = [['lidar', 'pi', 'USB'], ['camera', 'pi', 'USB'], ['pi', 'arduino', 'USB'], ['arduino', 'steering', 'servo angle'], ['arduino', 'driver', 'speed signals'], ['driver', 'motor', 'power'], ['motor', 'arduino', 'encoder counts'], ['battery', 'driver', 'power'], ['battery', 'steering', 'power, stepped down'], ['motor', 'wheels', 'turns the rear axle'], ['steering', 'wheels', 'turns the front pair'], ['chassis', 'lidar', 'carries it'], ['chassis', 'motor', 'clamps it']];
+export const joined = (id) => JOINS.filter(([a, b]) => a === id || b === id).map(([a, b, how]) => [a === id ? b : a, how]);
 const NS = 'http://www.w3.org/2000/svg';
 
 export class Inspect {
@@ -40,23 +50,25 @@ export class Inspect {
   look(view) { this.view = view; this.write(); this.stage.dirty = true; }
   write() { const i = { parts: 0, signals: 1, senses: 2 }[this.view]; for (const { id, s } of this.labels) s.textContent = SAYS[id][i] || (i ? '' : ''); }
   // Which names are up. In the order the robot starts: sensors, computer, controller, then the things that move.
-  wanted(id) { const order = ['battery', 'lidar', 'camera', 'pi', 'arduino', 'driver', 'motor', 'steering', 'chassis', 'wheels'], i = order.indexOf(id); if (this.ex.selected) return id === this.ex.selected; if (this.mode === 'apart') return this.ex.apart > 0.08 + this.ex.rover.order.indexOf(id) * 0.075; if (this.view === 'signals' && i > 7) return false; if (this.view === 'senses' && i !== 1 && i !== 2) return false; return this.t > 0.7 + i * 0.22; }
+  wanted(id) { const one = this.only?.(); if (one && !this.ex.selected) return id === one; const order = ['battery', 'pi', 'arduino', 'lidar', 'camera', 'driver', 'motor', 'steering', 'chassis', 'wheels'], i = order.indexOf(id); if (this.ex.selected) return id === this.ex.selected; if (this.mode === 'apart') return this.ex.apart > 0.08 + this.ex.rover.order.indexOf(id) * 0.075; if (this.view === 'signals' && i > 7) return false; if (this.view === 'senses' && id !== 'lidar' && id !== 'camera') return false; return true; }
 
   update(dt) {
-    if (!this.mode) return false; this.t += dt; const { rover } = this.ex, sig = this.view === 'signals', sen = this.view === 'senses' && this.mode === 'awake', k = still ? 1 : 1 - Math.exp(-dt * 5); let busy = this.t < 4;
+    if (!this.mode) return false; this.t += dt; const { rover } = this.ex, sig = this.view === 'signals' || (!!this.ex.selected && !this.ex.alone), sen = this.view === 'senses' && this.mode === 'awake', k = still ? 1 : 1 - Math.exp(-dt * 5); let busy = this.t < 4;
     this.wires.visible = sig || this.tubes.some((q) => q.u.k.value > 0.02);
     if (this.wires.visible) {
       const inv = rover.root.matrixWorld.clone().invert(), key = `${this.ex.apart.toFixed(3)}`; const shape = key !== this.shape; this.shape = key;
       for (const { a, b, u, m } of this.tubes) { if (shape) { const p = rover.anchors[a].getWorldPosition(V()).applyMatrix4(inv), q = rover.anchors[b].getWorldPosition(V()).applyMatrix4(inv), mid = p.clone().lerp(q, 0.5); mid.y = Math.max(p.y, q.y) + 0.22 + p.distanceTo(q) * 0.16; mid.z += (b === 'arduino' && a === 'motor' ? 0.4 : 0); m.geometry.dispose(); m.geometry = new THREE.TubeGeometry(new THREE.QuadraticBezierCurve3(p, mid, q), 28, 0.018, 6); }
-        const s = this.ex.selected, want = sig ? (!s || s === a || s === b ? 1 : 0.06) : 0; u.k.value += (want - u.k.value) * k; if (!still) u.t.value += dt * 1.1; else u.t.value = 0.35; } busy = true;
+        const s = this.ex.selected, want = sig ? (!s || s === a || s === b ? 1 : this.view === 'signals' ? 0.06 : 0) : 0; u.k.value += (want - u.k.value) * k; if (!still) u.t.value += dt * 1.1; else u.t.value = 0.35; } busy = true;
     }
     const w = this.wedge.material.uniforms.k; w.value += ((sen ? 1 : 0) - w.value) * k; this.wedge.visible = w.value > 0.01; if (Math.abs((sen ? 1 : 0) - w.value) > 0.01) busy = true;
-    this.axes.visible = this.ex.apart > 0.03 && this.mode === 'apart'; if (this.axes.visible && this.last !== this.ex.apart) { this.last = this.ex.apart; const p = this.axes.geometry.attributes.position; let n = 0; for (const h of this.homes) { const e = h.now(v); if (e.lengthSq() < 1e-4) continue; p.setXYZ(n++, h.at.x, h.at.y, h.at.z); p.setXYZ(n++, h.at.x + e.x, h.at.y + e.y, h.at.z + e.z); } this.axes.geometry.setDrawRange(0, n); p.needsUpdate = true; this.axes.computeLineDistances(); }
+    this.axes.visible = this.ex.apart > 0.03 && this.mode === 'apart' && !this.ex.alone; if (this.axes.visible && this.last !== this.ex.apart) { this.last = this.ex.apart; const p = this.axes.geometry.attributes.position; let n = 0; for (const h of this.homes) { const e = h.now(v); if (e.lengthSq() < 1e-4) continue; p.setXYZ(n++, h.at.x, h.at.y, h.at.z); p.setXYZ(n++, h.at.x + e.x, h.at.y + e.y, h.at.z + e.z); } this.axes.geometry.setDrawRange(0, n); p.needsUpdate = true; this.axes.computeLineDistances(); }
     return busy;
   }
+  // Where the panel begins. Measured again only when the window changes.
+  edge(W) { if (this.seenAt !== W || !this.left) { const p = document.querySelector('#world-panel'); this.left = p && !p.hidden ? p.offsetLeft - 14 : 0; this.seenAt = W; } return this.left || W - 384; }
   // Puts the names in two columns beside the robot, each level with its part, and draws the lines.
   place() {
-    if (!this.mode) return; const { stage: s, ex } = this, W = s.host.clientWidth, H = s.host.clientHeight, wide = W > 900, right = wide ? W - 384 : W - 6, floor = wide ? H - 24 : H * 0.62, top = wide ? 84 : 64; s.camera.updateMatrixWorld();
+    if (!this.mode) return; const { stage: s, ex } = this, W = s.host.clientWidth, H = s.host.clientHeight, wide = W > 900, right = wide ? this.edge(W) : W - 6, floor = wide ? H - 24 : H * 0.62, top = wide ? 84 : 64; s.camera.updateMatrixWorld();
     const box = [1e9, -1e9], seen = this.labels.map((l) => { ex.rover.anchors[l.id].getWorldPosition(v).project(s.camera); const x = ((v.x + 1) / 2) * W, y = ((1 - v.y) / 2) * H; l.up = this.wanted(l.id) && !ex.hidden.has(l.id); if (l.up) { box[0] = Math.min(box[0], x); box[1] = Math.max(box[1], x); } return [l, x, y]; });
     for (const h of ex.rover.hubs) { h.getWorldPosition(v).project(s.camera); const x = ((v.x + 1) / 2) * W; box[0] = Math.min(box[0], x); box[1] = Math.max(box[1], x); }
     const mid = (box[0] + box[1]) / 2, one = ex.selected, left = seen.filter(([l, x]) => l.up && x < mid), rest = seen.filter(([l, x]) => l.up && x >= mid);

@@ -2,6 +2,7 @@
 // Boards, LiDAR, camera, motor and battery are stand-ins sized from photos and the README.
 // 1 unit = 10 cm, x forward, y up, z to the robot's right, origin under the rear axle.
 import * as THREE from 'three';
+import { pull } from '../lib/progress.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
@@ -9,7 +10,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 let cad;
 export function loadCad(url) {
-  cad ??= new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(url).then((g) => {
+  cad ??= pull(url).then((u) => new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(u)).then((g) => {
     const parts = {};
     g.scene.traverse((o) => { if (o.isMesh) { let n = o; while (n && !n.name) n = n.parent; o.updateWorldMatrix(true, false); parts[o.name || n.name] = { geometry: o.geometry, matrix: o.matrixWorld.clone() }; } });
     return parts;

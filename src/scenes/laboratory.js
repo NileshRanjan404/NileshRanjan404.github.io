@@ -25,6 +25,19 @@ export const PLACES = {
 };
 const HEAD = (240 * Math.PI) / 180;                         // the robot looks towards the text
 
+// The start-up, in the order the signals travel: power, computers, sensors, then the things that move. Seconds after waking.
+// Every step also switches on a part of the hall: a light circuit and how bright, the screens, or the beam.
+export const BOOT = [
+  { id: 'battery', at: 0.9, on: [[0, 0.7]], say: 'Battery on.' },
+  { id: 'pi', at: 1.6, on: ['power', [4, 0.6]], say: 'The Raspberry Pi is up. It finds, tracks and plans.' },
+  { id: 'arduino', at: 2.3, on: [[5, 0.6]], say: 'The Arduino is listening. It runs the servo and the motor.' },
+  { id: 'lidar', at: 3, on: ['beam'], say: 'The LiDAR spins up and draws the room.' },
+  { id: 'camera', at: 4.2, on: [[3, 0.8]], say: 'The camera is open. It sees 38° ahead.' },
+  { id: 'driver', at: 5, on: [[1, 0.65]], say: 'Motor driver enabled. The stand lifts the wheels off the floor.' },
+  { id: 'motor', at: 6, on: [[2, 0.75]], say: 'The motor turns the rear wheels, and its encoder counts along.', shot: [[-5.2, 1.8, 3.9], [0.1, 0.9, 0]] },
+  { id: 'steering', at: 8.2, on: [], say: 'The servo swings the front wheels: 11° left, 11° right.', shot: [[5.6, 1.5, 2.1], [1.3, 0.9, 0]] },
+];
+export const READY = 10.6, STAND = 0.46;
 // Preset angles for the pulled-apart robot, as directions from its middle.
 export const VIEWS = { corner: [5.2, 2.9, 9.6], side: [10.2, 0.4, 5.6], front: [-5.8, 0.5, 9.9], above: [2.4, 10.6, 3.6] };
 
@@ -49,6 +62,10 @@ export async function laboratory(explorer, base, version, { small, onPlace, onIn
   // What the lights and the beam should be doing, and what they are doing now.
   const want = { level: [1, 1, 1, 1, 1, 1], dots: 0, line: 0.4, ring: 1, power: 1, sector: 0, aim: 0, led: 1 };
   let lift = 0;
+  // The stand the robot runs its wheels on: a plate on a piston that comes up through the turntable.
+  const steel = new THREE.MeshStandardMaterial({ color: '#8d97a5', roughness: 0.32, metalness: 1 }), dark = new THREE.MeshStandardMaterial({ color: '#20252e', roughness: 0.55, metalness: 0.6 }), stand = new THREE.Group();
+  const piece = (g, m, y) => { const o = new THREE.Mesh(g, m); o.position.y = y; o.castShadow = o.receiveShadow = true; stand.add(o); return o; }; piece(new THREE.BoxGeometry(0.95, 0.05, 0.5), dark, 0.1); piece(new THREE.CylinderGeometry(0.11, 0.11, 1, 28).translate(0, -0.5, 0), steel, 0.08); piece(new THREE.CylinderGeometry(0.19, 0.22, 0.05, 28), dark, -STAND + 0.03).name = 'foot';
+  stand.visible = false; table.add(stand); table.updateWorldMatrix(true, true); const under = new THREE.Box3().setFromObject(rover.groups.chassis).min.y - table.position.y;
   const now = { level: [0, 0, 0, 0, 0, 0], dots: 0, line: 0, ring: 0, power: 0, sector: 0, aim: 0, led: 0, phase: -2.4, swept: 0, spin: 0.55 };
   Object.assign(lab, { want, now });
 
@@ -117,12 +134,26 @@ export async function laboratory(explorer, base, version, { small, onPlace, onIn
   lab.see = (angle) => { lab.angle = angle; lab.fit(); };
   // ---- waking the robot: the lamps go down, the scanner spins up, and every part reports in turn
   lab.wake = (on, quiet = false) => {
-    if (lab.intro !== null) lab.finish(); if (on === !!lab.awake) return; if (lab.apart && on) lab.workshop(false); if (lab.place) lab.leave(); lab.awake = on; lab.woke = 0; stage.dirty = true; explorer.asleep = !on && !lab.apart;
-    if (on) { stage.touched = true; lab.closer(); lab.senses(false); sound.play('use'); } else { rest(); now.spin = 0.55; explorer.select(null, false); if (!quiet) { stage.touched = false; stage.goHome(); } }
+    if (lab.intro !== null) lab.finish(); if (on === !!lab.awake) return; if (lab.apart && on) lab.workshop(false); if (lab.place) lab.leave(); lab.awake = on; lab.woke = 0; lab.booting = on && !still; lab.step = -1; stage.dirty = true; explorer.asleep = !on && !lab.apart;
+    if (on) { stage.touched = true; lab.hands = false; lab.closer(); lab.senses(false, true); sound.play('use'); if (lab.booting) Object.assign(want, { level: [0.03, 0, 0, 0, 0, 0], dots: 0, line: 0, ring: 0.05, power: 0, led: 0.1 }); } else { rest(); want.led = 1; now.spin = 0.55; now.spin = 0.55; explorer.select(null, false); if (!quiet) { stage.touched = false; stage.goHome(); } }
   };
+  // One step of the start-up after another. Each part of the hall comes on with a relay click, like the opening.
+  const boot = (dt) => {
+    if (!lab.booting) return; const t = lab.woke;
+    BOOT.forEach((s, i) => {
+      if (t < s.at) return; if (lab.step < i) { lab.step = i; sound.play('relay'); sound.play({ lidar: 'scan', steering: 'servo', driver: 'lift' }[s.id] ?? 'part'); want.led = 1; if (s.shot && !lab.hands) { const k = stage.host.clientWidth < 700 ? 1.3 : 1, [p, q] = s.shot.map((c) => { const w = V(...c).applyAxisAngle(V(0, 1, 0), HEAD); return w; }); stage.look(p.sub(q).multiplyScalar(k).add(q), q, 1.5); } lab.onStep?.(); }
+      for (const o of s.on) if (o === 'power') now.power = want.power = 0.8 * relay(t - s.at); else if (o === 'beam') { const e = ease((t - s.at) / 0.4) * (1 - ease((t - s.at - 1.3) / 1.2) * 0.8); want.dots = 0.8 * e; want.line = 0.8; } else now.level[o[0]] = want.level[o[0]] = o[1] * relay(t - s.at);
+      if (i === 0) now.ring = want.ring = 1.3 * relay(t - s.at);
+    });
+    if (t >= READY) lab.ready(); void dt;
+  };
+  lab.ready = () => { if (!lab.booting) return; const skipped = lab.woke < READY; lab.booting = false; lab.woke = Math.max(lab.woke, READY); lab.step = BOOT.length; want.led = 1; lab.senses(false, true); sound.play('yes'); if (!lab.hands) lab.closer(); void skipped; lab.onStep?.(); stage.dirty = true; };
+  stage.controls.addEventListener('start', () => { lab.hands = true; });
+  // How fast the wheels turn on the stand: up to the robot's top speed, once with the wheels straight and once while steering.
+  lab.drive = () => { if (!lab.awake || still) return 0; const t = lab.woke, a = BOOT[6].at; return 3.83 * ease((t - a - 0.2) / 0.8) * (1 - ease((t - READY + 0.7) / 1.4)); };
   lab.closer = () => { const { clientWidth: w, clientHeight: h } = stage.host, a = (w > 900 ? w - 372 : w) / h, k = w < 700 ? 1.85 : Math.max(1, 1.3 / a); lab.flat = true; stage.look(V(-5.2, 2.3, 5.4).multiplyScalar(k).add(V(0, 0.9, 0)), V(0, 0.95, 0), 1.6); };
   // What the sensors take in: the hall goes dark except for what the scanner reaches.
-  lab.senses = (on) => { lab.sensing = on; Object.assign(want, on ? { level: [0.16, 0.03, 0.03, 0.06, 0.04, 0.04], dots: 1, line: 1, ring: 0.5, power: 0.15, sector: 0 } : { level: [0.85, 0.2, 0.14, 0.3, 0.18, 0.18], dots: 0.16, line: 0.7, ring: 1.3, power: 0.45, sector: 0 }); if (on) sound.play('scan'); stage.dirty = true; };
+  lab.senses = (on, own) => { if (!own) lab.ready(); lab.sensing = on; Object.assign(want, on ? { level: [0.16, 0.03, 0.03, 0.06, 0.04, 0.04], dots: 1, line: 1, ring: 0.5, power: 0.15, sector: 0 } : { level: [0.9, 0.34, 0.3, 0.42, 0.32, 0.32], dots: 0.12, line: 0.7, ring: 1.3, power: 0.7, sector: 0 }); if (on) sound.play('scan'); stage.dirty = true; };
 
   // ---- leaving: the door slides open, or the beam fills the picture
   const flood = film.last.uniforms.flood; let out = null;
@@ -142,12 +173,12 @@ export async function laboratory(explorer, base, version, { small, onPlace, onIn
 
   lab.update = (dt) => {
     hall.clock.value += dt; const gone = leaving(dt);
-    const up = lab.apart ? 0.85 : 0; if (Math.abs(up - lift) > 0.002) { lift += (up - lift) * (still ? 1 : 1 - Math.exp(-dt * 3.2)); table.position.y = 0.02 + lift; shade.scale.setScalar(1 + lift * 0.35); stage.dirty = true; }
+    const jack = !!lab.awake && !lab.apart && (still || lab.woke > BOOT[5].at + 0.25), up = lab.apart ? 0.85 : jack ? STAND : 0; if (Math.abs(up - lift) > 0.002) { lift += (up - lift) * (still ? 1 : 1 - Math.exp(-dt * 3.2)); table.position.y = 0.02 + lift; shade.scale.setScalar(1 + lift * 0.35); stand.position.y = under - 0.125; stand.children[2].position.y = -table.position.y - stand.position.y + 0.04; stand.visible = !lab.apart && lift > 0.01; stage.dirty = true; }
     if (lab.cut > 0) { lab.cut -= dt; now.phase += dt * 5; if (lab.cut <= 0) { want.dots = 0; want.line = 0.5; } }
     lab.time += dt; const busy = things.update(dt, lab.time);
     const pan = lab.panTo?.(stage.host.clientWidth, stage.host.clientHeight) ?? lab.pan; if (Math.abs(pan[0] - lab.pan[0]) + Math.abs(pan[1] - lab.pan[1]) > 0.5) { const q = still ? 1 : 1 - Math.exp(-dt * 3); lab.pan = lab.pan.map((v, i) => v + (pan[i] - v) * q); stage.onResize(stage.host.clientWidth, stage.host.clientHeight); stage.camera.updateProjectionMatrix(); stage.dirty = true; }
     if (!lab.place && !stage.tween && !out && !lab.walk?.active) stage.controls.maxDistance = lab.apart || lab.awake ? (stage.host.clientWidth < 700 ? 40 : 22) : 11.5; if (!stage.tween) lab.flat = !!(lab.awake || lab.apart);
-    if (lab.awake) { lab.woke += dt; now.spin += ((lab.sensing ? 1.9 : 6.5) - now.spin) * (1 - Math.exp(-dt * 1.6)); }
+    if (lab.awake) { lab.woke += dt; boot(dt); now.spin += ((lab.sensing ? 1.9 : 6.5) - now.spin) * (1 - Math.exp(-dt * 1.6)); }
     if (lab.intro !== null) { direct(dt); apply(); return true; }
     if (lab.place) {
       const gap = (((want.aim + 0.35 * Math.sin((now.hold += dt) * 1.3) - now.phase + Math.PI) % TURN) + TURN) % TURN - Math.PI; now.phase += gap * (1 - Math.exp(-dt * 4)); if (now.hold > 1.9) { want.dots = 0; want.line = 0.35; }

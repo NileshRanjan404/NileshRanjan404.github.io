@@ -68,6 +68,7 @@ export class Cloud {
 
 // All the candidate curves as flat ribbons in one mesh.
 const N = 26, COLOURS = { free: new THREE.Color('#7f9cc9'), rejected: new THREE.Color('#ee5a47'), best: new THREE.Color('#ffd43b') };
+const MARK = new THREE.Color(1.5, 1.7, 2);
 export class Curves {
   constructor(scene, count = 18) {
     this.count = count;
@@ -85,14 +86,14 @@ export class Curves {
     if (!this.mesh.visible) return;
     const { position, color } = this.geometry.attributes;
     plan.arcs.forEach((arc, a) => {
-      const see = view?.(arc, a), best = a === plan.best && (!see || see.best), known = !see || see.verdict, c = best ? COLOURS.best : arc.rejected && known ? COLOURS.rejected : COLOURS.free;
+      const see = view?.(arc, a), best = a === plan.best && (!see || see.best), known = !see || see.verdict, mark = see?.mark, c = mark ? MARK : best ? COLOURS.best : arc.rejected && known ? COLOURS.rejected : COLOURS.free;
       // rejected curves are drawn a little past the point where they hit something
-      const length = (arc.rejected ? (known ? Math.min(arc.length, arc.free + 0.32) : arc.length) : arc.free) * (see ? see.grow : 1), dim = see && see.grow < 0.01 ? 0 : 1, w = best ? 0.013 : 0.0045, h = best ? 0.05 : 0.03;
+      const length = (arc.rejected ? (known ? Math.min(arc.length, arc.free + 0.32) : arc.length) : arc.free) * (see ? see.grow : 1), dim = see && see.grow < 0.01 ? 0 : 1, w = mark ? 0.016 : best ? 0.013 : 0.0045, h = mark ? 0.07 : best ? 0.05 : 0.03;
       for (let i = 0; i < N; i++) {
         const [x, y, th] = arcPose(0.205 + (Math.max(length, 0.05) * i) / (N - 1), arc.steer), o = (a * N + i) * 2, fade = 1 - (i / (N - 1)) * 0.55;
         for (const s of [0, 1]) {
           const k = s ? w : -w, [wx, wy] = car.toWorld(x - Math.sin(th) * k, y + Math.cos(th) * k);
-          position.setXYZ(o + s, wx * S, h, -wy * S); color.setXYZW(o + s, c.r, c.g, c.b, (best ? 1 : arc.rejected ? 0.75 : 0.6) * fade * dim);
+          position.setXYZ(o + s, wx * S, h, -wy * S); color.setXYZW(o + s, c.r, c.g, c.b, (best || mark ? 1 : arc.rejected ? 0.75 : 0.6) * fade * dim);
         }
       }
     });

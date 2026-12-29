@@ -7,7 +7,8 @@ import { AvoidSim } from '../sim/avoid.js';
 import { FollowSim } from '../sim/follow.js';
 import { Car, Room } from '../sim/world.js';
 import { findBall } from '../sim/vision.js';
-import { explain, scores } from '../sim/explain.js';
+import { arcPose } from '../sim/planner.js';
+import { explain, scores, curve } from '../sim/explain.js';
 import { ROBOT } from '../sim/config.js';
 import { Cloud, Curves, place, ring } from '../scenes/room.js';
 import { Think, STAGES } from './think.js';
@@ -39,7 +40,7 @@ export function arena(F, cad) {
   const view = document.createElement('canvas'); view.width = VW; view.height = VH; view.setAttribute('role', 'img'); view.setAttribute('aria-label', "Picture from the robot's camera, with the detected ball circled"); const pic = view.getContext('2d'), mask = new Uint8Array(VW * VH);
   const W = { id: 'arena', group, land: lands.avoid, title: 'Test arena', view: { from: [-10, 41, 47], target: [0, 0, 1], wide: 2.05, min: 9, tall: [-74, 98, 1] }, mode: 'avoid', lights: false, playing: !still, sight: 0 };
   const DIM = { power: 1.7, hemi: 0.55, wall: 0.1 }; W.sky = { ...DIM };
-  let sim, rolled = 0, beam = 0, clock = 1, selected = null, following = false, keys = new Set();
+  const MARKER = {}, V3 = (...a) => new THREE.Vector3(...a); let sim, rolled = 0, beam = 0, clock = 1, selected = null, following = false, keys = new Set();
 
   // ---- drive it yourself
   class Drive {
@@ -59,14 +60,16 @@ export function arena(F, cad) {
   // ---- thinking out loud: a strip of six steps under the picture, each one a button
   const strip = document.createElement('div'); strip.className = 'think'; strip.hidden = true; strip.innerHTML = '<p aria-live="polite"></p><ol></ol>'; F.stage.host.append(strip);
   STAGES.forEach(([name], i) => { const li = document.createElement('li'), b = document.createElement('button'); b.type = 'button'; b.textContent = name; b.addEventListener('click', () => { if (!think.on) return; think.go(i); hold = true; steps(); F.stage.dirty = true; }); li.append(b); strip.querySelector('ol').append(li); });
-  let hold = false, was = -2; const steps = () => { const on = think.on; strip.hidden = !on; if (!on) { was = -2; return; } if (was === think.i) return; was = think.i; strip.querySelector('p').textContent = think.say(); [...strip.querySelectorAll('button')].forEach((b, i) => { b.className = i < was ? 'past' : i === was ? 'now' : ''; b.style.setProperty('--secs', `${STAGES[i][1]}s`); if (i === was) b.setAttribute('aria-current', 'step'); else b.removeAttribute('aria-current'); }); };
-  W.think = (on) => { if (on) { W.playing = true; hold = false; think.start(sim); if (W.look === 'wide') W.eye('near'); } else { think.stop(); if (W.look === 'near') W.eye('wide'); } steps(); W.changed?.(); };
+  let hold = false, was = -2; const steps = () => { const on = think.on; strip.hidden = !on; if (!on) { was = -2; return; } if (was === think.i) return; was = think.i; strip.querySelector('p').textContent = think.say(); if (think.i < 2) W.curve = null; W.changed?.(); [...strip.querySelectorAll('button')].forEach((b, i) => { b.className = i < was ? 'past' : i === was ? 'now' : ''; b.style.setProperty('--secs', `${STAGES[i][1]}s`); if (i === was) b.setAttribute('aria-current', 'step'); else b.removeAttribute('aria-current'); }); };
+  // Looking at one curve stops the clock, so that its numbers hold still.
+  W.inspect = (n) => { W.curve = n == null ? null : (n + 18) % 18; if (n != null) { if (think.on) hold = true; else W.playing = false; sound.play('tick'); } F.stage.dirty = true; W.changed?.(); };
+  W.think = (on) => { W.curve = null; if (on) { W.playing = true; hold = false; think.start(sim); if (W.look === 'wide') W.eye('near'); } else { think.stop(); if (W.look === 'near') W.eye('wide'); } steps(); W.changed?.(); };
   // ---- camera: the whole arena, just behind the robot, or straight down
   W.eye = (look) => { W.look = look; const s = F.stage; if (look === 'follow') { W.chase(true); return; } following = false; s.chase = null; if (look === 'wide') { F.home(); W.changed?.(); return; } const w = s.host.clientWidth, narrow = w < 700; s.touched = true;
-    if (look === 'above') s.look(new THREE.Vector3(narrow ? 0 : 11, narrow ? 122 : 84, narrow ? 14.5 : 0.5), new THREE.Vector3(narrow ? 0 : 11, 0, narrow ? 14 : 0), 1.1); else { const c = sim.car, t = at(), a = Math.atan2(sim.target[1] - c.y, sim.target[0] - c.x), k = narrow ? 1.5 : 1; t.x += Math.cos(a) * 2.5; t.z -= Math.sin(a) * 2.5; s.look(new THREE.Vector3(t.x - Math.cos(a - 0.5) * 17 * k, 15 * k, t.z + Math.sin(a - 0.5) * 17 * k), t, 1.2); } W.changed?.(); };
+    if (look === 'above') s.look(new THREE.Vector3(narrow ? 0 : 11, narrow ? 122 : 84, narrow ? 14.5 : 0.5), new THREE.Vector3(narrow ? 0 : 11, 0, narrow ? 14 : 0), 1.1); else { const c = sim.car, t = at(), a = Math.atan2(sim.target[1] - c.y, sim.target[0] - c.x), k = narrow ? 1.5 : 1; t.x += Math.cos(a) * 4; t.z -= Math.sin(a) * 4; s.look(new THREE.Vector3(t.x - Math.cos(a - 0.5) * 20 * k, 19 * k, t.z + Math.sin(a - 0.5) * 20 * k), t, 1.2); } W.changed?.(); };
   const lit = () => { W.sky = W.lights ? {} : { ...DIM }; if (F.world === W && !F.move) F.light(W.sky); };
   W.set = (mode) => {
-    think.stop(); steps(); W.look = 'wide'; W.mode = mode; selected = null; rolled = 0; clock = 1; F.stage.chase = null; following = false; keys.clear();
+    think.stop(); steps(); W.curve = null; W.look = 'wide'; W.mode = mode; selected = null; rolled = 0; clock = 1; F.stage.chase = null; following = false; keys.clear();
     sim = W.sim = mode === 'avoid' ? new AvoidSim() : mode === 'ball' ? new FollowSim() : new Drive(); if (mode === 'ball') sim.room = new Room(3.6, 2.5);
     for (const [, m] of meshes) group.remove(m); meshes.clear();
     ball.visible = halo.visible = mode === 'ball'; guess.visible = false; goal.visible = mode !== 'ball'; W.land = lands[mode]; W.eyeOn = mode === 'ball';
@@ -105,9 +108,9 @@ export function arena(F, cad) {
     place(rover.root, car.x, car.y, car.yaw); rover.pose(car.steer, rolled); sync(dt);
     const [ox, oy] = car.toWorld(ROBOT.laserX, 0); for (let i = 0; i < 360; i++) ranges[i] = sim.room.ray(ox, oy, (i * Math.PI) / 180)[0] * 10;
     const facing = (((car.yaw + beam) % TURN) + TURN) % TURN; F.blocks.see(ox * 10, 1.4, -oy * 10, ranges, facing); const s = W.lights ? 0 : 1; W.sight += (s - W.sight) * (still ? 1 : 1 - Math.exp(-dt * 5)); u.sight.value = W.sight;
-    cloud.set(car, sim.scan); if (think.on) cloud.upTo(think.sweep); cloud.turn(car, beam, F.stage.h * 0.3); if (sim.plan) curves.set(car, sim.plan, think.on ? (a, n) => think.view(a, n) : null); else curves.mesh.visible = false; sound.drive(run ? car.v / 0.8 : 0);
-    const seen = new Set(sim.scan.hits); sim.room.boxes.forEach((b, i) => { const m = meshes.get(b); if (m) lightBox(m, seen.has(i) && (!think.on || think.i > 0), dt); });
-    pick.visible = !!selected && W.mode === 'avoid' && !think.on; if (selected) place(pick, selected.x, selected.y);
+    cloud.set(car, sim.scan); if (think.on) cloud.upTo(think.sweep); cloud.turn(car, beam, F.stage.h * 0.3); if (sim.plan) curves.set(car, sim.plan, think.on ? (a, n) => ({ ...think.view(a, n), mark: n === W.curve }) : W.curve != null && W.mode === 'avoid' ? (a, n) => ({ grow: 1, verdict: true, best: true, mark: n === W.curve }) : null); else curves.mesh.visible = false; sound.drive(run ? car.v / 0.8 : 0);
+    const seen = new Set(sim.scan.hits); sim.room.boxes.forEach((b, i) => { const m = meshes.get(b); if (m) lightBox(m, seen.has(i) && (!think.on || think.i > 0 || think.sweep > 0.6), dt); });
+    pick.visible = !!selected && W.mode === 'avoid' && !think.on; if (selected) place(pick, ...(selected === MARKER ? sim.target : [selected.x, selected.y]));
     if (W.mode === 'avoid') place(goal, ...sim.target); if (W.mode === 'drive') { place(goal, ...sim.goal); goal.userData.u.k.value = 1 + sim.won * 2; }
     if (W.mode === 'ball') { place(ball, ...sim.ball, 0, 0.35); place(halo, ...sim.ball); const g = sim.tracker.x && sim.tracker.age(sim.t) < 5 ? sim.tracker.position(sim.t) : null; guess.visible = !!g; if (g) place(guess, ...g, 0, 0.05); W.error = g && Math.hypot(g[0] - sim.ball[0], g[1] - sim.ball[1]) * 100; clock += dt; }
     return W.playing || W.mode !== 'avoid' || Math.abs(car.v) > 0.001;
@@ -122,50 +125,53 @@ export function arena(F, cad) {
   };
 
   // ---- hands
-  const replan = () => { sim.think(); if (think.on) { think.go(think.i > 1 ? 1 : think.i); was = -2; steps(); } };
+  const replan = () => { W.curve = null; sim.think(); if (think.on) { think.go(Math.min(think.i, 1)); was = -2; steps(); } };
   W.grab = (ray) => {
-    if (W.mode === 'avoid') { const h = ray.intersectObjects([...meshes.values()])[0]; if (!h) return null; const [b, m] = [...meshes].find(([, o]) => o === h.object); return { b, at: m.position.clone().setY(0) }; }
+    if (W.mode === 'avoid') { const t = V3(sim.target[0] * 10, 0, -sim.target[1] * 10); if (ray.ray.distanceSqToSegment(t, V3(t.x, 4, t.z)) < 0.9) return { goal: true, at: t }; const h = ray.intersectObjects([...meshes.values()])[0]; if (!h) return null; const [b, m] = [...meshes].find(([, o]) => o === h.object); return { b, at: m.position.clone().setY(0) }; }
     if (W.mode === 'ball') { const p = ray.ray.distanceToPoint(ball.position); return p < 1.8 ? { ball: true, at: ball.position.clone().setY(0) } : null; }
     return null;
   };
-  W.drag = (h, p) => { if (h.ball) sim.moveBall(p.x / 10, -p.z / 10); else { selected = h.b; if (sim.place(h.b, p.x / 10, -p.z / 10)) replan(); } };
+  W.drag = (h, p) => { if (h.ball) sim.moveBall(p.x / 10, -p.z / 10); else if (h.goal) { if (sim.aim(p.x / 10, -p.z / 10)) replan(); } else { selected = h.b; if (sim.place(h.b, p.x / 10, -p.z / 10)) replan(); } };
   // A box on the straight line between the robot and the ball.
   W.block = () => { const { car, ball: b, room } = sim, d = Math.hypot(b[0] - car.x, b[1] - car.y), k = Math.max(0.5, Math.min(0.75, d * 0.55)) / Math.max(d, 0.01); if (room.boxes.length < 6 && d > 0.75) { const x = car.x + (b[0] - car.x) * k, y = car.y + (b[1] - car.y) * k; if (room.boxes.every((q) => Math.hypot(q.x - x, q.y - y) > 0.4)) room.boxes.push({ x, y, yaw: 0, hx: 0.16, hy: 0.16 }); } W.changed?.(); };
-  W.drop = (h) => { if (h.b) selected = h.b; W.changed?.(); };
-  W.tap = (p) => { const x = p.x / 10, y = -p.z / 10; if (W.mode === 'ball') sim.moveBall(x, y); if (W.mode === 'avoid' && Math.abs(x) < 3.2 && Math.abs(y) < 2.1) { const b = sim.addBox(x, y, 0); if (b) { selected = b; replan(); } } W.changed?.(); };
+  W.drop = (h) => { if (h.b) selected = h.b; else if (h.goal) { selected = MARKER; sound.play('yes'); } W.changed?.(); };
+  W.tap = (p) => { const x = p.x / 10, y = -p.z / 10; if (W.mode === 'ball') sim.moveBall(x, y); if (W.mode === 'avoid' && (think.on ? think.i > 0 : !W.playing)) { const n = W.near(x, y); if (n != null) { W.inspect(n); return; } } if (W.mode === 'avoid' && Math.abs(x) < 3.2 && Math.abs(y) < 2.1) { const b = sim.addBox(x, y, 0); if (b) { selected = b; replan(); } } W.changed?.(); };
+  // The curve under a finger, if there is one within 7 cm.
+  W.near = (x, y) => { let best = 0.07, n = null; sim.plan.arcs.forEach((a, i) => { for (let s = 0.05; s <= a.length; s += 0.03) { const [px, py] = arcPose(0.205 + s, a.steer), [wx, wy] = sim.car.toWorld(px, py), d = Math.hypot(wx - x, wy - y); if (d < best) { best = d; n = i; } } }); return n; };
+  W.moveTarget = () => { const all = [[2.4, 1.3], [-2.4, 1.3], [-2.4, -1.3], [2.4, -1.3], [0, 1.4], [0, -1.4], [0.2, 0.1]].filter(([x, y]) => Math.hypot(x - sim.car.x, y - sim.car.y) > 1.2 && Math.hypot(x - sim.target[0], y - sim.target[1]) > 0.9); for (const [x, y] of all.sort(() => Math.random() - 0.5)) if (sim.aim(x, y)) break; selected = MARKER; replan(); W.changed?.(); };
   const KEYS = { ArrowUp: 'up', w: 'up', W: 'up', ArrowDown: 'down', s: 'down', S: 'down', ArrowLeft: 'left', a: 'left', A: 'left', ArrowRight: 'right', d: 'right', D: 'right' };
   W.press = (k, on) => { if (on) keys.add(k); else keys.delete(k); F.stage.dirty = true; };
   W.key = (key, on, e) => {
     const k = KEYS[key]; if (W.mode === 'drive') { if (k) W.press(k, on); return !!k; } if (!on || (e.target !== F.stage.canvas && !key.startsWith('Arrow'))) return false;
     const d = { left: [-0.1, 0], right: [0.1, 0], up: [0, 0.1], down: [0, -0.1] }[key.startsWith('Arrow') ? k : ''];
     if (W.mode === 'ball') { if (d) sim.moveBall(sim.ball[0] + d[0], sim.ball[1] + d[1]); return !!d; }
-    const { boxes } = sim.room; if (d) { selected ??= boxes.at(-1); if (selected && sim.place(selected, selected.x + d[0], selected.y + d[1])) replan(); return true; }
-    if (key === 'n' || key === 'N') { selected = boxes[(boxes.indexOf(selected) + 1) % boxes.length] ?? null; return true; } if (key === 'Delete' || key === 'Backspace') { W.remove(); return true; } return false;
+    const { boxes } = sim.room; if (d && selected === MARKER) { if (sim.aim(sim.target[0] + d[0], sim.target[1] + d[1])) replan(); return true; } if (d) { selected ??= boxes.at(-1); if (selected && sim.place(selected, selected.x + d[0], selected.y + d[1])) replan(); return true; }
+    if (key === 'n' || key === 'N') { const all = [...boxes, MARKER]; selected = all[(all.indexOf(selected) + 1) % all.length]; return true; } if (key === 'Escape' && W.curve != null) { W.inspect(null); return true; } if (key === 'Delete' || key === 'Backspace') { W.remove(); return true; } return false;
   };
-  W.addBox = () => { const b = sim.addBoxAhead(); if (b) { selected = b; replan(); } W.changed?.(); }; W.remove = () => { const b = selected ?? sim.room.boxes.at(-1); if (b) { sim.removeBox(b); selected = null; } W.changed?.(); };
+  W.addBox = () => { const b = sim.addBoxAhead(); if (b) { selected = b; replan(); } W.changed?.(); }; W.remove = () => { const b = selected && selected !== MARKER ? selected : sim.room.boxes.at(-1); if (b) { sim.removeBox(b); selected = null; } W.changed?.(); };
   W.hop = () => { const [bx, by] = sim.ball, all = [[1.6, 0.9], [-1.7, 0.9], [1.5, -1.1], [-1.6, -1.1], [0.1, 0.2], [2.4, -0.1]].filter(([x, y]) => Math.hypot(x - bx, y - by) > 1.2 && Math.hypot(x - sim.car.x, y - sim.car.y) > 0.7); sim.moveBall(...all[Math.floor(Math.random() * all.length)]); };
 
   const angle = (d) => (Math.abs(d) < 0.3 ? 'straight' : `${Math.abs(d).toFixed(1)}° ${d > 0 ? 'left' : 'right'}`), speed = () => `${Math.abs(sim.car.v * 100).toFixed(0)} cm/s`;
   W.ui = () => ({
     kind: 'Browser simulation', href: '#ball-following-robot', code: 'https://github.com/NileshRanjan404/obstacle-avoidance-target-following',
-    hint: { avoid: 'Drag a block into its way, or click the floor to raise a new one.', ball: 'Drag the yellow ball and the robot follows it.', drive: 'Reach the column of light.' }[W.mode],
-    text: { avoid: 'The room is dark and only the robot’s LiDAR lights it up. Drag a block into its way, or click the floor to raise a new one.', ball: 'Drag the ball. The robot knows only what it finds in its camera picture, and it keeps guessing when the ball leaves the view.', drive: 'You see what the LiDAR sees. Reach the column of light without hitting a block. The arrow keys or W A S D drive.' }[W.mode],
+    hint: { avoid: 'Drag a block, or drag the column of light it is heading for.', ball: 'Drag the yellow ball and the robot follows it.', drive: 'Reach the column of light.' }[W.mode],
+    text: { avoid: 'The room is dark and only the robot’s LiDAR lights it up. Drag a block or the target, click the floor to raise a new block, or click a curve to see its numbers.', ball: 'Drag the ball. The robot knows only what it finds in its camera picture, and it keeps guessing when the ball leaves the view.', drive: 'You see what the LiDAR sees. Reach the column of light without hitting a block. The arrow keys or W A S D drive.' }[W.mode],
     rows: [
       { switch: 'What to do', value: W.mode, options: [['avoid', 'Block it'], ['ball', 'Lead it'], ['drive', 'Drive it']], on: (v) => W.set(v) },
-      W.mode === 'avoid' ? { buttons: [think.on ? ['Full speed', () => W.think(false), 'main'] : ['Watch it think', () => W.think(true), 'main'], ['Raise a block', W.addBox, '', sim?.room.boxes.length >= 8], ['Lower one', W.remove], ...(think.on ? [] : [[W.playing ? 'Pause' : 'Go on', () => { W.playing = !W.playing; W.changed(); }]]), ['Start over', () => { W.playing = true; W.set('avoid'); }]] } : null,
+      W.mode === 'avoid' ? { buttons: [...(think.on ? [['Next step', () => { if (think.i > 4) { think.start(sim); } else think.go(think.i + 1); hold = true; was = -2; steps(); F.stage.dirty = true; }, 'main'], ['Full speed', () => W.think(false)], ...(hold ? [['Play on', () => { hold = false; W.curve = null; W.changed(); }]] : [])] : [['Watch it think', () => W.think(true), 'main']]), ['Move the target', W.moveTarget], ['Raise a block', W.addBox, '', sim?.room.boxes.length >= 8], ['Lower one', W.remove], ...(think.on ? [] : [[W.playing ? 'Pause' : 'Go on', () => { W.playing = !W.playing; W.curve = null; W.changed(); }]]), ['Start over', () => { W.playing = true; W.set('avoid'); }]] } : null,
       { switch: 'Camera', value: following ? 'follow' : W.look, options: [['wide', 'Wide'], ['follow', 'Follow'], ['above', 'From above']], on: (v) => W.eye(v) },
       W.mode === 'ball' ? { figure: view, caption: W.mask ? 'The yellow pixels it keeps. The biggest round patch is the ball' : 'What the robot’s camera sees' } : null, W.mode === 'ball' ? { buttons: [['Move the ball', W.hop, 'main'], ['Drop a box in its way', W.block, '', sim?.room.boxes.length >= 6], ['Restart', () => W.set('ball')]] } : null,
       W.mode === 'drive' ? { pad: W.press } : null,
       { buttons: [[W.lights ? 'See like the robot' : 'Lights on', W.toggleLights], ...(W.mode === 'ball' ? [[W.mask ? 'Show the picture' : 'Show the yellow mask', () => { W.mask = !W.mask; W.changed(); }]] : []), ...(W.mode === 'drive' ? [['Restart', () => W.set('drive')]] : [])] },
       W.mode === 'ball' ? { pipe: () => { const m = sim.measured, g = sim.tracker.x && sim.tracker.age(sim.t) < 5; return [['Camera', true], ['Find yellow', !!m], ['Distance', !!m], ['Kalman filter', !!g], ['18 curves', sim.plan?.best >= 0], ['Steer', Math.abs(sim.car.v) > 0.02]]; } } : null,
-      W.mode === 'avoid' && !think.on ? { bars: () => { const v = scores(sim.plan); return sim.plan.arcs.map((a, i) => ({ v: v[i], steer: a.steer, best: i === sim.plan.best })).sort((a, b) => b.steer - a.steer); }, say: () => explain(sim.plan, sim.mode) } : null,
+      W.mode === 'avoid' && (!think.on || think.i > 1) ? { pickAt: W.curve, pick: W.inspect, bars: () => { const v = scores(sim.plan); return sim.plan.arcs.map((a, i) => ({ v: v[i], steer: a.steer, n: i, on: i === W.curve, best: i === sim.plan.best && (!think.on || think.i > 3) })).sort((a, b) => b.steer - a.steer); }, say: () => (W.curve != null ? curve(sim.plan, W.curve) : think.on && think.i < 4 ? '' : explain(sim.plan, sim.mode)) } : null,
     ],
     read: () => {
       if (!sim) return []; if (W.mode === 'drive') return [['Reached', String(sim.score)], ['Hits', String(sim.hits)], ['Speed', speed()], ['Steering', angle(sim.car.steer)]];
       if (W.mode === 'ball') return [['Mode', { FOLLOW: 'Following', MEMORY: 'Going by memory', ARRIVED: 'Arrived', WAIT_CLOSE: 'Waiting', SQUEEZE: 'Squeezing past', BLOCKED: 'Boxed in', SEARCH: 'Searching', STOPPED: 'Stopped' }[sim.mode]], ['Gap', Number.isFinite(sim.gap) ? `${Math.max(0, sim.gap * 100).toFixed(0)} cm` : '–'], ['Tracker error', W.error != null && W.error !== false ? `${W.error.toFixed(1)} cm` : '–'], ['Speed', speed()]];
       const { arcs, best } = sim.plan; return [['Mode', !W.playing ? 'Paused' : { DRIVE: 'Driving', SQUEEZE: 'Squeezing past', BLOCKED: 'Boxed in' }[sim.mode]], ['Curves with room', `${arcs.filter((a) => !a.rejected).length} of 18`], ['Steering', best < 0 ? 'stopped' : angle(arcs[best].steer)], ['Speed', speed()]];
     },
-    note: { avoid: 'The planner is my robot’s own code, rewritten in JavaScript. Not connected to the real robot.', ball: 'The picture is really rendered and searched for yellow, then tracked with the robot’s Kalman filter.', drive: 'Same turning circle as the real robot, at twice the pace. The real one has reverse switched off.' }[W.mode],
+    note: { avoid: 'This is a teaching version: my robot’s Python planner rewritten in JavaScript, with the same settings and the same 18 curves. It does not control the real robot.', ball: 'The picture is really rendered and searched for yellow, then tracked with the robot’s Kalman filter.', drive: 'Same turning circle as the real robot, at twice the pace. The real one has reverse switched off.' }[W.mode],
   });
   F.add(W); W.set('avoid'); crew(false); return W;
 }

@@ -10,6 +10,8 @@ Live at https://nileshranjan404.github.io/
 - `src/main.js`, `src/ui.js`: the dot background, project case studies and diagrams.
 - `src/lab.js`, `src/scenes/`, `src/lib/`, `src/models/`: the 3D scenes. All scenes share one renderer and pause when off screen.
 - `src/sim/`: the planner, ball tracker and room, with no graphics in them. The planner and tracker are ported from my [robot's code](https://github.com/NileshRanjan404/obstacle-avoidance-target-following) and use its settings. The rooms, boxes and sensor readings are simulated.
+- `src/places.js`: the title and text of every place that can be shared. `tools/pages.mjs` writes `see/<place>/` from it, small pages with their own preview picture from `assets/share/` that open the place.
+- `src/lib/progress.js`: downloads the lab's files and counts the real bytes for the loading line.
 - `tools/build_robot_model.py`: makes `assets/models/robot.glb` from the robot's CAD files. The plates, clamps, wheels, servo and steering come from the CAD. The electronics are simple stand-ins drawn in `src/models/rover.js`.
 - `src/scenes/hall.js`, `laboratory.js`, `screens.js`: the laboratory, its opening, the scan and the stations. The lab is imagined; the robot in it is built from its CAD files.
 - `tools/build_lab.py`, `tools/pack_lab.py`: model the laboratory in Blender, bake its lighting into `assets/lab/`, and shrink the result. Six lighting circuits share two pictures, so each one can be dimmed on its own.

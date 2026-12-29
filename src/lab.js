@@ -1,17 +1,18 @@
 // The 3D part of the page. Loaded after the page itself, and each scene is built only when it comes near the screen.
 import * as THREE from 'three';
 import { initRenderer, still, warm } from './lib/stage.js';
+import { onProgress } from './lib/progress.js';
 import { loadCad } from './models/rover.js';
 import { Explorer } from './scenes/explorer.js';
 import { AvoidScene } from './scenes/avoid.js';
 import { FollowScene } from './scenes/follow.js';
 import { Spots } from './lib/spots.js';
-import { laboratory, PLACES } from './scenes/laboratory.js';
+import { laboratory, BOOT, PLACES } from './scenes/laboratory.js';
 import { explain, scores } from './sim/explain.js';
 import { Universe, ORDER, NAMES, panel, build } from './universe.js';
 import { hud as driveHud } from './hud.js';
 import { Walk, ROBOT } from './scenes/walk.js';
-import { Inspect } from './scenes/inspect.js';
+import { Inspect, SPECS, joined } from './scenes/inspect.js';
 import { sound } from './lib/sound.js';
 
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -124,7 +125,7 @@ async function hero(cad) {
   let energy = 1, quiet = 0, turn = 0;
   for (const e of ['pointermove', 'pointerdown', 'scroll', 'keydown']) addEventListener(e, () => { quiet = 0; stage.dirty = true; }, { passive: true });
   stage.update = (dt) => {
-    const a = parts(dt), b = lab.update(dt); if (!still && Math.abs(wish - steer) > 0.02) { steer += (wish - steer) * (1 - Math.exp(-dt * 5)); ex.rover.pose(steer, 0); stage.dirty = true; }
+    const a = parts(dt), b = lab.update(dt); if (!still && Math.abs(wish - steer) > 0.02) { steer += (wish - steer) * (1 - Math.exp(-dt * 5)); turned = true; } const pace = lab.drive(); if (pace || turned) { turned = false; rolled += pace * dt; ex.rover.pose(steer, rolled); stage.dirty = true; } if (lab.awake || pace) sound.drive(pace / 6);
     walk.update(dt) && (stage.dirty = true); const wide = walk.active && walk.close ? 17 : host.clientWidth < 700 && lab.apart ? (ex.selected ? 0 : 26) : host.clientWidth < 700 && lab.awake ? 9 : 0; if (Math.abs(wide - lab.wide) > 0.05) { lab.wide += (wide - lab.wide) * (still ? 1 : 1 - Math.exp(-dt * 4)); stage.onResize(host.clientWidth, host.clientHeight); stage.camera.updateProjectionMatrix(); stage.dirty = true; } if (inspect.update(dt)) stage.dirty = true; if (lab.awake) check();
     if (!still) {
       quiet += dt; energy = Math.max(0, Math.min(1, energy + (quiet > 45 ? -dt : dt) / 2));
@@ -150,7 +151,7 @@ async function hero(cad) {
   };
 
   // The robot notices you: its front wheels turn towards the pointer.
-  let steer = 0, wish = 0; host.addEventListener('pointermove', (e) => { const b = host.getBoundingClientRect(); wish = Math.max(-11, Math.min(11, -(((e.clientX - b.left) / b.width) * 2 - 1 - 0.3) * 13)); });
+  let steer = 0, wish = 0, rolled = 0, turned = false; host.addEventListener('pointermove', (e) => { if (lab.booting) return; const b = host.getBoundingClientRect(); wish = Math.max(-11, Math.min(11, -(((e.clientX - b.left) / b.width) * 2 - 1 - 0.3) * 13)); });
   const fresh = () => { box.hidden = true; ex.select(null, false); walk.stop(); lab.leave(); stage.touched = false; turn = 0; };
   tools($('.hero-tools'), stage, { home: () => { fresh(); stage.goHome(); } });
   $('#walk').addEventListener('click', () => { walk.step(); walk.go(new THREE.Vector3(-3.2, 0, -5.2)); stage.canvas.focus({ preventScroll: true }); });
@@ -164,20 +165,20 @@ async function hero(cad) {
   // ---- the robot, awake and in pieces: the panel, the names around it and the steps between
   const workshop = lab.workshop, wake = lab.wake;
   const link = { href: '#ball-following-robot', code: 'https://github.com/NileshRanjan404/obstacle-avoidance-target-following' };
-  const chosen = () => (ex.selected ? [{ facts: ex.selected }, { buttons: [['Show the whole robot', () => ex.select(null)]] }] : []);
-  // The start-up: each part lights up in turn, in the order the signals travel. The steering swings from stop to stop.
-  const STEPS = [['battery', 'Battery on.'], ['lidar', 'LiDAR spinning up.'], ['camera', 'Camera open.'], ['pi', 'Raspberry Pi: 18 curves to choose from, 20 times a second.'], ['arduino', 'Arduino listening.'], ['driver', 'Motor driver enabled.'], ['motor', 'Encoder at zero.'], ['steering', 'Steering: 11° left, 11° right.']];
-  let stepped = -1; const check = () => {
-    const i = Math.floor((lab.woke - 0.7) / 0.32); if (i !== stepped) { stepped = i; if (i >= 0 && i < STEPS.length) sound.play(STEPS[i][0] === 'steering' ? 'servo' : 'part'); if (i === STEPS.length) sound.play('yes'); }
-    const t = lab.woke - 0.7 - 7 * 0.32; if (!still && t > 0 && t < 1.9) { wish = 11 * Math.sin(Math.min(1, t / 1.8) * Math.PI * 2); } else if (t >= 1.9 && t < 2) wish = 0;
-  };
-  ex.pulse = (id) => { if (!lab.awake || still) return 0; const t = lab.woke - 0.7 - STEPS.findIndex((q) => q[0] === id) * 0.32; return STEPS.some((q) => q[0] === id) && t > 0 && t < 0.6 ? 1.6 * (1 - t / 0.6) : 0; };
-  const awake = { id: 'robot', title: 'My robot, awake', ui: () => ({
-    ...link, kind: 'Real CAD, with stand-ins for the electronics', hint: { parts: 'Pick any part to see what it is for.', signals: 'Follow the light: this is who talks to whom.', senses: 'Dots: what the LiDAR reaches. Blue wedge: what the camera sees.' }[inspect.view],
+  const place_ = () => (lab.apart ? slide : awake), step = (d) => { const o = ex.rover.order; ex.select(o[(o.indexOf(ex.selected) + d + o.length) % o.length]); };
+  const chosen = () => (ex.selected ? [{ stepper: ex.selected, on: step, at: `${ex.rover.order.indexOf(ex.selected) + 1} of ${ex.rover.order.length}` }, { buttons: [[ex.alone ? 'Show the rest again' : 'Show it alone', () => { ex.solo(!ex.alone); place_().changed(); }, 'main'], ['Close', () => ex.select(null)]] }, { facts: ex.selected }] : []);
+  ex.best = { motor: [1, 0.35, 0.3], driver: [-1, 0.4, 0.45], steering: [1, 0.55, 0.5], battery: [0.35, 0.4, 1] };       // sides from which nothing is in the way
+  ex.near = (id) => joined(id).map(([o]) => o);
+  // The start-up lives in laboratory.js. Here: the words for each step, the glow of the part that reports, and the steering test.
+  const check = () => { if (!lab.booting) return; const t = lab.woke - BOOT[7].at; if (t > 0) wish = 11 * Math.sin(Math.min(1, t / 2.1) * Math.PI * 2); else wish = 0; };
+  ex.pulse = (id) => { if (!lab.booting) return 0; const s = BOOT.find((q) => q.id === id), t = s ? lab.woke - s.at : -1; return t > 0 && t < 0.7 ? 1.7 * (1 - t / 0.7) : 0; };
+  inspect.only = () => (lab.booting ? BOOT[lab.step]?.id ?? 'none' : null); lab.onStep = () => { inspect.write(); if (!lab.booting && lab.awake) awake.changed?.(); };
+  const awake = { id: 'robot', get title() { return lab.booting ? 'My robot, waking up' : 'My robot, awake'; }, ui: () => ({
+    ...link, kind: 'Real CAD, with stand-ins for the electronics', hint: lab.booting ? 'Power first, then the computers, the sensors and the wheels.' : { parts: 'Pick any part to see what it is for.', signals: 'Follow the light: this is who talks to whom.', senses: 'Dots: what the LiDAR reaches. Blue wedge: what the camera sees.' }[inspect.view],
     text: 'The plates, wheels and red steering parts are from my Fusion 360 files. The electronics are simple shapes sized from photos.', note: 'The start-up is staged for this page. The lines show which parts are connected, not where the cables run.',
-    rows: [{ switch: 'What to show', value: inspect.view, options: [['parts', 'Parts'], ['signals', 'Signals'], ['senses', 'Senses']], on: (v) => { inspect.look(v); ex.select(null, false); lab.senses(v === 'senses'); if (v === 'senses') stage.look(new THREE.Vector3(-7.6, 5.2, 8.6).multiplyScalar(host.clientWidth < 700 ? 1.3 : 1), new THREE.Vector3(-1, 0.4, 1.2), 1.4); else lab.closer(); awake.changed(); } },
-      ...(ex.selected ? chosen() : [{ say: () => { const i = Math.floor((lab.woke - 0.7) / 0.32); return i < 0 ? 'Waking up' : i < STEPS.length ? STEPS[i][1] : 'Ready.'; } }]),
-      { buttons: [['Take it apart', () => { location.hash = '#/robot/apart'; }, 'main'], ['Drive it', () => { location.hash = '#/drive'; }], ['Let it sleep', () => { location.hash = '#/lab'; }]] }],
+    rows: lab.booting ? [{ say: () => BOOT[lab.step]?.say ?? 'Everything is off.' }, { buttons: [['Skip the start-up', () => lab.ready(), 'main']] }] : [{ switch: 'What to show', value: inspect.view, options: [['parts', 'Parts'], ['signals', 'Signals'], ['senses', 'Senses']], on: (v) => { inspect.look(v); ex.select(null, false); lab.senses(v === 'senses'); if (v === 'senses') stage.look(new THREE.Vector3(-7.6, 5.2, 8.6).multiplyScalar(host.clientWidth < 700 ? 1.3 : 1), new THREE.Vector3(-1, 0.4, 1.2), 1.4); else lab.closer(); awake.changed(); } },
+      ...(ex.selected ? chosen() : [{ say: () => 'Ready. Every part has reported.' }]),
+      { buttons: [['Take it apart', () => { location.hash = '#/robot/apart'; }, 'main'], ...(still ? [] : [['Start it again', () => { lab.wake(false, true); lab.wake(true); }]]), ['Drive it', () => { location.hash = '#/drive'; }], ['Let it sleep', () => { location.hash = '#/lab'; }]] }],
   }) };
   const slide = { id: 'robot', title: 'My robot, in pieces', ui: () => ({
     ...link, kind: 'Real CAD, with stand-ins for the electronics', hint: 'The dashed lines show the way each part comes off.',
@@ -187,10 +188,14 @@ async function hero(cad) {
       { switch: 'Look from', value: lab.angle ?? 'corner', options: [['corner', 'Corner'], ['front', 'Front'], ['side', 'Side'], ['above', 'Above']], on: (q) => { ex.select(null, false); lab.see(q); slide.changed(); } },
       { buttons: [[ex.wanted > 0.5 ? 'Put it together' : 'Take it apart', () => { const on = ex.wanted < 0.5; ex.select(null, false); ex.setApart(on ? 1 : 0, 4.6); lab.cut = 1.5; lab.want.dots = 0.9; slide.changed(); }, 'main'], ['Wake it up', () => { location.hash = '#/robot'; }]] }],
   }) };
-  build.facts = ({ facts }) => { const d = $('.more dl', part(facts)).cloneNode(true), o = $('.more .origin', part(facts)).cloneNode(true), box_ = el('div', { className: 'facts' }); box_.append(o, d); return box_; };
-  const select = ex.onSelect; ex.onSelect = (id) => { if (!lab.apart && !lab.awake) { select(id); return; } box.hidden = true; if (id) sound.play('part'); (lab.apart ? slide : awake).changed?.(); };
+  build.facts = ({ facts }) => { const d = $('.more dl', part(facts)).cloneNode(true), o = $('.more .origin', part(facts)).cloneNode(true), box_ = el('div', { className: 'facts' }), nums = el('dl', { className: 'specs' }), ties = el('div', { className: 'ties' });
+    for (const [k, v] of SPECS[facts] ?? []) { const r = el('div'); r.append(el('dt', { textContent: k }), el('dd', { textContent: v })); nums.append(r); }
+    for (const [id, how] of joined(facts)) { const b = el('button', { type: 'button', title: `Go to: ${name(id)}` }); b.append(el('b', { textContent: name(id) }), ` ${how}`); b.addEventListener('click', () => ex.select(id)); b.addEventListener('pointerenter', () => ex.hover(id)); b.addEventListener('pointerleave', () => ex.hover(null)); ties.append(b); }
+    box_.append(o, nums, el('h3', { textContent: 'Joined to' }), ties, d); return box_; };
+  build.stepper = ({ stepper, on, at }) => { const b = (d, label, t) => { const x = el('button', { type: 'button', textContent: t }); x.setAttribute('aria-label', label); x.addEventListener('click', () => on(d)); return x; }, w = el('div', { className: 'stepper' }), m = el('p'); m.append(el('b', { textContent: name(stepper) }), el('span', { textContent: at })); w.append(b(-1, 'Previous part', '‹'), m, b(1, 'Next part', '›')); return w; };
+  const select = ex.onSelect; ex.onSelect = (id) => { if (!lab.apart && !lab.awake) { select(id); return; } box.hidden = true; if (id) sound.play('part'); (lab.booting && id) && lab.ready(); (lab.apart ? slide : awake).changed?.(); };
   const face = (mode) => { inspect.set(mode); top.classList.toggle('inspecting', !!mode); box.hidden = true; top.classList.remove('busy'); walk.stop(); const p = mode === 'apart' ? slide : awake; if (mode) setTimeout(() => { if (inspect.mode === mode) panel(p); }, still ? 0 : 500); else panel(null); };
-  lab.wake = (on, quiet) => { const was = !!lab.awake; if (on === was) return; if (on) ex.select(null, false); wake(on, quiet); stepped = -1; if (!quiet) face(on ? 'awake' : null); else inspect.set(null); };
+  lab.wake = (on, quiet) => { const was = !!lab.awake; if (on === was) return; if (on) ex.select(null, false); wake(on, quiet); if (!quiet) face(on ? 'awake' : null); else inspect.set(null); };
   lab.workshop = (on) => { const was = !!lab.apart; if (on === was) return; if (on) ex.select(null, false); workshop(on); ex.asleep = !on; face(on ? 'apart' : null); };
   // Which of the two, by address: #/robot wakes it, #/robot/apart takes it to pieces.
   ex.whole = () => { if (lab.apart) lab.fit(); else if (lab.awake) lab.closer(); else stage.goHome(); };
@@ -317,6 +322,8 @@ const once = (make) => { let p = null, v = null; return (peek) => { if (peek) re
   try {
     if (!$('#hero3d')) return;
     initRenderer();
+    const line = $('#hero-load'), mb = (n) => (n / 1048576).toFixed(1);
+    onProgress((n, all) => { if (document.body.classList.contains('ready')) return; line.style.setProperty('--got', n / all); line.lastChild.textContent = n >= all ? 'Switching on the lights' : `Loading the lab: ${mb(n)} of ${mb(all)} MB`; });
     const cad = await loadCad('assets/models/robot.glb'), small = matchMedia('(max-width: 760px)').matches;
     const getLab = once(async () => { await hero(cad); return window.lab; });
     const getField = once(async () => { const { facility } = await import('./world/index.js'); window.field = await facility($('#world3d'), cad, { small, names: NAMES, onArrive: (id, pose) => window.universe.arrive(id, pose), onTell: (t) => driveHud.tell(t) }); driveHud.start(window.field, build.pad); return window.field; });

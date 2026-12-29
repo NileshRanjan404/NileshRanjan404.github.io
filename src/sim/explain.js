@@ -18,6 +18,14 @@ export function explain({ arcs, best }, mode) {
   return `The curve aimed at the target has room, but ${turn} scores better because ${REASON[gain]}.`;
 }
 
+// One curve on its own: why it is out, or what it costs.
+export function curve({ arcs, best }, n) {
+  const a = arcs[n]; if (!a) return ''; const way = side(a.steer), cm = Math.round(a.free * 100), f = (v) => v.toFixed(2);
+  if (a.rejected) return `Out. Steering ${way}, the robot would touch something after ${cm} cm, and it needs 11 cm to stop even at its slowest.`;
+  const order = arcs.filter((q) => !q.rejected).sort((p, q) => p.cost - q.cost).indexOf(a) + 1;
+  return `${n === best ? 'The winner' : `Number ${order} of ${arcs.filter((q) => !q.rejected).length}`}: ${way}, ${cm} cm of free road. It costs ${f(a.cost)}, and the lowest cost wins: ${f(a.why.goal)} for distance to the target, ${f(a.why.clear)} for passing close to things, ${f(a.why.trap)} for a possible dead end.`;
+}
+
 // Scores from 0 to 1 for drawing: 1 is the best curve, and rejected curves have none.
 export function scores({ arcs }) {
   const costs = arcs.filter((a) => !a.rejected).map((a) => a.cost), lo = Math.min(...costs), hi = Math.max(...costs);

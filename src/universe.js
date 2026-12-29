@@ -1,5 +1,6 @@
 // Ties the facility together: one address per place, the panel with a place's controls, and the way between places.
 import { still } from './lib/stage.js';
+import { TITLES } from './places.js';
 
 const $ = (s, r = document) => r.querySelector(s), el = (tag, set = {}, ...kids) => { const e = Object.assign(document.createElement(tag), set); e.append(...kids); return e; };
 export const LAB = ['lab', 'robot'];
@@ -25,16 +26,25 @@ export const build = {
   figure: (r) => el('figure', { className: 'cam' }, r.figure, el('figcaption', { textContent: r.caption })),
   pad: (r) => pad(r.pad, r.keys ?? ['up', 'left', 'down', 'right']),
   bars: (r) => {
-    const g = el('div', { className: 'scores' }), p = el('p', { className: 'say' }); g.setAttribute('aria-hidden', 'true'); let said = 0;
-    ticks.push(() => { const v = r.bars(); while (g.children.length < v.length) g.append(el('i')); v.forEach((a, i) => { const b = g.children[i]; b.className = a.best ? 'best' : a.v == null ? 'no' : ''; b.style.setProperty('--v', a.v == null ? 0.06 : 0.12 + a.v * 0.88); }); if (performance.now() - said > 900) { said = performance.now(); p.textContent = r.say(); } });
-    return el('div', {}, g, el('p', { className: 'cap', textContent: 'The 18 curves it is choosing from, left to right. Taller is better, red would hit something.' }), p);
+    const g = el('div', { className: 'scores' }), p = el('p', { className: 'say' }); g.setAttribute('aria-hidden', 'true'); let said = 0, was = null; let rows = [];
+    const walk = (d) => { const i = rows.findIndex((a) => a.n === r.pickAt); r.pick(rows[(i < 0 ? rows.findIndex((a) => a.best) : i + d + rows.length) % rows.length]?.n ?? 0); }, b = (d, t, l) => { const x = el('button', { type: 'button', textContent: t }); x.setAttribute('aria-label', l); x.addEventListener('click', () => walk(d)); return x; }; g.addEventListener('click', (e) => { const i = [...g.children].indexOf(e.target.closest('i')); if (i >= 0) r.pick(rows[i].n); });
+    const at = el('p'), steps = el('div', { className: 'stepper' }, b(-1, '‹', 'Curve to the left'), at, b(1, '›', 'Curve to the right'));
+    ticks.push(() => { const v = (rows = r.bars()), i = v.findIndex((a) => a.on), t = i < 0 ? 'Look at one curve' : `Curve ${i + 1} of 18`; if (at.textContent !== t) at.textContent = t; if (was !== i) { was = i; said = 0; } while (g.children.length < v.length) g.append(el('i')); v.forEach((a, i) => { const b = g.children[i]; b.className = `${a.best ? 'best' : a.v == null ? 'no' : ''} ${a.on ? 'on' : ''}`; b.style.setProperty('--v', a.v == null ? 0.06 : 0.12 + a.v * 0.88); }); if (performance.now() - said > 900) { said = performance.now(); p.textContent = r.say(); } });
+    return el('div', {}, g, el('p', { className: 'cap', textContent: 'The 18 curves it is choosing from, left to right. Taller is better, red would hit something. Click one to look at it.' }), steps, p);
   },
   say: (r) => { const p = el('p', { className: 'say' }); p.setAttribute('aria-live', 'polite'); let was; ticks.push(() => { const t = r.say(); if (t !== was) p.textContent = was = t; }); return p; },
   pipe: (r) => { const o = el('ol', { className: 'pipe' }); ticks.push(() => { const v = r.pipe(); while (o.children.length < v.length) o.append(el('li')); v.forEach(([t, on], i) => { const l = o.children[i]; if (l.textContent !== t) l.textContent = t; l.classList.toggle('on', on); }); }); return o; },
   code: (r) => { const c = el('code', { className: 'block' }); ticks.push(() => { const t = r.code(); if (c.textContent !== t) c.textContent = t; }); return c; },
   list: (r) => el('div', {}, el('h3', { textContent: r.title }), el('ul', {}, ...r.list.map((t) => el('li', { textContent: t })))),
 };
-const kind = (row) => ['facts', 'switch', 'choices', 'range', 'figure', 'pad', 'bars', 'buttons', 'links', 'list', 'code', 'pipe', 'say'].find((k) => k in row);
+const kind = (row) => ['facts', 'stepper', 'switch', 'choices', 'range', 'figure', 'pad', 'bars', 'buttons', 'links', 'list', 'code', 'pipe', 'say'].find((k) => k in row);
+// Each place has a page of its own under /see/, with its own title and preview picture, that opens the place.
+export const address = (id) => `https://nileshranjan404.github.io/see/${location.hash === '#/robot/apart' ? 'robot-apart' : id}/`;
+const share = (id) => {
+  const b = el('button', { type: 'button', className: 'share', textContent: 'Share' }); b.setAttribute('aria-live', 'polite');
+  b.addEventListener('click', async () => { const url = address(id); try { if (touch && navigator.share) await navigator.share({ url, title: document.title }); else { await navigator.clipboard.writeText(url); b.textContent = 'Link copied'; setTimeout(() => { b.textContent = 'Share'; }, 2200); } } catch (e) { if (e.name !== 'AbortError') prompt_(b, url); } }); return b;
+};
+const prompt_ = (b, url) => { const i = el('input', { value: url, readOnly: true }); i.setAttribute('aria-label', 'Link to this place'); b.replaceWith(i); i.select(); };
 export function panel(place) {
   const box = $('#world-panel'), was = document.activeElement, label = box.contains(was) ? was.textContent : null, top = current === place ? box.scrollTop : 0; current = place; ticks = [];
   if (!place) { box.hidden = true; return; }
@@ -43,7 +53,7 @@ export function panel(place) {
   const more = el('details', { className: 'more-about', open: about }, el('summary', { textContent: ui.read ? 'Readings and how it works' : 'How it works' }), ...(ui.read ? [read] : []), ...[ui.text, ui.note].filter(Boolean).map((t) => el('p', { className: 'fine', textContent: t }))); more.addEventListener('toggle', () => { about = more.open; });
   const fold = el('button', { type: 'button', className: 'fold', innerHTML: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>' }), folded = () => { box.classList.toggle('folded', shut); fold.setAttribute('aria-expanded', !shut); fold.setAttribute('aria-label', shut ? 'Show the controls' : 'Hide the controls'); }; fold.addEventListener('click', () => { shut = !shut; folded(); });
   box.replaceChildren(fold, el('p', { className: 'where', textContent: ui.kind }), el('h2', { textContent: place.title }), el('p', { className: 'hint', textContent: touch ? (ui.hint ?? ui.text).replace(/\bclick\b/g, 'tap').replace(/\bClick\b/g, 'Tap') : ui.hint ?? ui.text }), ...ui.rows.filter(Boolean).map((r) => build[kind(r)](r)), ...(ui.hint && (ui.text || ui.note) ? [more] : ui.note ? [el('p', { className: 'fine', textContent: ui.note })] : []),
-    el('p', { className: 'go' }, ...(ui.href ? [el('a', { href: ui.href, textContent: 'Case study' })] : []), ...(ui.code ? [el('a', { href: ui.code, textContent: 'Code on GitHub' })] : []), ...(place.id === 'robot' ? [] : [el('a', { href: '#/drive', textContent: 'Drive on', className: 'on' })]), el('a', { href: '#/lab', textContent: 'Back to the lab' }), ...(place.id === 'robot' ? [] : [el('a', { href: `#/${next}`, textContent: 'Next place', className: 'next' })]))); folded();
+    el('p', { className: 'go' }, ...(ui.href ? [el('a', { href: ui.href, textContent: 'Case study' })] : []), ...(ui.code ? [el('a', { href: ui.code, textContent: 'Code on GitHub' })] : []), ...(place.id === 'robot' ? [] : [el('a', { href: '#/drive', textContent: 'Drive on', className: 'on' })]), share(place.id), el('a', { href: '#/lab', textContent: 'Back to the lab' }), ...(place.id === 'robot' ? [] : [el('a', { href: `#/${next}`, textContent: 'Next place', className: 'next' })]))); folded();
   if (ui.read) ticks.push(() => { const rows = ui.read(); if (read.children.length !== rows.length) read.replaceChildren(...rows.map(() => el('div', {}, el('dt'), el('dd')))); rows.forEach(([k, v], i) => { const [a, b] = read.children[i].children; if (a.textContent !== k) a.textContent = k; if (b.textContent !== v) b.textContent = v; }); });
   box.hidden = false; box.scrollTop = top; ticks.forEach((t) => t()); if (label) [...box.querySelectorAll('button, a, summary')].find((b) => b.textContent === label)?.focus({ preventScroll: true });
 }
@@ -51,22 +61,25 @@ setInterval(() => { if (current && !$('#world-panel').hidden) ticks.forEach((t) 
 
 // ---- travelling
 export class Universe {
-  constructor({ lab, field, isWorld }) { Object.assign(this, { getLab: lab, getField: field, isWorld, at: null, busy: false }); addEventListener('hashchange', () => this.route()); addEventListener('popstate', () => this.route()); document.addEventListener('click', (e) => this.leaveWorld(e), true); }
+  constructor({ lab, field, isWorld }) { Object.assign(this, { getLab: lab, getField: field, isWorld, at: null, busy: false }); addEventListener('hashchange', () => this.route()); addEventListener('popstate', () => this.route()); addEventListener('keydown', (e) => { if (e.key === 'Escape' && !e.defaultPrevented && !document.querySelector('dialog[open]')) this.back(); }); document.addEventListener('click', (e) => this.leaveWorld(e), true); }
+  // Escape steps back once: out of a part or a curve, then out of the place.
+  back() { const lab = this.getLab(true), W = window.field?.world; if (this.busy || !this.isWorld() || document.body.classList.contains('roaming')) return; if (this.at === 'robot') { if (window.hero?.selected) window.hero.select(null); else location.hash = '#/lab'; } else if (this.at === 'arena' && W?.curve != null) W.inspect(null); else if (!LAB.includes(this.at) && this.at) location.hash = '#/drive'; void lab; }
   place() { const h = location.hash; if (!h) return 'lab'; if (!h.startsWith('#/')) return null; const [id, more] = h.slice(2).split('/'); this.more = more; return ORDER.includes(id) ? id : id === 'text' ? 'text' : 'lab'; }
   // A link to a section of the text page switches to the text page first.
   leaveWorld(e) { const a = e.target.closest?.('a[href^="#"]'); if (!a || !this.isWorld() || a.hash.startsWith('#/') || a.hash.length < 2) return; const t = document.getElementById(a.hash.slice(1)); if (t?.closest('main')) this.text(); }
   text() { document.body.classList.remove('world', 'roaming'); panel(null); this.show('lab', true); this.getLab(true)?.quiet?.(); }
   mark(id) { document.querySelectorAll('#index .places-list a').forEach((a) => { if (a.hash === `#/${id}`) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); }); $('#where b').textContent = this.title(id); $('#to-lab').hidden = id === 'lab'; }
   title(id) { return { lab: 'The lab', robot: 'My robot', drive: 'Outside' }[id] ?? NAMES[id] ?? id; }
+  name(id) { document.title = id === 'lab' ? 'Nilesh Ranjan Bharti | Robotics projects' : `${TITLES[id === 'robot' && this.more === 'apart' ? 'robot-apart' : id] ?? this.title(id)} | Nilesh Ranjan Bharti`; }
   show(which, instant) { const lab = which === 'lab', f = this.getField(true); document.body.classList.toggle('in-field', !lab); if (f) f.stage.paused = lab; const l = this.getLab(true); if (l) l.stage.paused = !lab; void instant; }
   wait(on, text = 'Building this place') { document.body.classList.toggle('building', on); if (on) $('#hero-load').lastChild.textContent = text; }
   async route() {
     const id = this.place(); if (id === null) return; if (id === 'text') { this.text(); this.at = null; scrollTo(0, 0); return; }
     if (!document.body.classList.contains('world')) { document.body.classList.add('world'); scrollTo(0, 0); }
-    if (this.busy) { this.queued = true; return; } if (id === this.at) { if (LAB.includes(id)) { const lab = this.getLab(true); if (id === 'robot') lab?.inspect(this.more); } else this.enter?.(this.more); return; }
+    if (this.busy) { this.queued = true; return; } if (id === this.at) { if (LAB.includes(id)) { const lab = this.getLab(true); if (id === 'robot') { lab?.inspect(this.more); this.name(id); } } else this.enter?.(this.more); return; }
     this.busy = true; const from = this.at; this.at = id; this.mark(id);
     try { if (LAB.includes(id)) await this.toLab(id, from); else await this.toWorld(id, from); } catch (err) { console.error(err); this.wait(false); document.body.classList.remove('world'); }
-    this.busy = false; document.title = id === 'lab' ? 'Nilesh Ranjan Bharti | Robotics projects' : `${this.title(id)} | Nilesh Ranjan Bharti`; if (this.queued) { this.queued = false; if (this.place() !== this.at) this.route(); }
+    this.busy = false; this.name(id); if (this.queued) { this.queued = false; if (this.place() !== this.at) this.route(); }
   }
   async toLab(id, from) {
     const f = this.getField(true), inField = document.body.classList.contains('in-field'); panel(null);

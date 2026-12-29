@@ -70,7 +70,7 @@ export function roam(F, cad, { names, onArrive, onTell }) {
   const byRide = (dt) => {
     const r = R.ride; r.t = Math.min(r.T, r.t + dt); const k = r.t / r.T, e = k * k * k * (k * (6 * k - 15) + 10), s = e * (r.n - 1), i = Math.min(r.n - 2, Math.floor(s)), f = s - i, a = r.line[i], b = r.line[i + 1], q = r.line[Math.min(r.n - 1, i + 6)], gx = F.gx, gz = F.gz;
     const yaw = Math.atan2(-(q[1] - a[1]), q[0] - a[0]), dyaw = wrap(yaw - car.yaw); put(a[0] + (b[0] - a[0]) * f - gx, a[1] + (b[1] - a[1]) * f - gz, k >= 1 ? yaw : car.yaw + dyaw * Math.min(1, dt * 9)); rolled += s - r.s; car.v = Math.min(1, (s - r.s) / Math.max(dt, 1e-3) / 30); r.s = s; car.steer = Math.max(-11, Math.min(11, dyaw * 60));
-    if (k >= 1) { const { id } = r; R.ride = null; car.v = 0; car.steer = 0; F.settle(...MAP[id === 'lab' ? 'lab' : id]); F.stage.controls.enabled = true; onArrive(id, { x: X(), z: Z(), yaw: car.yaw }); return true; } return false;
+    if (k >= 1) { const { id } = r; R.ride = null; away = id; car.v = 0; car.steer = 0; F.settle(...MAP[id === 'lab' ? 'lab' : id]); F.stage.controls.enabled = true; onArrive(id, { x: X(), z: Z(), yaw: car.yaw }); return true; } return false;
   };
 
   // ---- camera: behind the robot, swinging round unless the visitor is looking about

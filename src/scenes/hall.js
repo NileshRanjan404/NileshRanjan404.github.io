@@ -2,6 +2,7 @@
 // hold six lighting circuits, so each circuit can be dimmed on its own for almost nothing.
 // The yellow LiDAR beam is drawn by the surfaces themselves: a point lights up only if the scanner can really see it.
 import * as THREE from 'three';
+import { pull } from '../lib/progress.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { gl } from '../lib/stage.js';
@@ -170,8 +171,8 @@ export function grainTexture(n = 256) {
 
 export async function loadHall(base, version) {
   const url = (f) => `${base}${f}?v=${version}`, pic = new THREE.TextureLoader();
-  const picture = (f) => pic.loadAsync(url(f)).then((t) => { t.flipY = false; t.generateMipmaps = false; t.minFilter = THREE.LinearFilter; return t; });
-  const [model, light, la, lb, fa, fb] = await Promise.all([new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(url('lab.glb')), fetch(url('light.json')).then((r) => r.json()), ...['lab_a.webp', 'lab_b.webp', 'floor_a.webp', 'floor_b.webp'].map(picture)]);
+  const picture = (f) => pull(url(f)).then((u) => pic.loadAsync(u)).then((t) => { t.flipY = false; t.generateMipmaps = false; t.minFilter = THREE.LinearFilter; return t; });
+  const [model, light, la, lb, fa, fb] = await Promise.all([pull(url('lab.glb')).then((u) => new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(u)), pull(url('light.json')).then(fetch).then((r) => r.json()), ...['lab_a.webp', 'lab_b.webp', 'floor_a.webp', 'floor_b.webp'].map(picture)]);
   const mesh = {}; model.scene.updateMatrixWorld(true);
   model.scene.traverse((o) => { if (o.isMesh) mesh[o.name] = o; });
   return { mesh, light, la, lb, fa, fb };
