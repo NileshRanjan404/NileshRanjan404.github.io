@@ -1,21 +1,24 @@
 // The arm's world: drag a target and the arm goes there with the inverse kinematics I derived by hand (custom_ik.py).
 import * as THREE from 'three';
 import { still } from '../lib/stage.js';
-import { std, mesh, rgb, shade, blend, step, Trail, noise } from './field.js';
+import { std, mesh, rgb, shade, blend, step, Trail, bank } from './field.js';
 import { S, buildArm, solveIk, reachOf, L1, L2 } from '../models/arm.js';
 
-const FLOOR = rgb('#2b313c'), DARK = rgb('#161a22'), WARM = rgb('#ffbe2e');
-export const land = (x, z, b) => { const r = Math.hypot(x, z); if (r < 5.2) return [0, shade(FLOOR, 1.1), 0]; if (r < 31) return [-0.02 - b.r * 0.06, shade(FLOOR, 0.75 + b.q * 0.45), 0]; const ringN = Math.floor((r - 31) / 7); return [Math.min(17, (ringN + 1) * 2.3 + b.r * 1.2) * (z > 20 ? 0.35 : 1) + noise(x * 0.1, z * 0.1) * 1.5, shade(DARK, 0.8 + b.q * 0.8), 0]; };
+const FLOOR = rgb('#2b313c'), WARM = rgb('#ffbe2e');
+export const land = (x, z, b) => { const r = Math.hypot(x, z); if (r < 5.2) return [0, shade(FLOOR, 1.1), 0]; if (Math.max(Math.abs(x), Math.abs(z)) < 32) return [-0.04, shade(FLOOR, 0.94 + b.q * 0.12), 0]; return bank(Math.max(Math.abs(x), Math.abs(z)) - 32, x, z, z > 20 ? 0.3 : 0.8); };
 
 
 export function armWorld(F) {
   const group = new THREE.Group(), arm = buildArm(), B = F.blocks, trail = new Trail(group, 420, 0.13); group.add(arm.g);
   const ball = mesh(new THREE.IcosahedronGeometry(0.62, 4), std('#ffc21a', 0.35, 0, { emissive: '#ff9d00', emissiveIntensity: 0.9 }), [0, 0, 0], group), foot = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 1, 6).translate(0, -0.5, 0), new THREE.MeshBasicMaterial({ color: '#ffc21a', transparent: true, opacity: 0.6 })); foot.layers.set(1); group.add(foot); const mark = ring0(group);
   const W = { id: 'rover-arm', group, land, title: 'Rover navigation and arm control', view: { from: [-9, 26, 51], target: [0, 6, 0], wide: 1.5, min: 16 }, sky: { top: '#07080c', low: '#17140f', key: '#ffe2b8', power: 2.6, from: [-22, 34, 26], hemi: 0.5, wall: 0.36, height: 11 }, target: [0.25, 0.1, 0.15], q: [0, 0.3, 1.1, 0], ok: true, hand: null };
+  // What the hand can reach at this height, painted on the slabs: a warm field between two lines.
+  const zone = new THREE.Group(); for (const [c, o] of [['#ffbe2e', 0.07], ['#ffd43b', 0.95], ['#ffd43b', 0.95]]) { const m = new THREE.MeshStandardMaterial({ color: c, roughness: 0.8, transparent: true, opacity: o, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }), q = new THREE.Mesh(new THREE.BufferGeometry(), m); q.position.y = 0.02; q.receiveShadow = true; zone.add(q); } zone.visible = false; group.add(zone);
   let shown = null, draw = null, since = 1;
-  const reach = () => {                                                     // floor blocks light up where the hand could go at this height
+  const reach = () => {                                                     // the floor shows where the hand could go at this height
     const z = W.target[2], key = z.toFixed(3); if (key === shown || B.busy || F.world !== W) return; shown = key;
-    B.list.forEach((b, i) => { const r = Math.hypot(b.x, b.z); if (r > 31 || r < 5.2) return; const [, c] = land(b.x, b.z, b), can = !!solveIk(r / S, 0, z); B.paint(i, ...(can ? blend(c, WARM, 0.2) : shade(c, 0.8))); });
+    let a = 0, b = 0; for (let r = 5.2; r < 33; r += 0.05) if (solveIk(r / S, 0, z)) { a ||= r; b = r; } zone.visible = !!a; if (!a) return;
+    zone.children.forEach((m, i) => { m.geometry.dispose(); m.geometry = new THREE.RingGeometry(...[[a, b], [a, a + 0.22], [b - 0.22, b]][i], 96).rotateX(-Math.PI / 2); });
   };
   W.aim = (x, y, z) => { if (W.hand) { W.hand = null; W.changed?.(); } W.target = [x, y, Math.max(0.02, Math.min(0.46, z))]; W.ok = !!solveIk(...W.target); shown = shown; F.stage.dirty = true; };
   W.start = () => { shown = null; }; W.stop = () => { draw = null; trail.clear(); };

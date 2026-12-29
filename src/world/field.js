@@ -9,7 +9,7 @@ import { ease, rgb, shade, blend, step, noise } from './kit.js';
 import { roadwork } from './roadwork.js';
 import { MAP, PX, PZ, Chart, ground, pad, plot } from './land.js';
 
-export { rgb, shade, blend, step, noise } from './kit.js';
+export { rgb, shade, blend, step, noise, bank } from './kit.js';
 
 const V = (...a) => new THREE.Vector3(...a), caster = new THREE.Raycaster(), plane = new THREE.Plane(V(0, 1, 0), 0), hit = V();
 export const SKY = { top: '#05070c', low: '#0d131d', fog: 0.0062, key: '#dfe9ff', power: 2.2, from: [-26, 40, 22], hemi: 0.5, wall: 0.42, rest: -84, height: WALL };
@@ -23,7 +23,7 @@ export class Field {
     key.shadow.mapSize.set(small ? 1024 : 2048, small ? 1024 : 2048); s.shadowSize(46); Object.assign(key.shadow.camera, { near: 5, far: 150 }); key.shadow.camera.updateProjectionMatrix(); key.shadow.normalBias = 0.12; key.shadow.bias = -0.0006; key.shadow.radius = 3;
     this.hemi = new THREE.HemisphereLight('#9fb6dd', '#0a0d13', 0.5); s.scene.add(this.hemi); s.scene.fog = new THREE.FogExp2('#0d131d', 0.0085);
     this.blocks = new Blocks(s.scene, { cutsX: [-82, -80, 80, -36, -32, -6, -4, 4, 6, 32, 36, 82], cutsZ: [-105, -103, 41, -48, -25, -21, 21, 25, 43] });
-    this.wall = lightWall(this.blocks.u); s.scene.add(this.wall); this.dome(); this.environment(); this.works = roadwork(s.scene, this.blocks, names, this.skyU);
+    this.wall = lightWall(this.blocks.u); s.scene.add(this.wall); this.open_ = this.blocks.raw = (x, z, b) => this.landAt(x, z, b); this.dome(); this.environment(); this.works = roadwork(s.scene, this.blocks, names, this.skyU);
     this.film = new Film(small ? 2 : 4); this.film.last.uniforms.bloom.value = 0.42; this.film.last.uniforms.exposure.value = 1.2; this.keys = new Set(); this.shift = 0; this.want = 0; this.origin = [0, 0]; this.lands = {}; this.chart = new Chart(); s.cap = small ? 1.1e6 : 2.3e6;
     s.compose = (w, h) => this.film.draw(s.scene, s.camera, w, h, (scene, cam, ready) => { ready(); renderInto(scene, cam, w, h); });
     s.onResize = (w, h) => this.frame(w, h); s.update = (dt) => this.update(dt); s.solo = true; s.before = () => this.world?.before?.(); s.after = () => { this.world?.after?.(); this.world?.spots?.place(); };
@@ -78,7 +78,7 @@ export class Field {
     const next = this.worlds[id], s = this.stage; this.settle(...MAP[id]); s.chase = null; s.tween = null; s.touched = false; s.dirty = true; this.world?.stop?.();
     this.next = next; this.chart.places.add(id); this.markPlot(id); this.chart.save(); this.onChange(id);
     const [f, t] = this.view(next); s.controls.minDistance = next.view.min ?? 14; s.controls.maxDistance = Math.max(next.view.max ?? 110, f.distanceTo(t) * 1.2); s.controls.maxPolarAngle = 1.5; s.controls.enabled = false;
-    const [px, pz] = pose ? [pose.x, pose.z] : [0, 39]; for (const i of this.blocks.centre(0, -31)) this.blocks.move(i, -6); this.world = next; next.start?.(); next.pose?.(pose); this.dim = null; const land = this.inside(id); this.closed = id; this.blocks.list.forEach((b) => { b.lit = true; });
+    const [px, pz] = pose ? [pose.x, pose.z] : [0, 39]; for (const i of this.blocks.centre(0, -31)) this.blocks.move(i, -6); this.world = next; next.start?.(); next.pose?.(pose); this.dim = null; const land = (this.blocks.raw = this.inside(id)); this.closed = id; this.blocks.list.forEach((b) => { b.lit = true; });
     this.blocks.build(land, still ? () => 0 : (b) => Math.max(0, Math.hypot(b.x - px, b.z - pz) - 14) / 95 + b.r * 0.12, 0.75); this.want = 1; this.follow(0, 0); this.fromSky = { ...this.sky }; this.roam?.park(id, pose);
     if (still) { this.blocks.finish(); this.shift = 1; this.stage.resize(); this.paintSky(this.fromSky, { ...SKY, ...next.sky }, 1); s.camera.position.copy(f); s.controls.target.copy(t); s.controls.enabled = true; this.show(); this.film.last.uniforms.flood.value = 0; return; }
     if (!pose) { s.camera.position.copy(f).add(V(0, -f.y * 0.5, 10)); s.controls.target.copy(t).add(V(0, 2, -10)); }
@@ -88,7 +88,7 @@ export class Field {
   markPlot(id) { const [i, j] = MAP[id]; for (let x = -84; x <= 84; x += 4) for (let z = -107; z <= 45; z += 4) { const k = this.blocks.find(x, z), b = this.blocks.list[k], h = this.lands[id](x, z, b)[0]; if (Math.hypot(x, z) < 52) this.chart.mark(i * PX + x, j * PZ + z, h > 1.6 ? 2 : 1); } }
   // Back to the wheel, from wherever the robot is now.
   leave() {
-    const w = this.world; if (!this.roam || w === this.roam) return; const pose = w?.out?.(); w?.stop?.(); this.move = null; this.world = this.roam; this.next = null; this.closed = null; this.want = 0; this.stage.tween = null; this.dim = null; this.fromSky = { ...this.sky }; this.roam.start(pose); this.show();
+    const w = this.world; if (!this.roam || w === this.roam) return; const pose = w?.out?.(); w?.stop?.(); this.move = null; this.world = this.roam; this.next = null; this.closed = null; this.blocks.raw = this.open_; this.want = 0; this.stage.tween = null; this.dim = null; this.fromSky = { ...this.sky }; this.roam.start(pose); this.show();
     this.blocks.list.forEach((b, i) => { if (Math.abs(b.x) < 8 && b.z > 18 && b.z < 32) this.blocks.aim(i, this.landAt(b.x, b.z, b), b.r * 0.1); });
   }
   paintSky(a, b, k) {
@@ -100,7 +100,7 @@ export class Field {
   // Changes the light of the current world, for example to darken the room.
   light(sky, seconds = 0.8) { this.dim = { t: 0, seconds: still ? 0.01 : seconds, a: { ...this.sky }, b: { ...SKY, ...this.world.sky, ...sky } }; this.stage.dirty = true; }
   // Rebuilds the floor inside a world, as a ripple from one point.
-  reshape(land, x = 0, z = 0, speed = 60) { void land; this.blocks.build(this.inside(this.world.id), still ? () => 0 : (b) => Math.hypot(b.x - x, b.z - z) / speed, 0.6); if (still) this.blocks.finish(); this.stage.dirty = true; }
+  reshape(land, x = 0, z = 0, speed = 60) { void land; this.blocks.build((this.blocks.raw = this.inside(this.world.id)), still ? () => 0 : (b) => Math.hypot(b.x - x, b.z - z) / speed, 0.6); if (still) this.blocks.finish(); this.stage.dirty = true; }
 
   update(dt) {
     const s = this.stage, u = this.blocks.u, m = this.move, level = this.film.last.uniforms.flood; let busy = false; if (!this.world) return false;

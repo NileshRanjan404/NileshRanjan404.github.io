@@ -1,6 +1,6 @@
 // Where everything stands. Nine places on one piece of land, three by three, with streets between them.
 // Positions here are measured across the whole land, one unit being ten centimetres. North is towards smaller z.
-import { rgb, shade, noise, step } from './kit.js';
+import { rgb, shade, noise, step, bank } from './kit.js';
 
 export const PX = 176, PZ = 160, NORTH = -111, SOUTH = 49;          // one plot, and how far it reaches from its middle
 export const MAP = {
@@ -10,7 +10,7 @@ export const MAP = {
 };
 const at = Object.fromEntries(Object.entries(MAP).map(([id, [i, j]]) => [`${i},${j}`, id]));
 export const FRONT = { arena: 21, terrarover: 30, 'space-invaders': 22, 'rover-arm': 31, 'object-seeking-robot': 30, 'eureka-lite': 27, control: 37, 'real-robot': 30 };
-const ROAD = rgb('#2b3442'), ROCK = rgb('#1a212d'), HULL = rgb('#343f50'), KERB = rgb('#56606f'), VERGE = rgb('#1f2733');
+const ROAD = rgb('#2b3442'), HULL = rgb('#343f50'), VERGE = rgb('#565b62');
 export const W = 6;
 export const AVENUES = [-1.5, -0.5, 0.5, 1.5].map((k) => k * PX), STREETS = [-3, -2, -1, 0].map((k) => k * PZ + SOUTH);
 export const WEST = AVENUES[0], EAST = AVENUES[3], TOP = STREETS[0], BOTTOM = STREETS[3];
@@ -27,24 +27,22 @@ function nearest(x, z) {                                             // distance
   if (x > WEST - W && x < EAST + W) for (const s of STREETS) if (Math.abs(z - s) < d) { d = Math.abs(z - s); along = x; }
   return [d, along];
 }
-// Cut banks: whole steps instead of loose heights, so the ground reads as built rather than grown.
-const terrace = (h, b) => Math.round(h / 2.2) * 2.2 + (h > 1.1 ? b.r * 0.18 : 0);
-// The lab from outside: a hall with its door to the north.
+// The lab from outside: a hall with its door to the north, on level ground.
 const hall = (x, z, b) => {
-  if (Math.abs(x) < 34 && z > -48 && z < 8) { const roof = Math.max(Math.abs(x) - 26, -z - 40, z) > 0 ? 15 : 19; return [roof, shade(HULL, 0.9 + b.q * 0.15), 0]; }
-  return [-0.05 - b.r * 0.05 + terrace(step(48, 90, Math.hypot(x, z + 20)) * noise(x * 0.06, z * 0.06) * 9, b), shade(VERGE, 0.9 + b.q * 0.3), 0];
+  if (Math.abs(x) < 34 && z > -48 && z < 8) { const roof = Math.max(Math.abs(x) - 26, -z - 40, z) > 0 ? 15 : 19; return [roof, shade(HULL, 0.95 + b.q * 0.06), 0]; }
+  return bank(Math.hypot(x, z + 20) - 58, x, z, 0.8);
 };
 // Height, colour and glow of the block at a point of the land. `lands` holds each place's own ground.
 export function ground(lands, closed = null) {
   return (x, z, b) => {
     const [i, j] = plot(x, z), id = at[`${i},${j}`], lx = x - i * PX, lz = z - j * PZ, [d] = nearest(x, z);
     if (d < W) return [-0.1, ROAD, -1];                              // the road itself is laid on top (roadwork.js)
-    const spur = id && Math.abs(lx) < 6 && (id === 'lab' ? lz < -48 : lz > FRONT[id]); if (d < W + 2 && !spur) return [0.3, KERB, 0]; if (d < W + 5 && !spur) return [0.12, shade(VERGE, 0.85 + b.q * 0.25), 0];
-    let [h, c, g = 0] = id === 'lab' ? hall(lx, lz, b) : id ? lands[id](lx, lz, b) : [terrace(1.5 + (2 + noise(x * 0.035, z * 0.035) * 24 + noise(x * 0.11, z * 0.11) * 5) * step(W + 4, 62, d), b), shade(ROCK, 0.85 + b.q * 0.35), 0];
-    if (d < W + 14) h = h > 0 ? h * step(W - 1, W + 14, d) : h;
+    const spur = id && Math.abs(lx) < 6 && (id === 'lab' ? lz < -48 : lz > FRONT[id]); if (d < W + 5 && !spur) return [0.12, VERGE, 0, 1];
+    let [h, c, g = 0, soil = 0, seen] = id === 'lab' ? hall(lx, lz, b) : id ? lands[id](lx, lz, b) : bank(d - W - 6, x, z, 1.15);
+    if (d < W + 14) { const k = step(W + 1, W + 14, d); if (soil || h > 0) { h = 0.12 * (1 - k) + h * k; if (seen != null) seen = 0.12 * (1 - k) + seen * k; } }
     // the way in
-    if (id && (id === 'lab' ? lz < -48 : lz > FRONT[id] && !(id === closed && lz < 29))) { const a = Math.abs(lx); if (a < 6) return [-0.1, ROAD, -1]; if (a < 8) return [0.3, KERB, 0]; if (a < 16 && h > 0) h *= step(5, 16, a); }
-    return [h, c, g];
+    if (id && (id === 'lab' ? lz < -48 : lz > FRONT[id] && !(id === closed && lz < 29))) { const a = Math.abs(lx); if (a < 6) return [-0.1, ROAD, -1]; if (a < 10) return [0.12, VERGE, 0, 1]; if (a < 20 && (soil || h > 0)) { const k = step(9, 20, a); h = 0.12 * (1 - k) + h * k; if (seen != null) seen = 0.12 * (1 - k) + seen * k; } }
+    return [h, c, g, soil, seen];
   };
 }
 

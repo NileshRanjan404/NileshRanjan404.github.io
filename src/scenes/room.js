@@ -42,7 +42,7 @@ export class Cloud {
         void main(){ float age = fract((beam - angle) / 6.2831853); age = mix(age, .3, flat_);
           c = mix(wallC, boxC, box); a = mix(.95, .28, age);
           vec4 v = modelViewMatrix * vec4(position, 1.); gl_Position = projectionMatrix * v;
-          gl_PointSize = px * (2.3 + box * .5 + (1. - smoothstep(0., .08, age)) * .9) / -v.z; }`.replaceAll('flat_', 'flatAge'),
+          gl_PointSize = px * (1.5 + box * .5 + (1. - smoothstep(0., .08, age)) * .9) / -v.z; }`.replaceAll('flat_', 'flatAge'),
       fragmentShader: 'varying vec3 c; varying float a; void main(){ float r = length(gl_PointCoord - .5); if (r > .5) discard; gl_FragColor = vec4(c, a * smoothstep(.5, .35, r)); }',
     });
     this.uniforms.flatAge = this.uniforms.flat; delete this.uniforms.flat;

@@ -1,7 +1,7 @@
 // The real robot: photographs and recordings on big screens. Every picture says whether it shows hardware or a simulation.
 import * as THREE from 'three';
 import { still } from '../lib/stage.js';
-import { std, mesh, rgb, shade, step, noise, plate } from './field.js';
+import { std, mesh, rgb, shade, bank, plate } from './field.js';
 
 const FLOOR = rgb('#2a323f'), DARK = rgb('#171d28');
 const SHOWS = [
@@ -16,9 +16,9 @@ const SHOWS = [
   { id: 'invaders', name: 'Space Invaders', file: 'space-invaders.jpg?v=2', video: 'space-invaders.mp4?v=2', kind: 'Atari game', text: 'The trained agent playing Space Invaders.', link: '#space-invaders', at: [39, 11, -4], w: 17, h: 9.6, turn: -0.85 },
 ];
 export const land = (x, z, b) => {
-  const r = Math.hypot(x * 0.72, z - 6); if (r < 30 && z > -14) return [-0.03 - b.r * 0.05, shade(FLOOR, 0.72 + b.q * 0.45), 0];
-  if (Math.abs(x) < 38 && z <= -14 && z > -32) return [Math.floor((-14 - z) / 6) * 3 + 2.5 + b.r * 0.4, shade(DARK, 1 + b.q * 0.5), b.q > 0.95 && b.w + b.d === 4 ? 0.6 : 0];
-  const out = Math.max(Math.abs(x) - 38, -32 - z, r - 30); return [(1.4 + b.r * 2.4 + noise(x * 0.07, z * 0.07) * 11 * step(2, 34, out)) * (z > 20 ? 0.3 : 1), shade(DARK, 0.8 + b.q), 0];
+  if (Math.abs(x) < 40 && z > -14 && z < 35) return [-0.04, shade(FLOOR, 0.94 + b.q * 0.12), 0];
+  if (Math.abs(x) < 38 && z <= -14 && z > -32) return [Math.floor((-14 - z) / 6) * 3 + 2.5, shade(DARK, 1.2 + b.q * 0.1), 0];
+  const out = Math.max(Math.abs(x) - 40, -32 - z, z - 35); return bank(out, x, z, z > 20 ? 0.3 : 0.9);
 };
 export function gallery(F) {
   const group = new THREE.Group(), frame = std('#1a1f29', 0.45, 0.5), steel = std('#7f8996', 0.3, 0.9), load = new THREE.TextureLoader(), boards = {};

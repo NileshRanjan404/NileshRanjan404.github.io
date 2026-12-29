@@ -13,15 +13,13 @@ import { ROBOT } from '../sim/config.js';
 import { Cloud, Curves, place, ring } from '../scenes/room.js';
 import { Think, STAGES } from './think.js';
 import { sound } from '../lib/sound.js';
-import { std, mesh, beacon, rgb, shade, step, noise } from './field.js';
+import { std, mesh, beacon, rgb, shade, bank } from './field.js';
 
-const STEEL = rgb('#27303f'), DARK = rgb('#141a25'), TURN = Math.PI * 2, VW = 320, VH = 240;
+const STEEL = rgb('#27303f'), TURN = Math.PI * 2, VW = 320, VH = 240;
 const rim = (hx, hz) => (x, z, b) => {
   const out = Math.max(Math.abs(x) - hx, Math.abs(z) - hz);
-  if (out < 0) return [-0.03 - b.r * 0.05, shade(STEEL, 0.75 + b.q * 0.5), 0];
-  // terraces round the arena, low towards the visitor so that the view stays open
-  const front = z > hz ? 0.28 : 1, up = (2.2 + b.r * 2.4 + step(0, 30, out) * 9 * b.q + noise(x * 0.06, z * 0.06) * 7 * step(4, 40, out)) * front;
-  return [up, shade(DARK, 0.7 + b.q * 0.9), 0];
+  if (out < 0) return [-0.04, shade(STEEL, 0.94 + b.q * 0.12), 0];
+  return bank(out, x, z, z > hz ? 0.3 : 1);      // low towards the visitor so that the view stays open
 };
 export const lands = { avoid: rim(32, 21), ball: rim(36, 25), drive: rim(32, 21) };
 

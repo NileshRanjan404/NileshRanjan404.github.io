@@ -1,10 +1,10 @@
 // The object-seeking robot's world. The search, steering and stopping rules are the ones in my ROS 2 node.
 import * as THREE from 'three';
 import { still, snapshot } from '../lib/stage.js';
-import { std, mesh, rgb, shade, step, noise, plate } from './field.js';
+import { std, mesh, rgb, shade, bank, plate } from './field.js';
 
-const FLOOR = rgb('#333d4d'), DARK = rgb('#1a212c'), VW = 320, VH = 240, FOV = 1.06, U = 10, FAST = 3;
-export const land = (x, z, b) => { const r = Math.hypot(x * 0.82, z); if (r < 30) return [-0.03 - b.r * 0.05, shade(FLOOR, 0.72 + b.q * 0.45), 0]; const k = r - 30; return [(1.5 + Math.min(12, k * 0.5) * (0.35 + b.r * 0.65) + noise(x * 0.07, z * 0.07) * 3) * (z > 18 ? 0.25 : 1), shade(DARK, 0.8 + b.q * 0.9), 0]; };
+const FLOOR = rgb('#333d4d'), VW = 320, VH = 240, FOV = 1.06, U = 10, FAST = 3;
+export const land = (x, z, b) => { const out = Math.max(Math.abs(x) - 36, Math.abs(z) - 29); if (out < 0) return [-0.04, shade(FLOOR, 0.94 + b.q * 0.12), 0]; return bank(out, x, z, z > 18 ? 0.3 : 0.9); };
 
 function things() {
   const red = std('#c42e22', 0.45, 0.1), wood = std('#a8713f', 0.7), green = std('#2f7d3f', 0.8), clay = std('#b4603a', 0.8), white = std('#e8e8e4', 0.5), steel = std('#8f98a3', 0.3, 0.9), G = () => new THREE.Group(), cyl = (r, s, h, n = 28) => new THREE.CylinderGeometry(r, s, h, n);

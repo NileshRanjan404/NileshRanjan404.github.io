@@ -31,10 +31,10 @@ export function roam(F, cad, { names, onArrive, onTell }) {
   R.tellAll = (t) => { if (t !== R.tell) { R.tell = t; onTell?.(t); } };
 
   // ---- the ground wakes up around the robot
-  const target = (b) => { const g = F.landAt(b.x, b.z, b); return b.lit ? g : [Math.min(g[0], 0.2 + g[0] * 0.22) - 0.25, shade(g[1], 0.3), (g[2] ?? 0) * 0.55]; };
+  const target = (b) => { const g = F.landAt(b.x, b.z, b); return b.lit ? g : [Math.min(g[0], 0.2 + g[0] * 0.22) - 0.25, shade(g[1], 0.3), (g[2] ?? 0) * 0.55, g[3] ? 0.22 : 0]; };
   const wake = (all) => {
     const x = X(), z = Z(), c = Math.cos(car.yaw), s = Math.sin(car.yaw), ahead = R.ride ? 40 : 30;
-    if (Math.hypot(x + c * ahead - (R.cx ?? 1e9), z - s * ahead - (R.cz ?? 1e9)) > 6 || all) { R.cx = x + c * ahead; R.cz = z - s * ahead; for (const i of B.centre(R.cx, R.cz)) { const b = B.list[i]; b.lit = F.chart.seen(b.x + F.gx, b.z + F.gz); const t = target(b); B.move(i, t[0] - 2.5); B.paint(i, ...shade(t[1], 0.4), 0); B.aim(i, t, b.r * 0.15); } }
+    if (Math.hypot(x + c * ahead - (R.cx ?? 1e9), z - s * ahead - (R.cz ?? 1e9)) > 6 || all) { R.cx = x + c * ahead; R.cz = z - s * ahead; for (const i of B.centre(R.cx, R.cz)) { const b = B.list[i]; b.lit = F.chart.seen(b.x + F.gx, b.z + F.gz); const t = target(b); B.w[i] = t[3] ?? 0; B.relief(b); B.move(i, t[0] - 2.5); B.paint(i, ...shade(t[1], 0.4), 0); B.aim(i, t, b.r * 0.15); } }
     B.list.forEach((b, i) => { if (b.lit) return; const d = Math.hypot(b.x - x, b.z - z); if (d < REACH) { b.lit = true; B.aim(i, target(b), Math.max(0, d - 26) / 130 + b.r * 0.12); } });
   };
   const all = () => { R.cx = null; const x = X(), z = Z(); B.centre(x + Math.cos(car.yaw) * 30, z - Math.sin(car.yaw) * 30); B.list.forEach((b) => { b.lit = Math.hypot(b.x - x, b.z - z) < REACH || F.chart.seen(b.x + F.gx, b.z + F.gz); }); B.build((x_, z_, b) => target(b), still ? () => 0 : (b) => Math.hypot(b.x - x, b.z - z) / 110, 0.7); if (still) B.finish(); };
@@ -49,7 +49,7 @@ export function roam(F, cad, { names, onArrive, onTell }) {
     }
     scan = { points, hits };
   };
-  const clash = () => { for (const lx of [ROBOT.front, 0.08, -ROBOT.rear]) for (const ly of [-0.13, 0, 0.13]) { const [x, y] = car.toWorld(lx, ly); if (top(x * 10, -y * 10) > R.y + 1.15) return true; } return false; };
+  const clash = () => { for (const lx of [ROBOT.front, 0.08, -ROBOT.rear]) for (const ly of [-0.13, 0, 0.13]) { const [x, y] = car.toWorld(lx, ly); if (top(x * 10, -y * 10) > R.y + 0.8) return true; } return false; };
   const move = (dt, v, steer) => { const was = [car.x, car.y, car.yaw], v0 = car.v; car.step(dt, v, steer); if (clash()) { [car.x, car.y, car.yaw] = was; if (Math.abs(v0) > 0.25) R.bump = 1; car.v = -v0 * 0.3; if (Math.abs(car.v) < 0.08) car.v = 0; return false; } rolled += ((v0 + car.v) / 2) * dt * 10; return true; };
 
   // ---- three ways to move
@@ -94,13 +94,13 @@ export function roam(F, cad, { names, onArrive, onTell }) {
   // Parked, it turns to face the street, ready to leave.
   R.rest = (dt) => { if (!rover.root.visible) return; car.yaw += wrap(-Math.PI / 2 - car.yaw) * (still ? 1 : 1 - Math.exp(-dt * 2.5)); pose(dt); };
   // The first look outside: the robot has just rolled out of the lab.
-  R.begin = (x, z, yaw = Math.PI / 2) => { const [i, j] = plot(x, z); F.settle(i, j); R.set(x, z, yaw); R.start(); R.y = 0; all(); pose(1); chase(0, true); F.world = R; F.want = F.shift = 0; F.stage.resize(); F.show(); };
+  R.begin = (x, z, yaw = Math.PI / 2) => { B.raw = F.open_; const [i, j] = plot(x, z); F.settle(i, j); R.set(x, z, yaw); R.start(); R.y = 0; all(); pose(1); chase(0, true); F.world = R; F.want = F.shift = 0; F.stage.resize(); F.show(); };
 
   let k0 = 0;
   R.update = (dt) => {
     const s = F.stage; if (R.ride) { if (byRide(dt)) return true; } else if (R.keys.size) { if (R.auto) { R.auto = null; last = null; place(); R.tellAll(''); } byHand(dt); } else if (R.auto) byPlan(dt); else if (Math.abs(car.v) > 0.004) byHand(dt);
     const [i, j] = plot(...R.here()); if (i !== F.origin[0] || j !== F.origin[1]) { F.settle(i, j); R.cx = R.cx == null ? null : 1e9; } const [gx, gz] = R.here(), id = placeAt(gx, gz);
-    const W = [WEST - 26, EAST + 26, TOPZ - 26, BOTZ + 26]; if (gx < W[0] || gx > W[1] || gz < W[2] || gz > W[3]) { R.set(Math.max(W[0], Math.min(W[1], gx)), Math.max(W[2], Math.min(W[3], gz)), car.yaw); }
+    const W = [WEST - 8.5, EAST + 8.5, TOPZ - 8.5, BOTZ + 8.5]; if (gx < W[0] || gx > W[1] || gz < W[2] || gz > W[3]) { R.set(Math.max(W[0], Math.min(W[1], gx)), Math.max(W[2], Math.min(W[3], gz)), car.yaw); }
     wake(); pose(dt); chase(dt); F.show(); R.bump = Math.max(0, (R.bump ?? 0) - dt * 3);
     if (!R.auto && (tick += dt) > 0.09) { tick = 0; look(); }
     if (!still) beam = (beam + dt * 6.5) % TURN; const facing = (((car.yaw + beam) % TURN) + TURN) % TURN, [ox, oy] = car.toWorld(ROBOT.laserX, 0); B.see(ox * 10, R.y + 1.4, -oy * 10, ranges, facing); u.sight.value += ((R.ride ? 0.12 : 0.4) - u.sight.value) * Math.min(1, dt * 3);

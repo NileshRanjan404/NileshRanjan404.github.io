@@ -15,8 +15,33 @@ function road(blocks) {
   for (const s of STREETS) for (let i = 1; i < AVENUES.length; i++) quad(AVENUES[i - 1] + W, AVENUES[i] - W, s - W, s + W, (x, z) => [s - z, x - AVENUES[i - 1], 0]);
   for (const id of Object.keys(MAP)) { const [x, z] = gate(id), far = MAP[id][1] * PZ + (id === 'lab' ? -48 : FRONT[id]), [a, b] = id === 'lab' ? [z + W, far] : [far, z - W]; quad(x - W, x + W, a, b, (u, v) => [u - x, id === 'lab' ? v - a : b - v, 2]); }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('way', new THREE.Float32BufferAttribute(way, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(pos.map((_, i) => (i % 3 === 1 ? 1 : 0)), 3));
-  const m = new THREE.MeshStandardMaterial({ metalness: 0, envMapIntensity: 0.7 }); blocks.dress(m, true, true);
+  const m = new THREE.MeshStandardMaterial({ metalness: 0, envMapIntensity: 0.7 }); blocks.dress(m, true, 'road');
   const o = new THREE.Mesh(g, m); o.position.y = -0.04; o.receiveShadow = true; o.frustumCulled = false; return o;
+}
+
+// Cast kerb stones along every edge of the road, laid end to end. Beside the way into a place they are painted.
+function kerbs(group, blocks) {
+  const at = [], run = (x, z, along, from, to, mark) => { const n = Math.max(1, Math.round((to - from) / 8)), l = (to - from) / n; for (let i = 0; i < n; i++) { const c = from + (i + 0.5) * l; at.push([along ? x : c, along ? c : z, along, l - 0.07, mark && i % 2 === 0]); } }, K = W + 0.24, ids = Object.keys(MAP);
+  for (const a of AVENUES) for (let i = 1; i < STREETS.length; i++) for (const s of [-1, 1]) run(a + s * K, 0, 1, STREETS[i - 1] + W, STREETS[i] - W);
+  for (const s of STREETS) for (let i = 1; i < AVENUES.length; i++) for (const v of [-1, 1]) {
+    const [x0, x1] = [AVENUES[i - 1] + W, AVENUES[i] - W], id = ids.find((q) => { const [gx, gz] = gate(q); return gz === s && gx > x0 && gx < x1 && (q === 'lab' ? 1 : -1) === v; });
+    if (id) { const [gx] = gate(id); run(0, s + v * K, 0, x0, gx - W); run(0, s + v * K, 0, gx + W, x1); } else run(0, s + v * K, 0, x0, x1);
+  }
+  for (const id of ids) { const [x, z] = gate(id), far = MAP[id][1] * PZ + (id === 'lab' ? -48 : FRONT[id]), [a, b] = id === 'lab' ? [z + W, far] : [far, z - W]; for (const s of [-1, 1]) run(x + s * K, 0, 1, a, b, true); }
+  const m = new THREE.MeshStandardMaterial({ roughness: 0.85, envMapIntensity: 0.6 }); blocks.dress(m, true, 'prop'); const o = new THREE.InstancedMesh(box(0.46, 0.62, 1, 0, 0), m, at.length), c = new THREE.Color();
+  at.forEach(([x, z, along, l, mark], i) => { M.compose(new THREE.Vector3(x, 0, z), Q.setFromAxisAngle(UP, along ? 0 : Math.PI / 2), new THREE.Vector3(1, 1, l)); o.setMatrixAt(i, M); o.setColorAt(i, c.set(mark ? '#d9a91c' : '#8b929c')); }); o.receiveShadow = true; o.frustumCulled = false; group.add(o);
+}
+
+// The fence round the whole ground: steel posts and welded mesh, just outside the ring road.
+function fence(group, steel) {
+  const [x0, x1, z0, z1] = [WEST - W - 5, EAST + W + 5, STREETS[0] - W - 5, STREETS[3] + W + 5], posts = [], H = 5.4;
+  const c = document.createElement('canvas'), g = c.getContext('2d'); c.width = c.height = 128; g.strokeStyle = '#fff'; g.lineWidth = 5; for (let i = 0; i < 4; i++) { g.beginPath(); g.moveTo(i * 32 + 16, 0); g.lineTo(i * 32 + 16, 128); g.stroke(); } g.lineWidth = 4; for (let i = 0; i < 2; i++) { g.beginPath(); g.moveTo(0, i * 64 + 32); g.lineTo(128, i * 64 + 32); g.stroke(); }
+  const map = new THREE.CanvasTexture(c); map.wrapS = map.wrapT = THREE.RepeatWrapping; map.anisotropy = 8; const net = new THREE.MeshBasicMaterial({ color: '#6b7a92', alphaMap: map, transparent: true, opacity: 0.55, side: THREE.DoubleSide, depthWrite: false });
+  for (const [ax, az, bx, bz] of [[x0, z0, x1, z0], [x1, z0, x1, z1], [x1, z1, x0, z1], [x0, z1, x0, z0]]) {
+    const l = Math.hypot(bx - ax, bz - az), n = Math.round(l / 8); for (let i = 0; i < n; i++) posts.push([ax + ((bx - ax) * i) / n, az + ((bz - az) * i) / n]);
+    const p = new THREE.PlaneGeometry(l, H - 0.4), uv = p.attributes.uv; for (let k = 0; k < 4; k++) uv.setXY(k, (uv.getX(k) * l) / 2, (uv.getY(k) * H) / 2); const o = new THREE.Mesh(p, net); o.position.set((ax + bx) / 2, H / 2, (az + bz) / 2); o.rotation.y = ax === bx ? Math.PI / 2 : 0; group.add(o);
+  }
+  const o = new THREE.InstancedMesh(mergeGeometries([box(0.22, H, 0.22, 0, H / 2), box(0.8, 0.3, 0.8, 0, 0.1)]), steel, posts.length); posts.forEach(([x, z], i) => o.setMatrixAt(i, M.makeTranslation(x, 0, z))); o.frustumCulled = false; o.castShadow = true; group.add(o);
 }
 
 function lamps(group, steel) {
@@ -76,12 +101,12 @@ function hills(scene, sky) {
 }
 
 export function roadwork(scene, blocks, names, sky) {
-  const group = new THREE.Group(), steel = new THREE.MeshStandardMaterial({ color: '#4b5667', roughness: 0.5, metalness: 0.7 }); scene.add(group);
+  const group = new THREE.Group(), steel = new THREE.MeshStandardMaterial({ color: '#66707e', roughness: 0.55, metalness: 0.45 }); blocks.dress(steel, true, 'prop'); scene.add(group);
   const far_ = new THREE.MeshStandardMaterial({ color: '#0f141c', roughness: 0.95 });
   // Flat ground beyond the blocks. It leaves out the part where the blocks are, because some of them reach lower.
   far_.onBeforeCompile = (s) => { s.uniforms.area = blocks.u.area; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 at;').replace('#include <begin_vertex>', '#include <begin_vertex>\nat = (modelMatrix * vec4(position, 1.)).xz;'); s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 at; uniform vec2 area;').replace('void main() {', 'void main() { if (abs(at.x - area.x) < 87. && abs(at.y - area.y) < 79.) discard;'); };
   const ground = new THREE.Mesh(new THREE.PlaneGeometry(1400, 1400).rotateX(-Math.PI / 2), far_); ground.position.y = -0.55; scene.add(ground);
-  group.add(road(blocks)); lamps(group, steel); masts(group, steel); const { frame, out } = gates(group, steel, names); windows(group); const far = hills(scene, sky);
+  group.add(road(blocks)); kerbs(group, blocks); fence(group, steel); lamps(group, steel); masts(group, steel); const { frame, out } = gates(group, steel, names); windows(group); const far = hills(scene, sky);
   return {
     group, far,
     // The land's zero point moved.
