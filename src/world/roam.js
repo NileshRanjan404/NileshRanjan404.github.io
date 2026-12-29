@@ -9,7 +9,7 @@ import { ROBOT, PLAN } from '../sim/config.js';
 import { plan } from '../sim/planner.js';
 import { Cloud, Curves } from '../scenes/room.js';
 import { SKY, beacon, shade, step } from './field.js';
-import { solidAt } from './campus.js';
+import { solidsNear, solidAt } from './campus.js';
 import { MAP, PX, PZ, pad, placeAt, plot, route } from './land.js';
 
 const TURN = Math.PI * 2, REACH = 60, RANGE = 44, RAYS = 180, NIGHT = { ...SKY, top: '#0a1226', low: '#1f2d45', fog: 0.0052, key: '#ffcfa6', power: 0.9, from: [-22, 23, -36], hemi: 0.95, wall: 0, height: 13 };
@@ -45,9 +45,9 @@ export function roam(F, cad, { names, onArrive, onTell }) {
 
   // ---- LiDAR: rays over the ground until something stands higher than the sensor
   const look = () => {
-    const [ox, oy] = car.toWorld(ROBOT.laserX, 0), x0 = ox * 10, z0 = -oy * 10, edge = R.y + 1.2, points = [], hits = [], [gx, gz] = [F.gx, F.gz];
+    const [ox, oy] = car.toWorld(ROBOT.laserX, 0), x0 = ox * 10, z0 = -oy * 10, edge = R.y + 1.2, points = [], hits = [], [gx, gz] = [F.gx, F.gz], solid = solidsNear(x0 + gx, z0 + gz, RANGE);
     for (let i = 0; i < RAYS; i++) {
-      const a = car.yaw + (i / RAYS) * TURN, dx = Math.cos(a), dz = -Math.sin(a); let d = 2; for (; d < RANGE; d += 1) if (top(x0 + dx * d, z0 + dz * d) > edge) break;
+      const a = car.yaw + (i / RAYS) * TURN, dx = Math.cos(a), dz = -Math.sin(a); let d = 2; for (; d < RANGE; d += 1) { const px = x0 + dx * d, pz = z0 + dz * d; if (B.h1busy(px, pz) > edge || (solid && solid(px + gx, pz + gz) > edge)) break; }
       const hit = d < RANGE; if (hit) { points.push(ROBOT.laserX + (d / 10) * Math.cos(a - car.yaw), (d / 10) * Math.sin(a - car.yaw)); hits.push(-1); } for (let q = 2; q < d; q += 4) F.chart.mark(x0 + dx * q + gx, z0 + dz * q + gz, 1); if (hit) F.chart.mark(x0 + dx * (d + 1) + gx, z0 + dz * (d + 1) + gz, 2);
       const n = Math.round((((a / TURN) % 1) + 1) * 360) % 360; ranges[n] = ranges[(n + 1) % 360] = d;
     }

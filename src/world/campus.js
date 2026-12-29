@@ -144,4 +144,6 @@ export function campus(group, blocks, { small }) {
   const cones = new Cones(group, steel); return { cones, plant: (lands) => grass(group, blocks, lands, small) };
 }
 // Height of whatever solid thing stands at a point of the land, or 0.
+// The same for many points round one spot: only what stands within reach is looked at. None at all: null.
+export function solidsNear(x, z, reach) { const near = solids.filter((o) => Math.abs(x - o.x) < o.r + reach && Math.abs(z - o.z) < o.r + reach); return near.length ? (px, pz) => { for (let i = 0; i < near.length; i++) { const o = near[i], dx = px - o.x, dz = pz - o.z; if (Math.abs(dx) > o.r || Math.abs(dz) > o.r) continue; if (Math.abs(dx * o.c - dz * o.s) < o.w && Math.abs(dx * o.s + dz * o.c) < o.d) return o.h; } return 0; } : null; }
 export function solidAt(x, z) { for (const o of solids) { const dx = x - o.x, dz = z - o.z; if (Math.abs(dx) > o.r || Math.abs(dz) > o.r) continue; if (Math.abs(dx * o.c - dz * o.s) < o.w && Math.abs(dx * o.s + dz * o.c) < o.d) return o.h; } return 0; }
