@@ -373,3 +373,4 @@ kbd{font:650 13px/1 inherit;font-family:inherit;display:inline-grid;place-items:
 .go .share{border:0;background:none;padding:0;min-height:0;font:inherit;color:var(--text);text-decoration:underline;text-underline-offset:4px;text-decoration-color:var(--control);cursor:pointer}.go input{width:100%;background:#111927;color:var(--text);border:1px solid var(--line);border-radius:8px;padding:7px 9px;font-size:14px}
 .making{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:26px 40px;margin:26px 0}.making dt{font-weight:650;font-size:18px;margin-bottom:5px}.making dd{margin:0;color:var(--soft)}.making a{color:var(--text)}#built .wide{max-width:68ch}
 .think button{flex:none}
+.think li{flex:none}
