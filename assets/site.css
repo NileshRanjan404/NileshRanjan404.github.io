@@ -387,3 +387,19 @@ kbd{font:650 13px/1 inherit;font-family:inherit;display:inline-grid;place-items:
 @media(min-width:761px){.intro .links{flex-wrap:nowrap}.intro .links>*{white-space:nowrap;padding-inline:15px}}
 @media(max-width:760px){.intro #walk{display:none}}
 @media(max-height:480px){#tell{bottom:auto;top:66px;max-width:min(560px,calc(100vw - 220px))}}
+
+/* Reading sizes for the 3D places: nothing people need to read is smaller than 15 pixels, and one step separates each level. */
+#world-panel{width:366px;border-radius:8px;background:#0c121cf5;border-color:#2c394d;padding:20px 22px 16px;gap:15px}
+#world-panel h2{font-size:27px;letter-spacing:-.02em}#world-panel p{font-size:16.5px;line-height:1.5;color:#d3dce7}#world-panel .where{font-size:15px;letter-spacing:.01em}#world-panel .say{font-size:17px;line-height:1.45}
+#world-panel .btns button,#world-panel .btns .button,#world-panel .switch button{font-size:16px;border-radius:7px}#world-panel .switch{border-radius:8px}#world-panel .choices button{font-size:15.5px;border-radius:7px}
+#world-panel .fine,#world-panel .cap,.cam figcaption,.read dt,.facts dt,#world-panel .facts .origin{font-size:15px;color:#a9b6c8}.read dd{font-size:17.5px}.facts dd,#world-panel ul,#world-panel .go a,.more-about summary,.dial{font-size:16px}
+.callouts button{width:186px}.callouts b{font-size:17px;line-height:1.35}.callouts button span{font-size:15px;color:#c0ccdb}.callouts polyline{stroke-width:1.5}
+.think{right:410px;gap:14px}.think p{font-size:21px;line-height:1.42;max-width:44ch;border-radius:8px;background:#0b0f17ee;padding:13px 22px}.think ol{border-radius:8px}.think button{font-size:16px;border-radius:6px}.think .now{color:var(--bg);background:var(--accent);font-weight:650}.think .now::after{background:#0b0f17}
+#tell{font-size:18px;border-radius:8px;padding:12px 20px;line-height:1.45}.field-spots .spot span{font-size:15px;border-radius:5px;background:#0b0f17f0}#found{font-size:15px}#chart{border-radius:8px}
+#show .say{font-size:24px;border-radius:8px}
+@media(max-width:900px){.think{right:14px}}
+@media(max-width:760px){#world-panel{width:auto;border-radius:12px 12px 0 0;padding:15px 18px 18px;gap:11px}#world-panel h2{font-size:22px}#world-panel p{font-size:16px}.callouts button{width:122px}.callouts b{font-size:14.5px}.callouts button span{display:none}.think{right:8px;gap:7px}.think p{font-size:16px;padding:9px 13px}.think button{font-size:15px}#tell{font-size:15.5px;padding:9px 13px}.field-spots .spot span{font-size:14px}#show .say{font-size:18px}}
+.callouts button span{white-space:nowrap}.callouts button b{white-space:nowrap}
+.callouts button{width:172px}
+@media(max-width:760px){.callouts button{width:124px}.callouts b{font-size:14px;padding:0 6px;border-radius:4px;background:rgba(11,15,23,.74)}}
+@media(max-width:760px){.map .spot::before{display:none}.map .spot span{left:14px;font-size:13px;padding:4px 6px}}

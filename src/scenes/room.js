@@ -67,15 +67,15 @@ export class Cloud {
 }
 
 // All the candidate curves as flat ribbons in one mesh.
-const N = 26, COLOURS = { free: new THREE.Color('#7f9cc9'), rejected: new THREE.Color('#ee5a47'), best: new THREE.Color('#ffd43b') };
+const N = 26, COLOURS = { free: new THREE.Color('#a9c4ec'), rejected: new THREE.Color('#ff4a34'), best: new THREE.Color('#ffd43b') };
 const MARK = new THREE.Color(1.5, 1.7, 2);
 export class Curves {
   constructor(scene, count = 18) {
     this.count = count;
-    const g = (this.geometry = new THREE.BufferGeometry()), v = count * N * 2, index = [];
+    const g = (this.geometry = new THREE.BufferGeometry()), v = (count + 1) * N * 2, index = [];
     g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(v * 3), 3).setUsage(THREE.DynamicDrawUsage));
     g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(v * 4), 4).setUsage(THREE.DynamicDrawUsage));
-    for (let a = 0; a < count; a++) for (let i = 0; i < N - 1; i++) { const o = (a * N + i) * 2; index.push(o, o + 1, o + 2, o + 1, o + 3, o + 2); }
+    for (let a = 0; a <= count; a++) for (let i = 0; i < N - 1; i++) { const o = (a * N + i) * 2; index.push(o, o + 1, o + 2, o + 1, o + 3, o + 2); }
     g.setIndex(index);
     this.mesh = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide, toneMapped: false }));
     this.mesh.frustumCulled = false; this.mesh.renderOrder = -1; scene.add(over(this.mesh));
@@ -88,16 +88,19 @@ export class Curves {
     plan.arcs.forEach((arc, a) => {
       const see = view?.(arc, a), best = a === plan.best && (!see || see.best), known = !see || see.verdict, mark = see?.mark, c = mark ? MARK : best ? COLOURS.best : arc.rejected && known ? COLOURS.rejected : COLOURS.free;
       // rejected curves are drawn a little past the point where they hit something
-      const length = (arc.rejected ? (known ? Math.min(arc.length, arc.free + 0.32) : arc.length) : arc.free) * (see ? see.grow : 1), dim = see && see.grow < 0.01 ? 0 : 1, w = mark ? 0.016 : best ? 0.013 : 0.0045, h = mark ? 0.07 : best ? 0.05 : 0.03;
+      const length = (arc.rejected ? (known ? Math.min(arc.length, arc.free + 0.32) : arc.length) : arc.free) * (see ? see.grow : 1), dim = (see && see.grow < 0.01 ? 0 : 1) * (see ? see.fade ?? 1 : arc.rejected ? 0.45 : 1), w = mark ? 0.02 : best ? 0.024 : arc.rejected && known ? 0.0085 : 0.0075, h = mark ? 0.07 : best ? 0.05 : 0.03;
       for (let i = 0; i < N; i++) {
-        const [x, y, th] = arcPose(0.205 + (Math.max(length, 0.05) * i) / (N - 1), arc.steer), o = (a * N + i) * 2, fade = 1 - (i / (N - 1)) * 0.55;
+        const [x, y, th] = arcPose(0.205 + (Math.max(length, 0.05) * i) / (N - 1), arc.steer), o = (a * N + i) * 2, fade = 1 - (i / (N - 1)) * (best ? 0.15 : 0.5);
         for (const s of [0, 1]) {
           const k = s ? w : -w, [wx, wy] = car.toWorld(x - Math.sin(th) * k, y + Math.cos(th) * k);
-          position.setXYZ(o + s, wx * S, h, -wy * S); color.setXYZW(o + s, c.r, c.g, c.b, (best || mark ? 1 : arc.rejected ? 0.75 : 0.6) * fade * dim);
+          position.setXYZ(o + s, wx * S, h, -wy * S); color.setXYZW(o + s, c.r, c.g, c.b, (best || mark ? 1 : arc.rejected ? 0.9 : 0.75) * fade * dim);
         }
       }
     });
-    this.geometry.setDrawRange(0, plan.arcs.length * (N - 1) * 6);
+    // The strip of floor the robot's body will cover on the way it chose: 28 cm wide, from the middle of the robot.
+    const win = plan.arcs[plan.best], look = win && view?.(win, plan.best), on = win && (!look || look.best) ? 1 : 0, far = win ? win.free * (look?.grow ?? 1) : 0;
+    for (let i = 0; i < N; i++) { const o = (this.count * N + i) * 2, q = i / (N - 1); if (!win) { color.setW(o, 0); color.setW(o + 1, 0); continue; } const [x, y, th] = arcPose(0.07 + (far + 0.135) * q, win.steer); for (const s of [0, 1]) { const k = s ? 0.14 : -0.14, [wx, wy] = car.toWorld(x - Math.sin(th) * k, y + Math.cos(th) * k); position.setXYZ(o + s, wx * S, 0.022, -wy * S); color.setXYZW(o + s, 1, 0.72, 0.14, 0.3 * on * (1 - q * 0.7)); } }
+    this.geometry.setDrawRange(0, (this.count + 1) * (N - 1) * 6);
     position.needsUpdate = color.needsUpdate = true;
   }
 }

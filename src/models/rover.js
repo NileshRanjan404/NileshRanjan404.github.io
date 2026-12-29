@@ -7,13 +7,15 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { tyre, board, perf, cooler, pill } from './details.js';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { mergeGeometries, toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js';
 
 let cad;
 export function loadCad(url) {
   cad ??= pull(url).then((u) => new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(u)).then((g) => {
     const parts = {};
     g.scene.traverse((o) => { if (o.isMesh) { let n = o; while (n && !n.name) n = n.parent; o.updateWorldMatrix(true, false); parts[o.name || n.name] = { geometry: o.geometry, matrix: o.matrixWorld.clone() }; } });
+    // Printed and cut parts have sharp edges, so flat faces must not be shaded round their corners.
+    for (const p of Object.values(parts)) { p.geometry = toCreasedNormals(p.geometry, 0.5); p.geometry.computeBoundingBox(); }
     return parts;
   });
   return cad;
@@ -23,7 +25,7 @@ const std = (color, roughness = 0.6, metalness = 0) => new THREE.MeshStandardMat
 let maps; const pic = (k) => (maps ??= { green: board('#17603a', '#2b8a55', { seed: 7, chips: 4 }), blue: board('#0d3f86', '#2c69bd', { seed: 21, chips: 5 }), power: board('#0e3f80', '#2f6fc0', { seed: 63, chips: 2, pads: 0 }), perf: perf(), cooler: cooler() })[k];
 const textured = (k, roughness, metalness = 0) => { const m = std('#ffffff', roughness, metalness); m.map = pic(k); return m; };
 const LOOK = {
-  acrylic: () => new THREE.MeshPhysicalMaterial({ color: '#0b0c0f', roughness: 0.34, clearcoat: 1, clearcoatRoughness: 0.04, envMapIntensity: 0.8 }),
+  acrylic: () => new THREE.MeshPhysicalMaterial({ color: '#0b0c0f', roughness: 0.34, clearcoat: 1, clearcoatRoughness: 0.04, envMapIntensity: 0.55 }),
   red: () => std('#b3161f', 0.52), grey: () => std('#5d6269', 0.72), rim: () => std('#d3d0c8', 0.48), rubber: () => { const m = std('#191a1c', 0.86); m.envMapIntensity = 0.5; return m; },
   steel: () => std('#a9aeb5', 0.42, 1), screw: () => std('#b9bdc3', 0.34, 1), dark: () => std('#33363c', 0.5), cool: () => textured('cooler', 0.4, 0.5), black: () => std('#141518', 0.5), gloss: () => new THREE.MeshPhysicalMaterial({ color: '#08090b', roughness: 0.18, clearcoat: 1, clearcoatRoughness: 0.05 }),
   pcbBlue: () => textured('blue', 0.42), pcbPower: () => textured('power', 0.42), pcbGreen: () => textured('green', 0.42), perf: () => textured('perf', 0.78), orange: () => std('#e2521d', 0.45), gold: () => std('#d8a93a', 0.35, 1),
@@ -32,8 +34,8 @@ const LOOK = {
 
 // Where each part moves in the exploded view.
 const APART = {
-  lidar: [0, 2.05, 0], pi: [0, 0.82, 0], arduino: [0, 1.55, 0], chassis: [0, 0, 0], camera: [1.15, 0, 0], steering: [0.95, 0, 0],
-  battery: [0, 0, 1.75], motor: [0, -0.8, 0], driver: [-1.25, 0, 0], wheels: [0, 0, 0],
+  lidar: [0, 2.32, 0], pi: [0, 0.86, 0], arduino: [0, 1.32, 0], chassis: [0, 0, 0], camera: [1.15, 0, 0], steering: [0.95, 0, 0],
+  battery: [0, 0, 2.05], motor: [0, -0.8, 0], driver: [-1.4, 0, 0], wheels: [0, 0, 0],
 };
 // The order in which it comes apart: from the top down, and the drive last.
 const ORDER = ['lidar', 'camera', 'pi', 'arduino', 'wheels', 'steering', 'driver', 'battery', 'motor', 'chassis'];
@@ -68,10 +70,10 @@ export function buildRover(parts) {
   real('chassis', 'clamp_left', 'grey'); real('chassis', 'clamp_right', 'grey');
   const low = [[-0.405, 0.65], [-0.405, -0.65]].map(([x, z]) => rod('chassis', 'steel', 0.03, 0.57, [x, 0.335, z]));
   const high = [[1.295, 0.57], [1.295, -0.57], [0.395, 0.57], [0.395, -0.57]].map(([x, z]) => rod('chassis', 'steel', 0.032, 0.46, [x, 0.9, z]));
-  plates[1].userData.lift = 0.42; plates[2].userData.lift = 0.95; high.forEach((m) => { m.userData.lift = 0.68; }); low.forEach((m) => { m.userData.lift = 0.2; });
+  plates[1].userData.lift = 0.46; plates[2].userData.lift = 1.62; high.forEach((m) => { m.userData.lift = 1.12; }); low.forEach((m) => { m.userData.lift = 0.2; });
 
   // pan-head screws on the plates, where the standoffs hold them
-  const topped = [[1.295, 0.57], [1.295, -0.57], [0.395, 0.57], [0.395, -0.57]].map(([x, z]) => { const a = rod('chassis', 'screw', 0.052, 0.034, [x, 1.187, z], 'y', 18), b = box('chassis', 'dark', [0.074, 0.006, 0.014], [x, 1.206, z]); b.rotation.y = x * 7 + z; return [a, b]; }).flat(); topped.forEach((m) => { m.userData.lift = 0.95; });
+  const topped = [[1.295, 0.57], [1.295, -0.57], [0.395, 0.57], [0.395, -0.57]].map(([x, z]) => { const a = rod('chassis', 'screw', 0.052, 0.034, [x, 1.187, z], 'y', 18), b = box('chassis', 'dark', [0.074, 0.006, 0.014], [x, 1.206, z]); b.rotation.y = x * 7 + z; return [a, b]; }).flat(); topped.forEach((m) => { m.userData.lift = 1.84; });
 
   // LiDAR
   rod('lidar', 'black', 0.4, 0.05, [0.845, 1.195, 0], 'y', 48); rod('lidar', 'gloss', 0.38, 0.34, [0.845, 1.39, 0], 'y', 64);

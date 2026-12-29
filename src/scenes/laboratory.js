@@ -71,7 +71,7 @@ export async function laboratory(explorer, base, version, { small, onPlace, onIn
 
   const apply = () => {
     hall.set(now.level, now);
-    const k = now.level[0], rest = (now.level[1] + now.level[2]) / 2;
+    const k = now.level[0], rest = Math.max((now.level[1] + now.level[2]) / 2, lab.apart ? 0.75 : 0);   // in pieces, the room dims but the lights on the robot stay
     stage.scene.environmentIntensity = 1.5 * (k * 0.5 + rest * 0.5) + 0.02 + now.dots * 0.05; lamps[0].intensity = power[0] * k; lamps[1].intensity = power[1] * Math.max(0.35 * k + 0.65 * rest, now.dots * 0.2); lamps[2].intensity = power[2] * now.level[3];
     led.material.uniforms.k.value = now.led; led.material.uniforms.a.value = -now.phase - HEAD;
     letters.material.color.setScalar(now.power); shade.material.opacity = 0.62 * Math.min(1, k * 1.2);
@@ -129,9 +129,9 @@ export async function laboratory(explorer, base, version, { small, onPlace, onIn
   // ---- the workshop: the robot rises off its turntable and comes apart while the beam passes through it
   lab.workshop = (on) => {
     if (lab.intro !== null) lab.finish(); if (on === !!lab.apart) return; if (lab.place) lab.leave(); if (lab.awake) lab.wake(false, true); lab.apart = on; lab.cut = on ? 1.5 : 0; stage.dirty = true; explorer.setApart(on ? 1 : 0, 4.6);
-    if (on) { Object.assign(want, { level: [1.15, 0.24, 0.16, 0.3, 0.22, 0.22], dots: 0.9, line: 0.8, ring: 1.2, power: 0.5, sector: 0 }); stage.touched = true; lab.fit(); } else { rest(); explorer.select(null, false); stage.touched = false; stage.goHome(); }
+    if (on) { Object.assign(want, { level: [1.2, 0.13, 0.07, 0.12, 0.08, 0.08], dots: 0.12, line: 0.12, ring: 0.55, power: 0.2, sector: 0 }); stage.touched = true; lab.fit(); } else { rest(); explorer.select(null, false); stage.touched = false; stage.goHome(); }
   };
-  lab.fit = () => { const { clientWidth: w, clientHeight: h } = stage.host, a = (w > 900 ? w - 372 : w) / h, k = w < 700 ? 2.1 : Math.max(1, 1.42 / a); stage.look(V(...(VIEWS[lab.angle] ?? VIEWS.corner)).multiplyScalar(k).add(V(0, 2.2, 0)), V(0, 2.2, 0), 1.7); };
+  lab.fit = () => { const { clientWidth: w, clientHeight: h } = stage.host, a = (w > 900 ? w - 372 : w) / h, k = w < 700 ? 1.55 : (lab.angle === 'above' ? 1.62 : 1.14) * Math.max(1, 1.42 / a); stage.controls.maxDistance = 30; stage.look(V(...(VIEWS[lab.angle] ?? VIEWS.corner)).multiplyScalar(k).add(V(0, 2.45, 0)), V(0, 2.45, 0), 1.7); };
   lab.see = (angle) => { lab.angle = angle; lab.fit(); };
   // ---- waking the robot: the lamps go down, the scanner spins up, and every part reports in turn
   lab.wake = (on, quiet = false) => {
@@ -152,7 +152,7 @@ export async function laboratory(explorer, base, version, { small, onPlace, onIn
   stage.controls.addEventListener('start', () => { lab.hands = true; });
   // How fast the wheels turn on the stand: up to the robot's top speed, once with the wheels straight and once while steering.
   lab.drive = () => { if (!lab.awake || still) return 0; const t = lab.woke, a = BOOT[6].at; return 3.83 * ease((t - a - 0.2) / 0.8) * (1 - ease((t - READY + 0.7) / 1.4)); };
-  lab.closer = () => { const { clientWidth: w, clientHeight: h } = stage.host, a = (w > 900 ? w - 372 : w) / h, k = w < 700 ? 1.85 : Math.max(1, 1.3 / a); lab.flat = true; stage.look(V(-5.2, 2.3, 5.4).multiplyScalar(k).add(V(0, 0.9, 0)), V(0, 0.95, 0), 1.6); };
+  lab.closer = () => { const { clientWidth: w, clientHeight: h } = stage.host, a = (w > 900 ? w - 372 : w) / h, k = w < 700 ? 1.47 : Math.max(1, 1.3 / a); lab.flat = true; stage.look(V(-5.2, 2.3, 5.4).multiplyScalar(k).add(V(0, 0.9, 0)), V(0, 0.95, 0), 1.6); };
   // What the sensors take in: the hall goes dark except for what the scanner reaches.
   lab.senses = (on, own) => { if (!own) lab.ready(); lab.sensing = on; Object.assign(want, on ? { level: [0.16, 0.03, 0.03, 0.06, 0.04, 0.04], dots: 1, line: 1, ring: 0.5, power: 0.15, sector: 0 } : { level: [0.9, 0.34, 0.3, 0.42, 0.32, 0.32], dots: 0.12, line: 0.7, ring: 1.3, power: 0.7, sector: 0 }); if (on) sound.play('scan'); stage.dirty = true; };
 
@@ -184,7 +184,7 @@ export async function laboratory(explorer, base, version, { small, onPlace, onIn
     if (lab.cut > 0) { lab.cut -= dt; now.phase += dt * 5; if (lab.cut <= 0) { want.dots = 0; want.line = 0.5; } }
     lab.time += dt; const busy = things.update(dt, lab.time);
     const pan = lab.panTo?.(stage.host.clientWidth, stage.host.clientHeight) ?? lab.pan; if (Math.abs(pan[0] - lab.pan[0]) + Math.abs(pan[1] - lab.pan[1]) > 0.5) { const q = still ? 1 : 1 - Math.exp(-dt * 3); lab.pan = lab.pan.map((v, i) => v + (pan[i] - v) * q); stage.onResize(stage.host.clientWidth, stage.host.clientHeight); stage.camera.updateProjectionMatrix(); stage.dirty = true; }
-    if (!lab.place && !stage.tween && !out && !lab.walk?.active) stage.controls.maxDistance = lab.apart || lab.awake ? (stage.host.clientWidth < 700 ? 40 : 22) : 11.5; if (!stage.tween) lab.flat = !!(lab.awake || lab.apart);
+    if (!lab.place && !stage.tween && !out && !lab.walk?.active) stage.controls.maxDistance = lab.apart || lab.awake ? (stage.host.clientWidth < 700 ? 48 : 30) : 11.5; if (!stage.tween) lab.flat = !!(lab.awake || lab.apart);
     if (lab.awake) { lab.woke += dt * (lab.pace ?? 1); boot(dt); const off = lab.booting && lab.woke < BOOT[3].at; now.spin += ((off ? 0 : lab.sensing ? 1.9 : 6.5) - now.spin) * (1 - Math.exp(-dt * (off ? 5 : 1.1))); }
     if (lab.intro !== null) { direct(dt); apply(); return true; }
     if (lab.place) {

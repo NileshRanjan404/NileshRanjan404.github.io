@@ -162,7 +162,7 @@ export class Blocks {
             vec2 d = bP.xz - eye.xz; float r = length(d), a = atan(-d.y, d.x), far = texture2D(range, vec2(fract(a / 6.2831853), .5)).r;
             float seen = 1. - smoothstep(far + .25, far + .9, r), age = mod(beamAt - a, 6.2831853);
             float glow = seen * (.42 + 1.1 * exp(-age * .8)) * exp(-r * .01);
-            vec3 lit = outgoingLight * (.03 + 1.5 * glow) + wallColor * seen * (diffuseColor.rgb * .5 * exp(-age * 2.4) / (1. + r * .05));
+            vec3 lit = outgoingLight * (.11 + 1.45 * glow) + wallColor * seen * (diffuseColor.rgb * .5 * exp(-age * 2.4) / (1. + r * .05));
             float line = (1. - smoothstep(.05, .05 + fwidth(bP.y) * 1.5, abs(bP.y - eye.y))) * ${soil ? 'smoothstep(.0, .12, 1. - bN.y)' : '(up ? 0. : 1.)'}; lit += wallColor * line * seen * (.6 + 3.5 * exp(-age * 3.));
             float rim = exp(-pow((r - far) * 2.2, 2.)) * (up ? .16 : 0.) * (.3 + exp(-age * 2.)); lit += wallColor * rim * step(bP.y, eye.y);
             outgoingLight = mix(outgoingLight, lit, sight);

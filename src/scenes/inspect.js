@@ -10,7 +10,7 @@ export const LINKS = [
 ];
 export const SAYS = {
   lidar: ['YDLidar TG15', 'sends the Pi distances', 'sees all the way round'], camera: ['Logitech C270', 'sends the Pi pictures', 'sees 38° ahead'], pi: ['Finds, tracks and plans', 'sends speed and angle', ''],
-  arduino: ['Runs the servo and motor', 'runs servo and driver', ''], steering: ['Servo and linkage', 'turns the front wheels', ''], driver: ['BTS7960', 'feeds the motor', ''], motor: ['With an encoder', 'reports wheel counts', ''],
+  arduino: ['Runs servo and motor', 'runs servo and driver', ''], steering: ['Servo and linkage', 'turns the front wheels', ''], driver: ['BTS7960', 'feeds the motor', ''], motor: ['With an encoder', 'reports wheel counts', ''],
   battery: ['14.8 V', 'powers the driver', ''], chassis: ['Laser-cut plates', '', ''], wheels: ['7 cm across', '', ''],
 };
 // Numbers from the robot's README, firmware and agv.yaml. Nothing here is a measurement of how well the robot works.
@@ -70,13 +70,14 @@ export class Inspect {
   place() {
     if (!this.mode) return; const { stage: s, ex } = this, W = s.host.clientWidth, H = s.host.clientHeight, wide = W > 900, right = wide ? this.edge(W) : W - 6, floor = wide ? H - 24 : H * 0.62, top = wide ? 84 : 64; s.camera.updateMatrixWorld();
     const box = [1e9, -1e9], seen = this.labels.map((l) => { ex.rover.anchors[l.id].getWorldPosition(v).project(s.camera); const x = ((v.x + 1) / 2) * W, y = ((1 - v.y) / 2) * H; l.up = this.wanted(l.id) && !ex.hidden.has(l.id); if (l.up) { box[0] = Math.min(box[0], x); box[1] = Math.max(box[1], x); } return [l, x, y]; });
-    for (const h of ex.rover.hubs) { h.getWorldPosition(v).project(s.camera); const x = ((v.x + 1) / 2) * W; box[0] = Math.min(box[0], x); box[1] = Math.max(box[1], x); }
+    for (const h of ex.rover.hubs) { h.getWorldPosition(v).project(s.camera); const x = ((v.x + 1) / 2) * W, r = this.mode === 'apart' ? (0.36 * H) / (Math.tan((s.camera.fov * Math.PI) / 360) * s.camera.position.distanceTo(h.getWorldPosition(v))) : 0; box[0] = Math.min(box[0], x - r); box[1] = Math.max(box[1], x + r); }
     const mid = (box[0] + box[1]) / 2, one = ex.selected, left = seen.filter(([l, x]) => l.up && x < mid), rest = seen.filter(([l, x]) => l.up && x >= mid);
+    left.sort((a, b) => a[1] - b[1]); while (left.length > rest.length + 1) rest.push(left.pop()); rest.sort((a, b) => b[1] - a[1]); while (rest.length > left.length + 1) left.push(rest.pop());   // even columns
     for (const [l] of seen) { const on = l.up; l.b.classList.toggle('up', on); l.b.classList.toggle('on', l.id === one); l.line.style.opacity = l.dot.style.opacity = on ? 1 : 0; }
     const column = (list, side) => {
-      list.sort((a, b) => a[2] - b[2]); const w = wide ? 172 : 122, h = wide ? 46 : 26, x = side < 0 ? Math.max(wide ? 16 : 6, Math.min(box[0] - (wide ? 50 : 16) - w, right - 2 * w)) : Math.min(right - w, Math.max(box[1] + (wide ? 50 : 16), wide ? 220 : 100)); const ys = list.map(([, , y]) => y - h / 2);
+      list.sort((a, b) => a[2] - b[2]); const w = wide ? 172 : side < 0 ? 140 : 124, h = wide ? 50 : 26, x = side < 0 ? Math.max(wide ? 16 : 4, Math.min(box[0] - (wide ? 30 : 10) - w, right - 2 * w)) : Math.min(right - w, Math.max(box[1] + (wide ? 30 : 10), wide ? 220 : 100)); const ys = list.map(([, , y]) => y - h / 2);
       for (let i = 1; i < ys.length; i++) ys[i] = Math.max(ys[i], ys[i - 1] + h + 6); const over = (ys.at(-1) ?? 0) + h - floor; if (over > 0) { ys[ys.length - 1] -= over; for (let i = ys.length - 2; i >= 0; i--) ys[i] = Math.min(ys[i], ys[i + 1] - h - 6); } if (ys[0] < top) { ys[0] = top; for (let i = 1; i < ys.length; i++) ys[i] = Math.max(ys[i], ys[i - 1] + h + 6); }
-      list.forEach(([l, px, py], i) => { const y = ys[i]; if (l.x === null || still) { l.x = x; l.y = y; } else { l.x += (x - l.x) * 0.22; l.y += (y - l.y) * 0.22; if (Math.abs(x - l.x) + Math.abs(y - l.y) > 0.6) s.dirty = true; } l.b.style.transform = `translate(${l.x.toFixed(1)}px,${l.y.toFixed(1)}px)`; l.b.classList.toggle('left', side < 0); const ex_ = side < 0 ? l.x + w + 6 : l.x - 6, ly = l.y + (wide ? 13 : h / 2); l.line.setAttribute('points', `${px.toFixed(1)},${py.toFixed(1)} ${(ex_ - side * Math.min(26, Math.abs(ex_ - px) * 0.4)).toFixed(1)},${ly.toFixed(1)} ${ex_.toFixed(1)},${ly.toFixed(1)}`); l.dot.setAttribute('cx', px.toFixed(1)); l.dot.setAttribute('cy', py.toFixed(1)); });
+      list.forEach(([l, px, py], i) => { const y = ys[i]; if (l.x === null || still) { l.x = x; l.y = y; } else { l.x += (x - l.x) * 0.22; l.y += (y - l.y) * 0.22; if (Math.abs(x - l.x) + Math.abs(y - l.y) > 0.6) s.dirty = true; } l.b.style.transform = `translate(${l.x.toFixed(1)}px,${l.y.toFixed(1)}px)`; l.b.classList.toggle('left', side < 0); l.b.style.width = `${w}px`; const ex_ = side < 0 ? l.x + w + 6 : l.x - 6, ly = l.y + (wide ? 13 : h / 2); l.line.setAttribute('points', `${px.toFixed(1)},${py.toFixed(1)} ${(ex_ - side * Math.min(26, Math.abs(ex_ - px) * 0.4)).toFixed(1)},${ly.toFixed(1)} ${ex_.toFixed(1)},${ly.toFixed(1)}`); l.dot.setAttribute('cx', px.toFixed(1)); l.dot.setAttribute('cy', py.toFixed(1)); });
     };
     column(left, -1); column(rest, 1);
   }

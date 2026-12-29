@@ -16,8 +16,8 @@ export class Think {
     // where a rejected curve would hit, and a column on every curve that is left: its height is the score
     const flat = (o) => { o.layers.set(1); o.frustumCulled = false; o.visible = false; group.add(o); return o; };
     const cross = new THREE.Shape(); [[-0.5, -0.36], [-0.36, -0.5], [0, -0.14], [0.36, -0.5], [0.5, -0.36], [0.14, 0], [0.5, 0.36], [0.36, 0.5], [0, 0.14], [-0.36, 0.5], [-0.5, 0.36], [-0.14, 0]].forEach(([x, y], i) => cross[i ? 'lineTo' : 'moveTo'](x, y));
-    this.hits = flat(new THREE.InstancedMesh(new THREE.ShapeGeometry(cross).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: new THREE.Color(1.5, 0.3, 0.2), transparent: true, depthWrite: false, side: THREE.DoubleSide }), 18));
-    this.bars = flat(new THREE.InstancedMesh(new THREE.CylinderGeometry(0.17, 0.17, 1, 14).translate(0, 0.5, 0), new THREE.MeshBasicMaterial(), 18)); this.bars.setColorAt(0, new THREE.Color());
+    this.hits = flat(new THREE.InstancedMesh(new THREE.ShapeGeometry(cross).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: new THREE.Color(1.7, 0.26, 0.14), transparent: true, depthWrite: false, side: THREE.DoubleSide }), 18));
+    this.bars = flat(new THREE.InstancedMesh(new THREE.CylinderGeometry(0.2, 0.2, 1, 18).translate(0, 0.5, 0), new THREE.MeshBasicMaterial(), 18)); this.bars.setColorAt(0, new THREE.Color());
     this.m = new THREE.Matrix4(); this.q = new THREE.Quaternion();
   }
   get on() { return this.i >= 0; }
@@ -30,7 +30,8 @@ export class Think {
   // What the curves should look like at this moment: how far each is drawn, and whether its verdict is known yet.
   view(a, n) {
     const { i, t } = this, order = this.order ?? (this.order = [...this.sim.plan.arcs.keys()]); void order; if (i < 1) return { grow: 0, verdict: false }; if (i === 1) return { grow: ease((t - n * 0.1) / 0.5), verdict: false };
-    const rank = this.sim.plan.arcs.slice(0, n).filter((q) => q.rejected).length; return { grow: 1, verdict: a.rejected && (i > 2 || t > 0.3 + rank * 0.16), best: i > 3 };
+    const rank = this.sim.plan.arcs.slice(0, n).filter((q) => q.rejected).length; // once a curve is out it steps back, so that the eye ends on the one that wins
+    const out = i < 3 ? 1 : i === 3 ? 0.4 : 0.16; return { grow: 1, verdict: a.rejected && (i > 2 || t > 0.3 + rank * 0.16), best: i > 3, fade: a.rejected ? out : i > 3 ? 1 - 0.7 * ease(i > 4 ? 1 : t / 0.8) : 1 };
   }
   // The laser comes round once, and points stay where it has been.
   get sweep() { return this.i === 0 ? ease(this.t / 1.9) : 1; }
@@ -39,7 +40,7 @@ export class Think {
     const { sim } = this, { arcs, best } = sim.plan; this.t += dt * (still ? 1.6 : this.pace ?? 1); const [, secs] = STAGES[this.i]; let k = 0, b = 0;
     arcs.forEach((a, n) => {
       const view = this.view(a, n), [px, py] = arcPose(0.205 + Math.max(0.05, a.rejected ? a.free + 0.1 : a.free), a.steer), [x, y] = sim.car.toWorld(px, py);
-      if (a.rejected && view.verdict && this.i < 5) { const s = 0.42; this.hits.setMatrixAt(k++, this.m.compose(V(x * S, 0.12, -y * S), this.q.setFromAxisAngle(V(0, 1, 0), sim.car.yaw), V(s, 1, s))); }
+      if (a.rejected && view.verdict && this.i < 5) { const s = this.i === 2 ? 0.62 * ease((this.t - 0.3 - k * 0.16) / 0.25) + 0.02 : this.i === 3 ? 0.4 : 0; this.hits.setMatrixAt(k++, this.m.compose(V(x * S, 0.12, -y * S), this.q.setFromAxisAngle(V(0, 1, 0), sim.car.yaw), V(s, 1, s))); }
       if (!a.rejected && (this.i === 3 || this.i === 4)) { const win = n === best && view.best, h = 0.25 + this.v[n] * 4.6, up = this.i === 3 ? ease((this.t - 0.1 - n * 0.045) / 0.7) : win ? 1 : 1 - ease((this.t - 0.2) / 0.8); this.bars.setMatrixAt(b, this.m.compose(V(x * S, 0, -y * S), this.q.identity(), V(win ? 1.5 : 1, Math.max(0.01, h * up), win ? 1.5 : 1))); this.bars.setColorAt(b++, win ? new THREE.Color(2.2, 1.45, 0.15) : new THREE.Color(0.24, 0.36, 0.56)); }
     });
     this.hits.count = k; this.hits.visible = k > 0; this.bars.count = b; this.bars.visible = b > 0; this.hits.instanceMatrix.needsUpdate = this.bars.instanceMatrix.needsUpdate = true; if (this.bars.instanceColor) this.bars.instanceColor.needsUpdate = true;
