@@ -53,7 +53,7 @@ function mosaic({ x0, x1, z0, z1 }, cutsX, cutsZ) {
 const RISE = (at) => `\n float up_ = 1. - smoothstep(wave.z - 46., wave.z, distance(${at}, wave.xy)); transformed.y -= (1. - up_) * 5.; bP.y -= (1. - up_) * 5.; bT.rgb *= .1 + .9 * up_;`;
 const GLSL = /* glsl */`
   varying vec3 bP, bN, bL; varying vec2 bS; varying vec4 bT; varying float bR;
-  uniform sampler2D grain, range, soilMap; uniform vec4 sheet; uniform float wallZ, wallLevel, wallH, sight, beamAt, depthOn, clock; uniform vec3 wallColor; uniform vec4 eye, look, body; uniform vec2 zero; uniform float lamps, snow; uniform sampler2D tracks;
+  uniform sampler2D grain, range, soilMap; uniform vec4 sheet; uniform float wallZ, wallLevel, wallH, sight, beamAt, depthOn, clock; uniform vec3 wallColor; uniform vec4 eye, look, body, torch; uniform vec2 zero, trail; uniform float lamps, snow; uniform sampler2D tracks;
   ${LAMPS}
   // The soft dark patch under the robot, where no light reaches.
   float under(vec3 P) { if (body.w < .01) return 1.; vec2 q = P.xz - body.xy; float c = cos(body.z), s = sin(body.z); q = vec2(q.x * c - q.y * s, q.x * s + q.y * c); float d = length(max(abs(q - vec2(.75, 0.)) - vec2(1.15, .75), 0.)); return 1. - body.w * .82 * exp(-d * d * 2.2) * smoothstep(1.2, .1, abs(P.y - eye.y + 1.4)); }
@@ -111,7 +111,7 @@ export class Blocks {
   constructor(scene, { area = { x0: -88, x1: 88, z0: -111, z1: 49 }, cutsX = [], cutsZ = [] } = {}) {
     Object.assign(this, mosaic(area, cutsX, cutsZ)); const n = (this.n = this.list.length);
     const range = new THREE.DataTexture(new Float32Array(360), 360, 1, THREE.RedFormat, THREE.FloatType); range.minFilter = range.magFilter = THREE.NearestFilter; range.needsUpdate = true;
-    this.u = { grain: { value: grainTexture() }, soilMap: { value: groundTexture() }, range: { value: range }, wallZ: { value: -90 }, wallLevel: { value: 0 }, wallH: { value: WALL }, wallColor: { value: YELLOW.clone() }, sight: { value: 0 }, beamAt: { value: 0 }, depthOn: { value: 0 }, clock: { value: 0 }, eye: { value: new THREE.Vector4() }, look: { value: new THREE.Vector4(1, 0, 0, 1) }, zero: { value: new THREE.Vector2() }, area: { value: new THREE.Vector2(0, -31) }, lamps: { value: 0 }, body: { value: new THREE.Vector4(0, 0, 0, 0) }, sheet: { value: new THREE.Vector4() }, wave: { value: new THREE.Vector4() }, snow: { value: 0 }, tracks: { value: null } };
+    this.u = { grain: { value: grainTexture() }, soilMap: { value: groundTexture() }, range: { value: range }, wallZ: { value: -90 }, wallLevel: { value: 0 }, wallH: { value: WALL }, wallColor: { value: YELLOW.clone() }, sight: { value: 0 }, beamAt: { value: 0 }, depthOn: { value: 0 }, clock: { value: 0 }, eye: { value: new THREE.Vector4() }, look: { value: new THREE.Vector4(1, 0, 0, 1) }, zero: { value: new THREE.Vector2() }, area: { value: new THREE.Vector2(0, -31) }, lamps: { value: 0 }, body: { value: new THREE.Vector4(0, 0, 0, 0) }, sheet: { value: new THREE.Vector4() }, wave: { value: new THREE.Vector4() }, snow: { value: 0 }, tracks: { value: null }, torch: { value: new THREE.Vector4() }, puff: { value: new THREE.Vector4() }, trail: { value: new THREE.Vector2() }, gaze: { value: new THREE.Vector4(0, 0, 1, 0) }, wake: { value: new THREE.Vector4() } };
     const g = blockGeometry(), size = new Float32Array(n * 3);
     this.list.forEach((b, i) => size.set([b.w - 0.07, b.d - 0.07, b.r], i * 3));
     g.setAttribute('size', new THREE.InstancedBufferAttribute(size, 3));
@@ -125,6 +125,8 @@ export class Blocks {
   // Adds block sizes, seams, wear, the wall's light and the robot's line of sight to a standard material.
   // `whole`: the same ground, but standing still and covering all the land. It leaves out the part the moving floor covers,
   // and rises where the wave (centre and radius) has passed.
+  // Lit windows and signs answer the pointer: they burn brighter where it is, and for a moment where it has just been.
+  glint(m) { m.onBeforeCompile = (s) => { Object.assign(s.uniforms, { gaze: this.u.gaze, wake: this.u.wake }); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec4 sP;').replace('#include <project_vertex>', '#include <project_vertex>\nsP = gl_Position;'); s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec4 sP; uniform vec4 gaze, wake;').replace('#include <opaque_fragment>', '{ vec2 q = sP.xy / sP.w, a = (q - gaze.xy) * vec2(gaze.z, 1.), b = (q - wake.xy) * vec2(gaze.z, 1.); outgoingLight *= 1. + gaze.w * (2.6 * exp(-dot(a, a) * 26.) + 1.3 * exp(-dot(b, b) * 15.)); }\n#include <opaque_fragment>'); }; m.customProgramCacheKey = () => 'glint'; return m; }
   dress(material, full, kind = '', whole = false) {
     const road = kind === 'road', soil = kind === 'soil', prop = kind === 'prop';
     material.onBeforeCompile = (s) => {
@@ -162,7 +164,7 @@ export class Blocks {
           vec3 v_ = normalize(cameraPosition - bP); vec3 n_ = normalize(bN ${soil ? '- vec3(bump.x, 0., bump.y)' : ''} + (up ? vec3((g2.r - .5) * .05, 0., (g2.g - .5) * .05) : vec3(0.)));
           float floor_ = up ? 1. : clamp(1. + bL.y * .07, .25, 1.);
           outgoingLight = outgoingLight * floor_ + wallLight(bP, n_, v_, diffuseColor.rgb, roughnessFactor) * floor_;
-          outgoingLight += vec3(.93, .96, 1.) * diffuseColor.rgb * street(bP, n_) * lamps * floor_; outgoingLight *= under(bP);
+          outgoingLight += vec3(.93, .96, 1.) * diffuseColor.rgb * street(bP, n_) * lamps * floor_; if (torch.w > .001) { vec3 t_ = torch.xyz + vec3(0., 1.6, 0.) - bP; float q_ = dot(t_, t_); outgoingLight += vec3(1., .66, .2) * diffuseColor.rgb * torch.w * (max(dot(n_, t_) / sqrt(q_), 0.) * .85 + .15) * 34. / (q_ + 15.) * smoothstep(900., 200., q_); } outgoingLight *= under(bP);
           if (sight > .001) {                               // only what the turning LiDAR can reach stays lit
             vec2 d = bP.xz - eye.xz; float r = length(d), a = atan(-d.y, d.x), far = texture2D(range, vec2(fract(a / 6.2831853), .5)).r;
             float seen = 1. - smoothstep(far + .25, far + .9, r), age = mod(beamAt - a, 6.2831853);

@@ -8,6 +8,7 @@ import { sound } from '../lib/sound.js';
 import { ease, step } from './kit.js';
 import { solidAt, siteAt } from './campus.js';
 import { Whole } from './whole.js';
+import { ball } from './ball.js';
 import { MAP, PX, PZ, WEST, EAST, TOP, BOTTOM, gate, pad, placeAt, route } from './land.js';
 
 const MID = [0, (TOP + BOTTOM) / 2], NEAR = 7, LOW = 0.05, HIGH = 1.5, TURN = Math.PI * 2;
@@ -18,7 +19,7 @@ export function fly(F, { names }) {
   const s = F.stage, R = F.roam, B = F.blocks, cam = s.camera, c = s.canvas, plane = new THREE.Plane(V(0, 1, 0), 0), caster = new THREE.Raycaster(), ray = new THREE.Ray();
   // x, z: the point looked at, across the whole land. d: distance. az, el: direction the camera stands in.
   const at = { x: 0, z: 0, y: 0, d: 40, az: 0, el: 0.5 }, want = { ...at }, look = { x: 0, y: 0, tx: 0, ty: 0 }, kept = {}, keys = new Set(), fingers = new Map();
-  const C = { on: false, mode: 'above', k: 0, pick: null, trip: null, at, want, whole: null }; let hold = null, hovered = null, calm = 0, climb = 0, wave = 0, boxes = null, onChange = () => {}; F.fly = C;
+  const C = { on: false, mode: 'above', k: 0, pick: null, trip: null, at, want, whole: null }; let hold = null, hovered = null, mouse = null, dwell = 0, calm = 0, climb = 0, wave = 0, boxes = null, onChange = () => {}; F.fly = C;
   const visible = (on) => { C.whole.group.visible = on; F.works.plain.visible = !on; };
   C.listen = (f) => { onChange = f; };
   const far = () => { const w = s.host.clientWidth, h = s.host.clientHeight, a = w / h; return clamp(735 / Math.min(1.75, a) ** 0.62, 480, 1150); };
@@ -32,7 +33,7 @@ export function fly(F, { names }) {
   // ---- limits: the further away, the closer to the middle
   const bound = (p) => { p.d = clamp(p.d, NEAR, far() * 1.12); const k = 1 - 0.92 * step(170, far(), p.d), hx = (EAST - WEST) / 2 + 40, hz = (BOTTOM - TOP) / 2 + 40; p.x = clamp(p.x, MID[0] - hx * k, MID[0] + hx * k); p.z = clamp(p.z, MID[1] - hz * k, MID[1] + hz * k); p.el = clamp(p.el, LOW, HIGH); return p; };
   const over = (narrow = s.host.clientWidth < s.host.clientHeight) => ({ x: MID[0], z: MID[1] + (narrow ? 0 : 78), d: far() * (narrow ? 1 : 1.12), az: narrow ? 0 : 0.42, el: narrow ? 1.12 : 0.74 });
-  const beside = () => { const [x, z] = R.here(); return { x, z, d: 44, az: wrap(Math.atan2(-Math.cos(R.yaw), Math.sin(R.yaw)) + 0.5), el: 0.36 }; };
+  const beside = () => { const [x, z] = R.here(); /* outside the lab's door: from beside its canopy, looking out over the land */ if (Math.abs(x) < 40 && z > -100) return { x: x * 0.5 - 2, z: Math.min(z - 8, -86), d: 40, az: 0.98, el: 0.27 }; return { x, z, d: 44, az: wrap(Math.atan2(-Math.cos(R.yaw), Math.sin(R.yaw)) + 0.5), el: 0.36 }; };
   const behind = () => { const [x, z] = R.here(); return { x, z, d: 17, az: Math.atan2(-Math.cos(R.yaw), Math.sin(R.yaw)), el: 0.22 }; };
   const round = (id) => { const [i, j] = MAP[id]; return { x: i * PX, z: j * PZ + (id === 'lab' ? -22 : 0), d: id === 'control' ? 150 : 122, az: want.az, el: clamp(want.el, 0.5, 0.95) }; };
 
@@ -41,16 +42,16 @@ export function fly(F, { names }) {
   const travelled = (to) => clamp(1.1 + Math.abs(Math.log(to.d / at.d)) * 0.42 + Math.hypot(to.x - at.x, to.z - at.z) / 420, 1.1, 2.6);
 
   C.start = (mode = 'above', { soon } = {}) => {
-    const first = !C.on; if (!C.whole) { C.whole = new Whole(F); } if (first) {
+    const first = !C.on; if (!C.whole) { C.whole = new Whole(F); } C.ball ??= ball(F, (x, z) => top(x, z)); if (first) {
       F.landAt(0, 0, B.list[0]); boxes ?? measure(); C.whole.all(); C.on = true; const t = s.controls.target, o = cam.position.clone().sub(t), d = Math.max(NEAR, o.length()); at.x = t.x + F.gx; at.z = t.z + F.gz; at.y = t.y; at.d = d; at.az = Math.atan2(o.x, o.z); at.el = Math.asin(clamp(o.y / o.length(), -1, 1)); Object.assign(want, at); s.tween = null; s.chase = null; s.controls.enabled = false; Object.assign(s.controls, { minDistance: 0.5, maxDistance: 3000, maxPolarAngle: 3.1 });
       wave = still || C.k > 0.5 ? 2000 : 60; [C.wx, C.wz] = R.here(); visible(true); R.keys.clear(); R.spots.el.hidden = true; C.spots.el.hidden = false; R.flood(); F.show();
     }
-    if (mode !== C.mode) C.used = false; C.mode = mode; C.choose(null); const to = kept[mode] ?? (mode === 'above' ? over() : beside()); kept[mode] = null; go(bound({ ...to }), soon ? 0 : mode === 'above' ? 2.5 : 1.6); s.dirty = true; onChange(C);
+    if (mode !== C.mode) C.used = false; C.mode = mode; C.choose(null); const to = kept[mode] ?? (mode === 'above' ? over() : beside()); kept[mode] = null; if (mode === 'free') { const [x, z] = R.here(), f = R.yaw; if (!C.ball.on) C.ball.start(x + Math.cos(f) * 14, z - Math.sin(f) * 14); } else C.ball.stop(); go(bound({ ...to }), soon ? 0 : mode === 'above' ? 2.5 : 1.6); s.dirty = true; onChange(C);
   };
   // Back to the wheel.
   C.land = (done) => { if (!C.on) { done?.(); return; } keep(); C.choose(null); go(behind(), travelled(behind()), () => { end(); R.start(); R.settling = 1.2; done?.(); }); };
   const keep = () => { kept[C.mode] = { ...want }; };
-  const end = () => { C.on = false; C.spots.el.hidden = true; look.x = look.y = look.tx = look.ty = 0; keys.clear(); fingers.clear(); mark(null); onChange(C); };
+  const end = () => { C.on = false; C.ball?.stop(); mouse = null; B.u.gaze.value.w = 0; C.spots.el.hidden = true; look.x = look.y = look.tx = look.ty = 0; keys.clear(); fingers.clear(); mark(null); onChange(C); };
   // Down into a place: the robot waits at its entrance, and the camera goes straight from here to the place's own view.
   C.dive = (id) => { keep(); R.set(...pad(id)); F.settle(...MAP[id]); end(); C.diving = true; return { x: pad(id)[0] - F.gx, z: pad(id)[1] - F.gz, yaw: Math.PI / 2 }; };
   C.home = (done) => { keep(); C.choose(null); R.set(...pad('lab'), -Math.PI / 2); go({ x: 0, z: -50, d: 15, az: Math.PI, el: 0.16 }, travelled({ x: 0, z: -50, d: 15 }), () => { end(); visible(false); C.k = 0; done?.(); }); };
@@ -91,13 +92,13 @@ export function fly(F, { names }) {
       if (fingers.size > 1) { const o = [...fingers].find(([id]) => id !== e.pointerId)[1], l0 = Math.hypot(was[0] - o[0], was[1] - o[1]), l1 = Math.hypot(now[0] - o[0], now[1] - o[1]), a0 = Math.atan2(was[1] - o[1], was[0] - o[0]), a1 = Math.atan2(now[1] - o[1], now[0] - o[0]); slide(dx / 2, dy / 2); if (l0 > 20) zoom(l0 / Math.max(20, l1)); want.az += wrap(a1 - a0) * 0.8; }
       else if (hold?.pan || (e.pointerType === 'touch' && C.mode === 'above')) slide(dx, dy); else turn(dx, dy); fingers.set(e.pointerId, now); return;
     }
-    if (type === 'leave') { look.tx = look.ty = 0; hovered = null; mark(C.pick); return; }
-    const tap = hold && !hold.moved && !hold.side && type === 'up' && fingers.has(e.pointerId); fingers.delete(e.pointerId); if (fingers.size) return; hold = null; c.style.cursor = 'default'; cursor.set('look'); if (!tap) return;
-    const id = under(e), p = point(e, 1); if (id === 'me') { location.hash = '#/drive'; return; } if (id && id !== C.pick && at.d > 60) { C.choose(id); return; } if (p) { if (C.pick && id !== C.pick) C.choose(null); go(bound({ x: p[0], z: p[1], d: Math.max(16, at.d * 0.6), az: want.az, el: want.el }), 0.9); }
+    if (type === 'leave') { mouse = null; look.tx = look.ty = 0; hovered = null; mark(C.pick); return; }
+    mouse = e.pointerType === 'mouse' ? [e.clientX, e.clientY] : null; const tap = hold && !hold.moved && !hold.side && type === 'up' && fingers.has(e.pointerId); fingers.delete(e.pointerId); if (fingers.size) return; hold = null; c.style.cursor = 'default'; cursor.set('look'); if (!tap) return;
+    const id = under(e), p = point(e, 1); if (id === 'me') { location.hash = '#/drive'; return; } if (id && id !== C.pick && at.d > 60 && !(C.mode === 'free' && e.pointerType === 'touch' && p && Math.hypot(p[0] - at.x, p[1] - at.z) < 70)) { C.choose(id); return; } if (C.mode === 'free' && p) { C.ball.hop(); if (e.pointerType === 'touch') { C.ball.aim(...p); used(); return; } } if (p) { if (C.pick && id !== C.pick) C.choose(null); go(bound({ x: p[0], z: p[1], d: Math.max(16, at.d * 0.6), az: want.az, el: want.el }), 0.9); }
   };
   const aim = (e) => {
-    const r = c.getBoundingClientRect(); look.tx = ((e.clientX - r.left) / r.width) * 2 - 1; look.ty = ((e.clientY - r.top) / r.height) * 2 - 1; if (C.trip?.done) return; const id = under(e); if (id !== hovered) { hovered = id; }
-    if (id === 'me') { cursor.set('use', 'Your robot. Click to drive'); mark(C.pick); } else if (id && at.d > 60 && id !== C.pick) { cursor.set('use', id === 'lab' ? 'The lab' : names[id]); mark(id); } else { cursor.set(point(e) ? 'go' : 'look', point(e) ? 'Look closer' : ''); mark(C.pick); }
+    const r = c.getBoundingClientRect(); look.tx = ((e.clientX - r.left) / r.width) * 2 - 1; look.ty = ((e.clientY - r.top) / r.height) * 2 - 1; mouse = [e.clientX, e.clientY]; if (C.trip?.done) return; const id = under(e); if (id !== hovered) { hovered = id; }
+    if (id === 'me') { cursor.set('use', 'Your robot. Click to drive'); mark(C.pick); } else if (id && at.d > 60 && id !== C.pick) { cursor.set('use', id === 'lab' ? 'The lab' : names[id]); mark(id); } else { { const on = !!point(e); cursor.set(on ? 'go' : 'look', on && C.mode === 'above' ? 'Look closer' : ''); } mark(C.pick); }
     c.style.cursor = id ? 'pointer' : 'default';
   };
   c.addEventListener('wheel', (e) => { if (!C.on) return; e.preventDefault(); if (!free()) return; used(); const px = e.deltaMode ? e.deltaY * 28 : e.deltaY; if (e.ctrlKey || Math.abs(e.deltaY) >= Math.abs(e.deltaX)) zoom(Math.exp(clamp(px, -420, 420) * (e.ctrlKey ? 0.008 : 0.0019)), point(e)); s.dirty = true; }, { passive: false });
@@ -121,7 +122,13 @@ export function fly(F, { names }) {
       const w = Math.abs(b.d - a.d) > 5 ? (at.d - a.d) / (b.d - a.d) : e, m = b.d < a.d ? 1 - (1 - e) * (1 - w) * 0.6 - (1 - e) * 0.4 : e * 0.5 + w * 0.5; at.x = a.x + (b.x - a.x) * m; at.z = a.z + (b.z - a.z) * m; at.az = a.az + (b.az - a.az) * e; at.el = a.el + (b.el - a.el) * e + Math.sin(e * Math.PI) * (q.done ? 0.12 : 0);
       Object.assign(want, { x: at.x, z: at.z, d: at.d, az: at.az, el: at.el }); if (k >= 1) { C.trip = null; Object.assign(want, { x: b.x, z: b.z, d: b.d, az: b.az, el: b.el }); if (q.done) { place(dt); q.done(); return; } }
     } else { steer(dt); const k = still ? 1 : 1 - Math.exp(-dt * 11); for (const n of ['x', 'z', 'az', 'el']) at[n] += (want[n] - at[n]) * k; at.d *= Math.exp(Math.log(want.d / at.d) * k); }
-    place(dt);
+    place(dt); play(dt);
+  };
+  // The ball goes where the pointer is on the ground; windows and signs light up under it.
+  const play = (dt) => {
+    const { gaze, wake } = B.u, r = c.getBoundingClientRect(); F.works.lamps.update(dt); gaze.value.w += ((mouse ? 1 : 0) - gaze.value.w) * Math.min(1, dt * 5); gaze.value.z = r.width / r.height; if (mouse) { const x = ((mouse[0] - r.left) / r.width) * 2 - 1, y = 1 - ((mouse[1] - r.top) / r.height) * 2, k = Math.min(1, dt * 2.4); gaze.value.x = x; gaze.value.y = y; wake.value.x += (x - wake.value.x) * k; wake.value.y += (y - wake.value.y) * k; }
+    if (!C.ball.on) return; if (mouse && !hold?.moved && !C.trip) { const e = { clientX: mouse[0], clientY: mouse[1] }, h = clamp(C.ball.p.y - 1, 0, 20) * (at.d < 200 ? 1 : 0), p = point(e, h) ?? point(e), reach = Math.max(60, Math.min(120, at.d * 1.5)); if (p) { const dx = p[0] - at.x, dz = p[1] - at.z, l = Math.hypot(dx, dz), k = l > reach ? reach / l : 1; C.ball.aim(at.x + dx * k, at.z + dz * k); } } else if (Math.hypot(C.ball.p.x - at.x, C.ball.p.z - at.z) > 130) C.ball.start(at.x, at.z); C.ball.update(dt); if (!C.used && C.ball.way > 130) used();
+    const id = at.d < 170 ? placeAt(at.x, at.z) : null; dwell = id && id !== 'lab' && !F.chart.places.has(id) ? dwell + dt : 0; if (dwell > 0.9) { dwell = 0; F.chart.places.add(id); F.chart.save(); sound.play('yes'); C.found = id; onChange(C); setTimeout(() => { if (C.found === id) { C.found = null; onChange(C); } }, 3200); }
   };
   const place = (dt) => {
     // The point looked at rides over roofs and banks when the camera is near, and lies on the ground when it is far.

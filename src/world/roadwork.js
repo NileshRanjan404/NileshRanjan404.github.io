@@ -53,6 +53,9 @@ function lamps(group, steel) {
   const post = mergeGeometries([box(0.55, 0.5, 0.55, 0, 0.25), box(0.2, 7.4, 0.2, 0, 3.7), bar([0, 7.3, 0], [2.7, 7.6, 0], 0.16), box(1.5, 0.14, 0.5, 2.6, 7.62)]), glow = box(1.3, 0.05, 0.36, 2.6, 7.52);
   const p = new THREE.InstancedMesh(post, steel, at.length), l = new THREE.InstancedMesh(glow, new THREE.MeshBasicMaterial({ color: new THREE.Color(3.4, 3.6, 3.9) }), at.length);
   at.forEach(([x, z, yaw], i) => { M.compose(new THREE.Vector3(x, 0, z), Q.setFromAxisAngle(UP, yaw), ONE); p.setMatrixAt(i, M); l.setMatrixAt(i, M); }); p.castShadow = true; p.frustumCulled = l.frustumCulled = false; group.add(p, l);
+  // One lamp can flare up for a moment. Its light on the ground is the ball's own.
+  const c = new THREE.Color(1, 1, 1), hot = new Map(); at.forEach((_, i) => l.setColorAt(i, c));
+  return { at, flare: (i) => hot.set(i, 1), update: (dt) => { if (!hot.size) return false; for (const [i, k] of hot) { const n = k - dt * 0.8; if (n <= 0) hot.delete(i); else hot.set(i, n); const v = Math.max(0, n) ** 2; l.setColorAt(i, c.setRGB(1 + v * 5, 1 + v * 3.4, 1 + v * 0.6)); } l.instanceColor.needsUpdate = true; return true; } };
 }
 
 // A lattice mast with a head of six floodlights, one at every crossing: they show the way from far off.
@@ -84,11 +87,11 @@ function gates(group, steel, names) {
 }
 
 // The lab from outside: rows of lit windows, and the big door it was driven out of.
-function windows(group) {
+function windows(group, blocks) {
   const c = document.createElement('canvas'), x = c.getContext('2d'); c.width = 512; c.height = 64; x.fillStyle = '#05070b'; x.fillRect(0, 0, 512, 64); for (let i = 0; i < 16; i++) { const k = 0.35 + 0.65 * Math.abs(Math.sin(i * 7.3)); x.fillStyle = `rgba(255,${206 + i % 3 * 8},${150 + i % 4 * 14},${k})`; x.fillRect(i * 32 + 3, 8, 26, 48); x.fillStyle = 'rgba(5,7,11,.8)'; x.fillRect(i * 32 + 15, 8, 2, 48); }
-  const map = new THREE.CanvasTexture(c); map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 8; const m = new THREE.MeshBasicMaterial({ map, color: new THREE.Color(1.5, 1.5, 1.5) });
+  const map = new THREE.CanvasTexture(c); map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 8; const m = blocks.glint(new THREE.MeshBasicMaterial({ map, color: new THREE.Color(1.5, 1.5, 1.5) }));
   const strip = (w, px, y, pz, yaw) => { const o = new THREE.Mesh(new THREE.PlaneGeometry(w, 2.2), m); o.position.set(px, y, pz); o.rotation.y = yaw; group.add(o); };
-  for (const y of [5, 10.5]) { strip(52, -34.15, y, -20, -Math.PI / 2); strip(52, 34.15, y, -20, Math.PI / 2); } strip(20, -21, 10.5, -48.15, Math.PI); strip(20, 21, 10.5, -48.15, Math.PI);
+  strip(54, -39.26, 11, -20, -Math.PI / 2); strip(54, 39.26, 11, -20, Math.PI / 2); strip(20, -21, 10.5, -48.15, Math.PI); strip(20, 21, 10.5, -48.15, Math.PI);
   const door = new THREE.Mesh(new THREE.PlaneGeometry(12, 8.6).translate(0, 4.3, 0), new THREE.ShaderMaterial({ vertexShader: 'varying vec2 v; void main(){ v = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }', fragmentShader: 'varying vec2 v; void main(){ float r = abs(fract(v.y * 9.) - .5), e = max(abs(v.x - .5) * 2., v.y); vec3 c = vec3(1., .7, .28) * (.3 + .35 * smoothstep(.5, .2, r)) * (1. - .5 * v.y); gl_FragColor = vec4(c + vec3(1., .72, .1) * smoothstep(.96, .985, e) * 1.6, 1.); }' })); door.position.set(0, 0, -48.2); door.rotation.y = Math.PI; group.add(door);
 }
 
@@ -111,9 +114,9 @@ export function roadwork(scene, blocks, names, sky, small) {
   // Flat ground beyond the blocks. It leaves out the part where the blocks are, because some of them reach lower.
   far_.onBeforeCompile = (s) => { s.uniforms.area = blocks.u.area; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 at;').replace('#include <begin_vertex>', '#include <begin_vertex>\nat = (modelMatrix * vec4(position, 1.)).xz;'); s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 at; uniform vec2 area;').replace('void main() {', 'void main() { if (abs(at.x - area.x) < 87. && abs(at.y - area.y) < 79.) discard;'); };
   const ground = new THREE.Mesh(new THREE.PlaneGeometry(1400, 1400).rotateX(-Math.PI / 2), far_); ground.position.y = -0.55; scene.add(ground);
-  group.add(road(blocks)); kerbs(group, blocks); fence(group, steel); lamps(group, steel); masts(group, steel); const { frame, out } = gates(group, steel, names); windows(group); const far = hills(scene, sky), extra = campus(group, blocks, { small });
+  group.add(road(blocks)); kerbs(group, blocks); fence(group, steel); const lights = lamps(group, steel); masts(group, steel); const { frame, out } = gates(group, steel, names); windows(group, blocks); const far = hills(scene, sky), extra = campus(group, blocks, { small });
   return {
-    group, far, plain: ground, ...extra,
+    group, far, lamps: lights, plain: ground, ...extra,
     // The land's zero point moved.
     settle(gx, gz) { group.position.set(-gx, 0, -gz); blocks.u.zero.value.set(gx, gz); },
     // Inside a place its own gate and the hills would only be in the way of the view.

@@ -22,7 +22,9 @@ Live at https://nileshranjan404.github.io/
 - `src/world/campus.js` and `src/world/sky.js`: buildings, yards, cones and grass around the roads, and the evening sky.
 - `src/models/fittings.js`: the robot's bolts, connectors and cables, placed from photos.
 - `src/world/roadwork.js`: the test road outside: lamps, name gates, flood masts and the horizon.
-- `src/lib/sound.js`: every sound is made in the browser, and all of it is off until you turn it on.
+- `src/lib/sound.js`: every sound is made in the browser. Sound is on from the start at full level. Browsers hold it back until the first click, key or tap, and the button remembers if you turn it off.
+- `src/cut.js`: the loading screen. A laser cuts the robot's real plates as the bytes arrive. `tools/plates.mjs` takes the outlines from `robot.glb`, and `tools/code.mjs` writes down how large the lab's code is, so the count is real.
+- `src/world/ball.js`: the yellow ball that rolls after the pointer in Explore. The robot follows it with the same 18-curve planner and stops 30 cm short, which is the design target of the real robot.
 - `play/`: an old address that now leads to the driving part.
 - `src/universe.js`: the addresses (`#/arena`, `#/terrarover` and so on), the panel with each place's controls, and the way between places.
 - `src/world/`: the floor of blocks (`blocks.js`), where everything stands and the streets between (`land.js`), driving, rides and the LiDAR map (`roam.js`), the light and the camera (`field.js`), and one file per place. `arm.js` uses my inverse kinematics formula, `mars.js` my rover's wheel speed and steering formulas. All of them are browser simulations and say so on the page.
