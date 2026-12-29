@@ -57,7 +57,7 @@ async function hero(cad) {
     c.fov = side ? 31 : 40;
     // At a station the text is away and the panel is on the right (below, on phones), so the picture moves over.
     const m = lab?.shift ?? 0, mix = (a, b) => a + (b - a) * m;
-    c.setViewOffset(w, h, mix(side && !tall ? -w * 0.2 : 0, side ? w * 0.1 : 0), mix(side ? (tall ? -h * 0.2 : -h * 0.05) : -h * 0.14, side ? 0 : h * 0.12), w, h);
+    c.setViewOffset(w, h, mix(side && !tall ? -w * 0.2 : 0, side ? Math.max(w * 0.1, lab?.apart && w > 900 ? 186 : 0) : 0), mix(side ? (tall ? -h * 0.2 : -h * 0.05) : -h * 0.14, side ? 0 : h * 0.12), w, h);
     if (side) stage.home.from.set(-1.9, 1.75, 8.1).multiplyScalar(tall ? 1.3 : Math.max(1, 1.5 / (w / h)));
     else stage.home.from.set(-2.6, 1.9, 7.6).multiplyScalar(1.05 * Math.max(1, 0.5 / (w / h)));
     if (!stage.touched && !stage.tween && lab && !lab.place && lab.intro === null) stage.camera.position.copy(stage.home.from);

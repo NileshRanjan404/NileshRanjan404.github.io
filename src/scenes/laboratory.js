@@ -114,7 +114,7 @@ export async function laboratory(explorer, base, version, { small, onPlace, onIn
     if (lab.intro !== null) lab.finish(); if (on === !!lab.apart) return; if (lab.place) lab.leave(); lab.apart = on; lab.scanTime = null; lab.cut = on ? 1.5 : 0; stage.dirty = true; explorer.setApart(on ? 1 : 0);
     if (on) { Object.assign(want, { level: [1.15, 0.24, 0.16, 0.3, 0.22, 0.22], dots: 0.9, line: 0.8, ring: 1.2, power: 0.5, sector: 0 }); stage.touched = true; lab.fit(); } else { rest(); explorer.select(null, false); stage.touched = false; stage.goHome(); }
   };
-  lab.fit = () => { const a = stage.camera.aspect, k = a < 0.8 ? 2.15 : Math.max(1, 1.5 / a); stage.look(V(4.6, 4.4, 8.6).multiplyScalar(k), V(0, 1.85, 0), 1.7); };
+  lab.fit = () => { const { clientWidth: w, clientHeight: h } = stage.host, a = (w > 900 ? w - 372 : w) / h, k = w < 700 ? 2.15 : Math.max(1, 1.3 / a); stage.look(V(4.6, 4.4, 8.6).multiplyScalar(k), V(0, 1.85, 0), 1.7); };
   // ---- leaving: the door slides open, or the beam fills the picture
   const flood = film.last.uniforms.flood; let out = null;
   lab.exit = (id, done) => {
