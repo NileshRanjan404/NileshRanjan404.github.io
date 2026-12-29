@@ -9,6 +9,7 @@ import { Blocks, lightWall, WALL } from './blocks.js';
 import { ease, rgb, shade, blend, step, noise } from './kit.js';
 import { roadwork } from './roadwork.js';
 import { SUNSET } from './sky.js';
+import { Snow } from './snow.js';
 import { MAP, PX, PZ, Chart, ground, pad, plot } from './land.js';
 
 export { rgb, shade, blend, step, noise, bank } from './kit.js';
@@ -28,17 +29,17 @@ export class Field {
     this.wall = lightWall(this.blocks.u); s.scene.add(this.wall);
     const under = new THREE.Mesh(new THREE.PlaneGeometry(700, 700).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#04060a', fog: false })); under.position.y = -7; s.scene.add(under);   // dark below, so that no light shows through the joints
     this.open_ = this.blocks.raw = (x, z, b) => this.landAt(x, z, b); this.dome(); this.environment(); this.works = roadwork(s.scene, this.blocks, names, this.skyU, small);
-    this.film = new Film(small ? 2 : 4); this.film.last.uniforms.bloom.value = 0.42; this.film.last.uniforms.exposure.value = 1.2; this.keys = new Set(); this.shift = 0; this.want = 0; this.origin = [0, 0]; this.lands = {}; this.chart = new Chart(); s.cap = small ? 1.1e6 : 2.3e6;
+    this.snow = new Snow(this, small); this.film = new Film(small ? 2 : 4); this.film.last.uniforms.bloom.value = 0.42; this.film.last.uniforms.exposure.value = 1.2; this.keys = new Set(); this.shift = 0; this.want = 0; this.origin = [0, 0]; this.lands = {}; this.scapes = {}; this.chart = new Chart(); s.cap = small ? 1.1e6 : 2.3e6;
     s.compose = (w, h) => this.film.draw(s.scene, s.camera, w, h, (scene, cam, ready) => { ready(); renderInto(scene, cam, w, h); });
-    s.onResize = (w, h) => this.frame(w, h); s.update = (dt) => this.update(dt); s.solo = true; s.before = () => this.world?.before?.(); s.after = () => { this.world?.after?.(); this.world?.spots?.place(); };
+    s.onResize = (w, h) => this.frame(w, h); s.update = (dt) => this.update(dt); s.solo = true; s.before = () => this.world?.before?.(); s.after = () => { this.world?.after?.(); if (this.fly?.on) this.fly.spots.place(); else this.world?.spots?.place(); };
     this.pointer(); s.resize();
   }
-  add(world) { this.worlds[world.id] = world; this.lands[world.id] = (x, z, b) => world.land(x, z, b); this.stage.scene.add(world.group); world.spots?.el && (world.spots.el.hidden = true); return world; }
+  add(world) { this.worlds[world.id] = world; this.lands[world.id] = (x, z, b) => world.land(x, z, b); this.scapes[world.id] = (x, z, b) => (world.scape ?? world.land)(x, z, b); this.stage.scene.add(world.group); world.spots?.el && (world.spots.el.hidden = true); return world; }
 
   // ---- the land
   get map() { return MAP; }
   get gx() { return this.origin[0] * PX; } get gz() { return this.origin[1] * PZ; }
-  landAt(x, z, b) { this.whole ??= ground(this.lands); return this.whole(x + this.gx, z + this.gz, b); }
+  landAt(x, z, b) { this.whole ??= ground(this.lands); this.seen_ ??= ground(this.scapes); return (this.fly?.on ? this.seen_ : this.whole)(x + this.gx, z + this.gz, b); }
   // The same, but with the gate behind the robot shut.
   inside(id) { const f = ground(this.lands, id); return (x, z, b) => f(x + this.gx, z + this.gz, b); }
   // Makes a plot the middle of everything. All things in the scene move by the same amount.
@@ -47,7 +48,15 @@ export class Field {
     for (const [id, w] of Object.entries(this.worlds)) if (MAP[id]) { const [a, b] = MAP[id]; w.group.position.set((a - i) * PX, 0, (b - j) * PZ); }
   }
   // Only neighbours are drawn, and none while a place has the stage to itself.
-  show() { const alone = this.world && this.world !== this.roam && !this.move; this.works.open(this.world && this.world !== this.roam ? this.world.id : null); for (const [id, w] of Object.entries(this.worlds)) if (MAP[id]) { const p = w.group.position; w.group.visible = w === this.world || (!alone && Math.abs(p.x) < PX * 1.2 && Math.abs(p.z) < PZ * 1.2); } }
+  get high() { return !!this.fly && (this.fly.on || (this.fly.diving && !!this.move)); }
+  show() { const alone = this.world && this.world !== this.roam && !this.move; this.works.open(this.world && this.world !== this.roam ? this.world.id : null); for (const [id, w] of Object.entries(this.worlds)) if (MAP[id]) { const p = w.group.position; w.group.visible = w === this.world || this.high || (!alone && Math.abs(p.x) < PX * 1.2 && Math.abs(p.z) < PZ * 1.2); } }
+  // The air between the ground (k = 0) and high above the land (1): fog, how far one sees, the hills, and how wide the shadows reach.
+  air(k, size, at) {
+    const s = this.stage, c = s.camera, key = s.key, w = this.works.far.userData.wide, far = 420 + k * 1900, q = size / 46, o = this.sky.from; if (Math.abs(c.far - far) > 1) { c.far = far; c.updateProjectionMatrix(); }
+    s.scene.fog.density = (this.small ? 0.5 : 1) * this.sky.fog * (1 - k) ** 3 + 0.00055 * k; w.set(-this.gx, -191 - this.gz, 1 + k * 1.75, k);
+    if (size !== this.reach) { this.reach = size; Object.assign(key.shadow.camera, { near: 5, far: 150 * q }); s.shadowSize(size); Object.assign(key.shadow.camera, { near: 5, far: 150 * q }); key.shadow.camera.updateProjectionMatrix(); key.shadow.normalBias = 0.35 * Math.min(4, q); }
+    const g = (size * 2) / key.shadow.mapSize.x * 8, x = Math.round(at.x / g) * g, z = Math.round(at.z / g) * g; key.target.position.set(x, 0, z); key.position.set(x + o[0] * 1.4 * q, o[1] * 1.4 * q, z + o[2] * 1.4 * q);
+  }
   follow(x, z) { const s = this.stage, k = s.key; k.target.position.set(x, 0, z); this.sun = [x, z]; }
 
   // Sky that takes the wall's glow where the wall stands.
@@ -89,11 +98,11 @@ export class Field {
     const next = this.worlds[id], s = this.stage; this.settle(...MAP[id]); s.chase = null; s.tween = null; s.touched = false; s.dirty = true; this.world?.stop?.();
     this.next = next; this.chart.places.add(id); this.markPlot(id); this.chart.save(); this.onChange(id);
     const [f, t] = this.view(next); s.controls.minDistance = next.view.min ?? 14; s.controls.maxDistance = Math.max(next.view.max ?? 110, f.distanceTo(t) * 1.2); s.controls.maxPolarAngle = 1.5; s.controls.enabled = false;
-    const [px, pz] = pose ? [pose.x, pose.z] : [0, 39]; for (const i of this.blocks.centre(0, -31)) this.blocks.move(i, -6); this.world = next; next.start?.(); next.pose?.(pose); this.dim = null; const land = (this.blocks.raw = this.inside(id)); this.closed = id; this.blocks.list.forEach((b) => { b.lit = true; });
+    const [px, pz] = pose ? [pose.x, pose.z] : [0, 39]; const high = this.fly?.diving; for (const i of this.blocks.centre(0, -31)) this.blocks.move(i, -6); this.world = next; next.start?.(); next.pose?.(pose); this.dim = null; if (high) { this.blocks.build((x, z, b) => this.seen_(x + this.gx, z + this.gz, b), () => 0, 0.1); this.blocks.finish(); } const land = (this.blocks.raw = this.inside(id)); this.closed = id; this.blocks.list.forEach((b) => { b.lit = true; });
     this.blocks.build(land, still ? () => 0 : (b) => Math.max(0, Math.hypot(b.x - px, b.z - pz) - 14) / 95 + b.r * 0.12, 0.75); this.want = 1; this.follow(0, 0); this.fromSky = { ...this.sky }; this.roam?.park(id, pose);
     if (still) { this.blocks.finish(); this.shift = 1; this.stage.resize(); this.paintSky(this.fromSky, { ...SKY, ...next.sky }, 1); s.camera.position.copy(f); s.controls.target.copy(t); s.controls.enabled = true; this.show(); this.film.last.uniforms.flood.value = 0; return; }
-    if (!pose) { s.camera.position.copy(f).add(V(0, -f.y * 0.5, 10)); s.controls.target.copy(t).add(V(0, 2, -10)); }
-    this.move = { t: 0, f, t0: t, a: s.camera.position.clone(), b: s.controls.target.clone(), z0: this.blocks.u.wallZ.value }; this.show();
+    if (!pose && !high) { s.camera.position.copy(f).add(V(0, -f.y * 0.5, 10)); s.controls.target.copy(t).add(V(0, 2, -10)); }
+    this.move = { t: 0, T: high ? Math.max(1.7, Math.min(2.5, 1 + s.camera.position.distanceTo(f) / 260)) : 1.7, f, t0: t, a: s.camera.position.clone(), b: s.controls.target.clone(), z0: this.blocks.u.wallZ.value }; this.show();
   }
   // Everything on a visited plot counts as mapped, so it is still there on the way back.
   markPlot(id) { const [i, j] = MAP[id]; for (let x = -84; x <= 84; x += 4) for (let z = -107; z <= 45; z += 4) { const k = this.blocks.find(x, z), b = this.blocks.list[k], h = this.lands[id](x, z, b)[0]; if (Math.hypot(x, z) < 52) this.chart.mark(i * PX + x, j * PZ + z, h > 1.6 ? 2 : 1); } }
@@ -118,13 +127,13 @@ export class Field {
     if (level.value > 0) { level.value = Math.max(0, level.value - dt * 1.6); busy = true; }
     if (Math.abs(this.want - this.shift) > 0.002) { this.shift += (this.want - this.shift) * (still ? 1 : 1 - Math.exp(-dt * 4)); s.onResize(s.host.clientWidth, s.host.clientHeight); s.camera.updateProjectionMatrix(); busy = true; }
     if (m) {
-      m.t += dt; const T = 1.7, k = ease(m.t / T), b = { ...SKY, ...this.world.sky }; this.paintSky(this.fromSky, b, k); u.wallZ.value = m.z0 + (b.rest - m.z0) * k;
+      m.t += dt; const { T } = m, k = ease(m.t / T), b = { ...SKY, ...this.world.sky }; this.paintSky(this.fromSky, b, k); u.wallZ.value = m.z0 + (b.rest - m.z0) * k;
       s.camera.position.lerpVectors(m.a, m.f, k); s.controls.target.lerpVectors(m.b, m.t0, k); if (m.t >= T) { this.move = null; s.controls.enabled = true; this.show(); } busy = true;
     } else if (this.dim) { const d = this.dim; d.t += dt; const k = ease(d.t / d.seconds); this.paintSky(d.a, d.b, k); if (k >= 1) this.dim = null; busy = true; }
     const out = this.world === this.roam; u.lamps.value += ((out ? 1 : 0.45) - u.lamps.value) * Math.min(1, dt * 3); if (!out && this.world.id !== 'arena') u.body.value.w = 0;
     u.wallLevel.value = this.sky.wall; u.wallH.value = this.sky.height; if (still && this.world !== this.roam) u.wallZ.value = this.sky.rest;
     this.wall.position.z = u.wallZ.value; this.wall.position.x = s.controls.target.x; this.wall.visible = u.wallLevel.value > 0.01; const rim = this.lamps[1], dz = u.wallZ.value - s.controls.target.z; rim.target = s.key.target; rim.position.set(s.key.target.position.x, 9, s.key.target.position.z + Math.sign(dz || 1) * 30); rim.intensity = u.wallLevel.value * 2.4 * (1 - Math.abs(dz) / Math.hypot(dz, WALL * 6));
-    busy = this.blocks.update(dt, true) || busy; busy = this.world.update(dt) || busy; if (this.world !== this.roam) this.roam?.rest(dt);
+    busy = this.blocks.update(dt, true) || busy; busy = this.world.update(dt) || busy; this.fly?.air(dt); busy = this.snow.update(dt, this.world === this.roam || !!this.fly?.diving, this.fly?.k ?? 0) || busy; if (this.world !== this.roam) this.roam?.rest(dt);
     return busy;
   }
 
@@ -133,14 +142,16 @@ export class Field {
     const s = this.stage, c = s.canvas; let held = null, down = null, off = V();
     const ground = (e, y = 0) => { plane.constant = -y; return s.ray(e, caster).ray.intersectPlane(plane, hit) ? hit.clone() : null; }, on = () => (this.move ? null : this.world);
     c.addEventListener('pointerdown', (e) => {
-      if (e.button) return; down = [e.clientX, e.clientY]; held = on()?.grab?.(s.ray(e, caster), e) ?? null; if (!held) return;
+      if (this.fly?.on) { this.fly.point('down', e); return; } if (e.button) return; down = [e.clientX, e.clientY]; held = on()?.grab?.(s.ray(e, caster), e) ?? null; if (!held) return;
       s.controls.enabled = false; c.setPointerCapture(e.pointerId); c.style.cursor = 'grabbing'; cursor.set('held'); this.aim(null); const p = ground(e, held.y ?? 0); off = p && held.at ? held.at.clone().sub(p) : V();
     }, true);
     c.addEventListener('pointermove', (e) => {
+      if (this.fly?.on) { this.fly.point('move', e); return; }
       if (held) { const p = ground(e, held.y ?? 0); if (p) on()?.drag?.(held, p.add(off), e); s.dirty = true; } else if (e.pointerType === 'mouse' && !e.buttons) { this.cue(e, on(), ground(e)); }
     });
-    c.addEventListener('pointerleave', () => this.aim(null));
+    c.addEventListener('pointerleave', (e) => { if (this.fly?.on) this.fly.point('leave', e); this.aim(null); });
     const end = (e) => {
+      if (this.fly?.on) { this.fly.point(e.type === 'pointerup' ? 'up' : 'cancel', e); held = down = null; return; }
       const moved = !down || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 7;
       if (held) { on()?.drop?.(held, moved); s.controls.enabled = true; c.style.cursor = 'default'; cursor.set('look'); } else if (!moved && e.type === 'pointerup') { const p = ground(e), w = on(); if (p || w?.high) w?.tap?.(p, s.ray(e, caster)); }
       held = down = null; s.dirty = true;

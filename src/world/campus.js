@@ -58,6 +58,10 @@ const SITES = [
   ['shed', -120, S0 + 30, 2, 80, 30, 12], ['office', 0, S0 + 30, 2, 46, 18, 21], ['hangar', 108, S0 + 40, 2, 62, 40, 28], ['tower', -30, S0 + 76, 2, 70], ['tanks', 210, S0 + 26, 2, 3, 7, 15], ['dish', -214, S0 + 34, 2, 12],
 ];
 
+// Height of a building beyond the fence, or 0: a rough outline, which is all a camera needs to stay out of it.
+const HULLS = SITES.map(([type, x, z, turn, ...q]) => { const [w, d, h] = { hangar: q, shed: [q[0], q[1], q[2] + 4], office: [q[0], q[1], q[2] + 4], tanks: [q[0] * q[1] * 2.5, q[1] * 2.2, q[2] + 3], dish: [q[0] * 2, q[0] * 2, q[0] * 2 + 8], crane: [q[0] + 16, 10, q[1] + 4], tower: [6, 6, q[0]] }[type]; return turn % 2 ? [x, z, d / 2 + 2, w / 2 + 2, h] : [x, z, w / 2 + 2, d / 2 + 2, h]; });
+export function siteAt(x, z) { let h = 0; for (const o of HULLS) if (Math.abs(x - o[0]) < o[2] && Math.abs(z - o[1]) < o[3]) h = Math.max(h, o[4]); return h; }
+
 // ---- yards: what lies in each one. Every solid also goes on a list that the robot's laser and bumper use.
 export const solids = [];
 function container(k, x, z, turn, c, y = 0) {

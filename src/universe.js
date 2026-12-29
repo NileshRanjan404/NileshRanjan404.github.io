@@ -5,7 +5,7 @@ import { icon } from './icons.js';
 
 const $ = (s, r = document) => r.querySelector(s), el = (tag, set = {}, ...kids) => { const e = Object.assign(document.createElement(tag), set); e.append(...kids); return e; };
 export const LAB = ['lab', 'robot'];
-export const ORDER = ['lab', 'robot', 'drive', 'arena', 'terrarover', 'rover-arm', 'control', 'object-seeking-robot', 'space-invaders', 'real-robot', 'eureka-lite'];
+export const ORDER = ['lab', 'robot', 'drive', 'world', 'arena', 'terrarover', 'rover-arm', 'control', 'object-seeking-robot', 'space-invaders', 'real-robot', 'eureka-lite'];
 export const NAMES = { lab: 'The lab', arena: 'Test arena', terrarover: 'TerraROVER', 'rover-arm': 'Arm control', control: 'Control room', 'object-seeking-robot': 'Object search', 'space-invaders': 'Arcade', 'real-robot': 'The real robot', 'eureka-lite': 'Eureka-lite' };
 
 // ---- the panel
@@ -51,11 +51,11 @@ export function panel(place) {
   const box = $('#world-panel'), was = document.activeElement, label = box.contains(was) ? was.textContent : null, top = current === place ? box.scrollTop : 0; current = place; ticks = [];
   if (!place) { box.hidden = true; return; }
   const ui = place.ui(), read = el('dl', { className: 'read' }); place.changed = () => { if (current === place) panel(place); };
-  const next = ORDER[(ORDER.indexOf(place.id) + 1) % ORDER.length];
+  const stops = ORDER.filter((id) => id !== 'world'), next = stops[(stops.indexOf(place.id) + 1) % stops.length];
   const more = el('details', { className: 'more-about', open: about }, el('summary', { textContent: ui.read ? 'Readings and how it works' : 'How it works' }), ...(ui.read ? [read] : []), ...[ui.text, ui.note].filter(Boolean).map((t) => el('p', { className: 'fine', textContent: t }))); more.addEventListener('toggle', () => { about = more.open; });
   const fold = el('button', { type: 'button', className: 'fold', innerHTML: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>' }), folded = () => { box.classList.toggle('folded', shut); fold.setAttribute('aria-expanded', !shut); fold.setAttribute('aria-label', shut ? 'Show the controls' : 'Hide the controls'); }; fold.addEventListener('click', () => { shut = !shut; folded(); });
   box.replaceChildren(fold, el('p', { className: 'where', textContent: ui.kind }), el('h2', { textContent: place.title }), el('p', { className: 'hint', textContent: touch ? (ui.hint ?? ui.text).replace(/\bclick\b/g, 'tap').replace(/\bClick\b/g, 'Tap') : ui.hint ?? ui.text }), ...ui.rows.filter(Boolean).map((r) => build[kind(r)](r)), ...(ui.hint && (ui.text || ui.note) ? [more] : ui.note ? [el('p', { className: 'fine', textContent: ui.note })] : []),
-    el('p', { className: 'go' }, ...(ui.href ? [el('a', { href: ui.href, textContent: 'Case study' })] : []), ...(ui.code ? [el('a', { href: ui.code, textContent: 'Code on GitHub' })] : []), ...(place.id === 'robot' ? [] : [el('a', { href: '#/drive', textContent: 'Drive on', className: 'on' })]), share(place.id), el('a', { href: '#/lab', textContent: 'Back to the lab' }), ...(place.id === 'robot' ? [] : [el('a', { href: `#/${next}`, textContent: 'Next place', className: 'next' })]))); folded();
+    el('p', { className: 'go' }, ...(ui.href ? [el('a', { href: ui.href, textContent: 'Case study' })] : []), ...(ui.code ? [el('a', { href: ui.code, textContent: 'Code on GitHub' })] : []), ...(place.id === 'robot' ? [] : [el('a', { href: '#/drive', textContent: 'Drive on', className: 'on' }), el('a', { href: '#/world', textContent: 'See it from above' })]), share(place.id), el('a', { href: '#/lab', textContent: 'Back to the lab' }), ...(place.id === 'robot' ? [] : [el('a', { href: `#/${next}`, textContent: 'Next place', className: 'next' })]))); folded();
   if (ui.read) ticks.push(() => { const rows = ui.read(); if (read.children.length !== rows.length) read.replaceChildren(...rows.map(() => el('div', {}, el('dt'), el('dd')))); rows.forEach(([k, v], i) => { const [a, b] = read.children[i].children; if (a.textContent !== k) a.textContent = k; if (b.textContent !== v) b.textContent = v; }); });
   box.hidden = false; box.scrollTop = top; ticks.forEach((t) => t()); if (label) [...box.querySelectorAll('button, a, summary')].find((b) => b.textContent === label)?.focus({ preventScroll: true });
 }
@@ -71,14 +71,14 @@ export class Universe {
   leaveWorld(e) { const a = e.target.closest?.('a[href^="#"]'); if (!a || !this.isWorld() || a.hash.startsWith('#/') || a.hash.length < 2) return; const t = document.getElementById(a.hash.slice(1)); if (t?.closest('main')) this.text(); }
   text() { document.body.classList.remove('world', 'roaming'); panel(null); this.show('lab', true); this.getLab(true)?.quiet?.(); }
   mark(id) {
-    const at = id === 'robot' && this.more === 'apart' ? '#/robot/apart' : `#/${id}`, b = $('#where b'), text = at === '#/robot/apart' ? 'In pieces' : this.title(id); let now = null;
+    const at = id === 'robot' && this.more === 'apart' ? '#/robot/apart' : `#/${id}`; document.querySelectorAll('#ways a').forEach((a) => { if (a.hash === (id === 'world' && this.more === 'free' ? '#/world/free' : at)) a.setAttribute('aria-current', 'true'); else a.removeAttribute('aria-current'); }); const b = $('#where b'), text = at === '#/robot/apart' ? 'In pieces' : this.title(id); let now = null;
     document.querySelectorAll('#index .places-list a, #rail a').forEach((a) => { if (a.hash === at) { a.setAttribute('aria-current', 'page'); if (a.parentElement.id === 'rail') now = a; } else a.removeAttribute('aria-current'); });
     if (b.textContent !== text) { b.textContent = text; b.classList.remove('new'); void b.offsetWidth; b.classList.add('new'); } $('#where > .ico')?.remove(); $('#where').insertAdjacentHTML('afterbegin', icon(at.endsWith('apart') ? 'apart' : id)); $('#to-lab').hidden = id === 'lab'; this.rail(now, true);
   }
   hint(id) { this.getLab(true)?.point?.(id); this.getField(true)?.chart?.point?.(id); }
   // The lit bar under the row of places. It slides to what is pointed at and comes home to the place you are in.
   rail(a, stay) { if (stay) this.here = a; const to = a ?? this.here, bar = $('#rail em'); if (to && bar) bar.style.transform = `translateX(${to.offsetLeft + 8}px)`; }
-  title(id) { return { lab: 'The lab', robot: 'My robot', drive: 'Outside' }[id] ?? NAMES[id] ?? id; }
+  title(id) { return { lab: 'The lab', robot: 'My robot', drive: 'Outside', world: this.more === 'free' ? 'Exploring' : 'Campus' }[id] ?? NAMES[id] ?? id; }
   name(id) { document.title = id === 'lab' ? 'Nilesh Ranjan Bharti | Robotics projects' : `${TITLES[id === 'robot' && this.more === 'apart' ? 'robot-apart' : id] ?? this.title(id)} | Nilesh Ranjan Bharti`; }
   show(which, instant) { const lab = which === 'lab', f = this.getField(true); document.body.classList.toggle('in-field', !lab); if (f) f.stage.paused = lab; const l = this.getLab(true); if (l) l.stage.paused = !lab; void instant; }
   wait(on, text = 'Building this place') { document.body.classList.toggle('building', on); if (on) $('#hero-load').lastChild.textContent = text; }
@@ -86,23 +86,26 @@ export class Universe {
     if (location.hash === '#/show') { this.film?.(); return; } const id = this.place(); if (id === null) return; if (id === 'text') { this.text(); this.at = null; scrollTo(0, 0); return; }
     if (!document.body.classList.contains('world')) { document.body.classList.add('world'); scrollTo(0, 0); }
     if (this.busy) { this.queued = true; return; } if (id === this.at) { if (LAB.includes(id)) { const lab = this.getLab(true); if (id === 'robot') { lab?.inspect(this.more); this.name(id); this.mark(id); } } else this.enter?.(this.more); return; }
-    this.busy = true; const from = this.at; this.at = id; this.mark(id);
+    this.busy = true; const from = this.at; this.at = id; if (id !== 'world') this.enter = null; this.mark(id);
     try { if (LAB.includes(id)) await this.toLab(id, from); else await this.toWorld(id, from); } catch (err) { console.error(err); this.wait(false); document.body.classList.remove('world'); }
     this.busy = false; this.name(id); if (this.queued) { this.queued = false; if (this.place() !== this.at) this.route(); }
   }
   async toLab(id, from) {
     const f = this.getField(true), inField = document.body.classList.contains('in-field'); panel(null);
     const back = this.dived && from === this.dived && id === 'lab' ? this.dived : null; this.dived = null;
-    if (inField && f && !still) { if (!back) { if (f.world !== f.roam) f.leave(); this.roaming(true); await new Promise((ok) => { this.home = ok; f.roam.travel('lab'); }); this.home = null; if (this.place() !== id && !LAB.includes(this.place())) { this.at = null; this.queued = true; return; } }
+    const air = inField && f?.fly.on; if (air && !still) { this.roaming(true); await new Promise((ok) => f.fly.home(ok)); }
+    if (inField && f && !still) { if (air) this.dived = null; else if (!back) { if (f.world !== f.roam) f.leave(); this.roaming(true); await new Promise((ok) => { this.home = ok; f.roam.travel('lab'); }); this.home = null; if (this.place() !== id && !LAB.includes(this.place())) { this.at = null; this.queued = true; return; } }
       const u = f.film.last.uniforms.flood; await new Promise((ok) => { const t0 = performance.now(); const go = () => { const k = Math.min(1, (performance.now() - t0) / 260); u.value = k * k; f.stage.dirty = true; if (k < 1) setTimeout(go, 12); else ok(); }; go(); }); u.value = 0; }
-    if (!this.getLab(true)) this.wait(true, 'Powering up the lab'); const lab = await this.getLab(); this.wait(false); if (inField) { f?.world?.stop?.(); this.roaming(false); this.show('lab'); lab.arrive(back); } if (id === 'robot') lab.inspect(this.more); else { lab.workshop(false); lab.wake(false); } if (id === 'lab' && from === null) lab.open();
+    if (!this.getLab(true)) this.wait(true, 'Powering up the lab'); const lab = await this.getLab(); this.wait(false); if (inField) { if (f?.fly.on) f.fly.home(); f?.world?.stop?.(); this.roaming(false); this.show('lab'); lab.arrive(back); } if (id === 'robot') lab.inspect(this.more); else { lab.workshop(false); lab.wake(false); } if (id === 'lab' && from === null) lab.open();
   }
   async toWorld(id, from) {
     const inField = document.body.classList.contains('in-field'), lab = this.getLab(true); panel(null);
-    if (inField) { const f = await this.getField(); if (f.world !== f.roam) f.leave(); this.roaming(true); if (id !== 'drive') f.roam.travel(id); return; }
+    if (inField) { const f = await this.getField(), { fly } = f; if (id === 'world') { if (f.world !== f.roam) f.leave(); this.aloft(f); return; } if (fly.on) { this.roaming(true); if (id === 'drive') fly.land(); else this.arrive(id, fly.dive(id)); return; } if (f.world !== f.roam) f.leave(); this.roaming(true); if (id !== 'drive') f.roam.travel(id); return; }
     document.body.classList.add('leaving'); const via = lab?.via === id && id !== 'arena' ? id : null, out = lab && from !== null && !via, gone = out || via ? new Promise((ok) => lab.exit(via ?? 'arena', ok)) : null; if (lab) lab.via = null; this.dived = via; if (!gone) this.wait(true); const [f] = await Promise.all([this.getField(), gone]).finally(() => document.body.classList.remove('leaving')); this.wait(false); this.show('field');
-    if (!still) f.film.last.uniforms.flood.value = 1; if (out || id === 'drive') { f.roam.begin(0, -80); this.roaming(true); if (id !== 'drive') f.roam.travel(id); } else { f.settle(...f.map[id]); this.arrive(id, null); } lab?.arrive();
+    if (!still) f.film.last.uniforms.flood.value = 1; if (id === 'world') { f.roam.begin(0, -80); this.aloft(f); } else if (out || id === 'drive') { f.roam.begin(0, -80); this.roaming(true); if (id !== 'drive') f.roam.travel(id); } else { f.settle(...f.map[id]); this.arrive(id, null); } lab?.arrive();
   }
+  // Up into the air. The address says which of the two ways of looking: #/world from above, #/world/free all around.
+  aloft(f) { this.roaming(true); const mode = () => (this.more === 'free' ? 'free' : 'above'); this.enter = () => { this.name('world'); this.mark('world'); if (f.fly.on && f.fly.mode !== mode()) f.fly.start(mode()); }; f.fly.start(mode()); }
   // The robot has reached a place.
   arrive(id, pose) {
     if (id === 'lab') { this.home?.(); return; } const f = this.getField(true) ?? window.field; if (this.place() !== id) return; f.enter(id, pose); this.roaming(false); const w = f.worlds[id];

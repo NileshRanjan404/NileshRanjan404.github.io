@@ -6,16 +6,17 @@ import { CELL } from './blocks.js';
 
 const RIM = 3;                                                         // the blocks at the edge of the area may stand on the far side
 export class Soil {
-  constructor(scene, blocks) {
-    this.b = blocks; const nx = (this.nx = blocks.nx - RIM * 2), nz = (this.nz = blocks.nz - RIM * 2), n = (nx + 1) * (nz + 1);
+  // `rim` and `material` are given when the sheet covers one whole plot for the view from above (whole.js).
+  constructor(scene, blocks, { rim = RIM, material } = {}) {
+    this.b = blocks; const nx = (this.nx = blocks.nx - rim * 2), nz = (this.nz = blocks.nz - rim * 2), n = (nx + 1) * (nz + 1);
     this.pos = new Float32Array(n * 3); this.nor = new Float32Array(n * 3); this.tint = new Float32Array(n * 4); this.y = new Float32Array(n); this.index = new Uint16Array(nx * nz * 6);
     this.own = new Int32Array(nx * nz); this.cell = new Int32Array(nx * nz); this.x0 = this.z0 = 0; this.dirty = true;
     const g = (this.g = new THREE.BufferGeometry()), at = (k, a, s) => g.setAttribute(k, new THREE.BufferAttribute(a, s).setUsage(THREE.DynamicDrawUsage)); at('position', this.pos, 3); at('normal', this.nor, 3); at('tint', this.tint, 4); g.setIndex(new THREE.BufferAttribute(this.index, 1).setUsage(THREE.DynamicDrawUsage));
-    const m = new THREE.MeshStandardMaterial({ roughness: 0.94, metalness: 0, envMapIntensity: 0.5 }); blocks.dress(m, true, 'soil');
+    let m = material; if (!m) { m = new THREE.MeshStandardMaterial({ roughness: 0.94, metalness: 0, envMapIntensity: 0.5 }); blocks.dress(m, true, 'soil'); }
     const o = (this.mesh = new THREE.Mesh(g, m)); o.frustumCulled = false; o.receiveShadow = o.castShadow = true; scene.add(o);
   }
   refresh(cx, cz) {
-    this.dirty = false; const { b, nx, nz, y, pos, nor, tint, own, cell, index } = this, w = nx + 1, x0 = (this.x0 = b.x0 + CELL * Math.round((cx - b.x0) / CELL - nx / 2)), z0 = (this.z0 = b.z0 + CELL * Math.round((cz - b.z0) / CELL - nz / 2));
+    this.dirty = false; this.b.u?.sheet.value.set(0, 0, 0, 0); const { b, nx, nz, y, pos, nor, tint, own, cell, index } = this, w = nx + 1, x0 = (this.x0 = b.x0 + CELL * Math.round((cx - b.x0) / CELL - nx / 2)), z0 = (this.z0 = b.z0 + CELL * Math.round((cz - b.z0) / CELL - nz / 2)); b.u?.sheet.value.set(x0, z0, x0 + nx * CELL, z0 + nz * CELL);
     const i0 = Math.round((x0 - b.x0) / CELL), j0 = Math.round((z0 - b.z0) / CELL), mod = (v, m) => ((v % m) + m) % m; let k = 0;
     for (let j = 0; j < nz; j++) { const row = mod(j0 + j, b.nz) * b.nx; for (let i = 0; i < nx; i++) { const c = row + mod(i0 + i, b.nx), q = j * nx + i, o = b.owner[c]; cell[q] = c; own[q] = o; if (b.w[o] > 0.01) { const a = j * w + i; index[k++] = a; index[k++] = a + w; index[k++] = a + 1; index[k++] = a + 1; index[k++] = a + w; index[k++] = a + w + 1; } } }
     for (let j = 0; j <= nz; j++) for (let i = 0; i <= nx; i++) {

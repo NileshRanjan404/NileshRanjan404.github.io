@@ -4,11 +4,19 @@
 import * as THREE from 'three';
 import { grainTexture } from '../scenes/hall.js';
 import { Soil } from './soil.js';
+import { LAMPS } from './light.js';
+import { SNOW } from './snow.js';
 
 export const CELL = 2, DEPTH = 26, WALL = 15;
 const YELLOW = new THREE.Color('#ffc21a');
 
 // A block without its underside. `corner` says which edge a vertex belongs to, so blocks of any size keep the same bevel.
+// Plain top and sides for the still copies, which are only seen from further off.
+export function boxGeometry() {
+  const pos = [], corner = [], normal = [], face = (n, q) => { for (const i of [0, 1, 2, 0, 2, 3]) { const [x, y, z] = q[i]; pos.push(0, y, 0); corner.push(x, z); normal.push(...n); } };
+  face([0, 1, 0], [[-1, 0, -1], [-1, 0, 1], [1, 0, 1], [1, 0, -1]]); for (const s of [-1, 1]) { const a = [[s, 0, s], [s, -DEPTH, s], [s, -DEPTH, -s], [s, 0, -s]], b = [[-s, 0, s], [-s, -DEPTH, s], [s, -DEPTH, s], [s, 0, s]]; face([s, 0, 0], a); face([0, 0, s], b); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(normal, 3)); g.setAttribute('corner', new THREE.Float32BufferAttribute(corner, 2)); return g;
+}
 function blockGeometry(b = 0.09) {
   const pos = [], corner = [], normal = [], put = (pts) => {
     const at = pts.map(([sx, sz, ox, y, oz]) => new THREE.Vector3(sx * 0.5 + ox * sx, y, sz * 0.5 + oz * sz));
@@ -42,21 +50,11 @@ function mosaic({ x0, x1, z0, z1 }, cutsX, cutsZ) {
   return { list, owner, nx, nz, x0, z0 };
 }
 
+const RISE = (at) => `\n float up_ = 1. - smoothstep(wave.z - 46., wave.z, distance(${at}, wave.xy)); transformed.y -= (1. - up_) * 5.; bP.y -= (1. - up_) * 5.; bT.rgb *= .1 + .9 * up_;`;
 const GLSL = /* glsl */`
   varying vec3 bP, bN, bL; varying vec2 bS; varying vec4 bT; varying float bR;
-  uniform sampler2D grain, range, soilMap; uniform float wallZ, wallLevel, wallH, sight, beamAt, depthOn, clock; uniform vec3 wallColor; uniform vec4 eye, look, body; uniform vec2 zero; uniform float lamps;
-  // The street lamps stand on a regular grid, so the nearest ones can be worked out instead of being real lights.
-  float bulb(vec3 at, vec3 P, vec3 n) { vec3 d = at - P; float q = dot(d, d), c = d.y / sqrt(q); return (max(dot(n, d) / sqrt(q), 0.) * .9 + .1) * smoothstep(.3, .8, c) * 46. / (q + 14.); }
-  float street(vec3 P, vec3 n) {
-    vec2 L = P.xz + zero; float e = 0., a = (clamp(floor(L.x / 176. + 2.), 0., 3.) - 1.5) * 176., s = clamp(floor((L.y - 49.) / 160. + .5), -3., 0.) * 160. + 49.;
-    float m = floor((L.y - 9.) / 20.), k = floor(L.x / 22.); vec2 near_ = vec2(fract((L.y - 9.) / 20.) > .5 ? 1. : -1., fract(L.x / 22.) > .5 ? 1. : -1.);
-    for (int i = 0; i < 2; i++) {
-      float u = m + float(i) * near_.x, w = k + float(i) * near_.y, z = u * 20. + 19., x = w * 22. + 11.;
-      if (z > -431. && z < 49.) e += bulb(vec3(a + (mod(u, 2.) < 1. ? 6.6 : -6.6), 7.2, z), vec3(L.x, P.y, L.y), n);
-      if (x > -264. && x < 264.) e += bulb(vec3(x, 7.2, s + (mod(w, 2.) < 1. ? 6.6 : -6.6)), vec3(L.x, P.y, L.y), n);
-    }
-    return e;
-  }
+  uniform sampler2D grain, range, soilMap; uniform vec4 sheet; uniform float wallZ, wallLevel, wallH, sight, beamAt, depthOn, clock; uniform vec3 wallColor; uniform vec4 eye, look, body; uniform vec2 zero; uniform float lamps, snow; uniform sampler2D tracks;
+  ${LAMPS}
   // The soft dark patch under the robot, where no light reaches.
   float under(vec3 P) { if (body.w < .01) return 1.; vec2 q = P.xz - body.xy; float c = cos(body.z), s = sin(body.z); q = vec2(q.x * c - q.y * s, q.x * s + q.y * c); float d = length(max(abs(q - vec2(.75, 0.)) - vec2(1.15, .75), 0.)); return 1. - body.w * .82 * exp(-d * d * 2.2) * smoothstep(1.2, .1, abs(P.y - eye.y + 1.4)); }
   // Light from an endless glowing strip of height h standing on the ground (exact form factor), plus its mirror image.
@@ -73,7 +71,7 @@ const GLSL = /* glsl */`
 // bW is the place on the road: across, along, and which kind of piece it is (0 road, 1 crossing, 2 the way into a place).
 const ASPHALT = /* glsl */`
   bool up = true; vec4 g1 = texture2D(soilMap, bP.xz * .009), g2 = texture2D(soilMap, bP.xz * .33 + .3), g3 = texture2D(soilMap, bP.xz * .06);
-  float px = fwidth(bW.x) + 1e-4, py = fwidth(bW.y) + 1e-4, x = abs(bW.x), worn = bW.z == 1. ? .4 : exp(-pow((x - 1.6) * 1.1, 2.));
+  float px = fwidth(bW.x) + 1e-4, py = fwidth(bW.y) + 1e-4, x = abs(bW.x), worn = bW.z > .5 && bW.z < 1.5 ? .4 : exp(-pow((x - 1.6) * 1.1, 2.));
   #define BAND(v, w, p) (1. - smoothstep(w, w + p * 1.3, abs(v)))
   float paint = 0., hot = 0., crack = (1. - smoothstep(.004, .012, abs(g3.b - .5))) * smoothstep(.5, .62, g1.b) * .7;
   if (bW.z < .5) {
@@ -87,6 +85,7 @@ const ASPHALT = /* glsl */`
 
 // Graded earth: packed fines with gravel lying in them, coarser and darker where the bank is steep.
 const EARTH = /* glsl */`
+  WHOLE_
   bool up = true; vec4 g1 = texture2D(soilMap, bP.xz * .0073), g2 = texture2D(soilMap, bP.xz * .043 + .2), g3 = texture2D(soilMap, bP.xz * .085), g4 = texture2D(soilMap, bP.zx * .29 + .4);
   float bank = smoothstep(.015, .22, 1. - bN.y), loose = smoothstep(.42, .62, g1.r * .5 + g2.b * .5 + bank * .16), near_ = 1. / (1. + 14. * fwidth(bP.x) + 14. * fwidth(bP.z)), steep = smoothstep(.12, .4, 1. - bN.y); { vec2 q = abs(bN.x) > abs(bN.z) ? bP.zy : bP.xy; g3 = mix(g3, texture2D(soilMap, q * .085), steep); g4 = mix(g4, texture2D(soilMap, q * .29 + .4), steep); } float stone = max(g3.g, g4.g * .7) * (.35 + .65 * loose);
   diffuseColor.rgb = bT.rgb * (.55 + .8 * g1.b) * (.7 + .6 * g2.r) * (.8 + .4 * g3.a) * mix(vec3(1.06, 1.02, .96), vec3(.86, .9, .98), loose) * (.88 + stone * 1.5) * bT.a;
@@ -112,7 +111,7 @@ export class Blocks {
   constructor(scene, { area = { x0: -88, x1: 88, z0: -111, z1: 49 }, cutsX = [], cutsZ = [] } = {}) {
     Object.assign(this, mosaic(area, cutsX, cutsZ)); const n = (this.n = this.list.length);
     const range = new THREE.DataTexture(new Float32Array(360), 360, 1, THREE.RedFormat, THREE.FloatType); range.minFilter = range.magFilter = THREE.NearestFilter; range.needsUpdate = true;
-    this.u = { grain: { value: grainTexture() }, soilMap: { value: groundTexture() }, range: { value: range }, wallZ: { value: -90 }, wallLevel: { value: 0 }, wallH: { value: WALL }, wallColor: { value: YELLOW.clone() }, sight: { value: 0 }, beamAt: { value: 0 }, depthOn: { value: 0 }, clock: { value: 0 }, eye: { value: new THREE.Vector4() }, look: { value: new THREE.Vector4(1, 0, 0, 1) }, zero: { value: new THREE.Vector2() }, area: { value: new THREE.Vector2(0, -31) }, lamps: { value: 0 }, body: { value: new THREE.Vector4(0, 0, 0, 0) } };
+    this.u = { grain: { value: grainTexture() }, soilMap: { value: groundTexture() }, range: { value: range }, wallZ: { value: -90 }, wallLevel: { value: 0 }, wallH: { value: WALL }, wallColor: { value: YELLOW.clone() }, sight: { value: 0 }, beamAt: { value: 0 }, depthOn: { value: 0 }, clock: { value: 0 }, eye: { value: new THREE.Vector4() }, look: { value: new THREE.Vector4(1, 0, 0, 1) }, zero: { value: new THREE.Vector2() }, area: { value: new THREE.Vector2(0, -31) }, lamps: { value: 0 }, body: { value: new THREE.Vector4(0, 0, 0, 0) }, sheet: { value: new THREE.Vector4() }, wave: { value: new THREE.Vector4() }, snow: { value: 0 }, tracks: { value: null } };
     const g = blockGeometry(), size = new Float32Array(n * 3);
     this.list.forEach((b, i) => size.set([b.w - 0.07, b.d - 0.07, b.r], i * 3));
     g.setAttribute('size', new THREE.InstancedBufferAttribute(size, 3));
@@ -124,7 +123,9 @@ export class Blocks {
     this.c0 = new Float32Array(n * 4); this.c1 = new Float32Array(n * 4); this.span = 0; this.soil = new Soil(scene, this); this.list.forEach((b, i) => this.move(i, -3));
   }
   // Adds block sizes, seams, wear, the wall's light and the robot's line of sight to a standard material.
-  dress(material, full, kind = '') {
+  // `whole`: the same ground, but standing still and covering all the land. It leaves out the part the moving floor covers,
+  // and rises where the wave (centre and radius) has passed.
+  dress(material, full, kind = '', whole = false) {
     const road = kind === 'road', soil = kind === 'soil', prop = kind === 'prop';
     material.onBeforeCompile = (s) => {
       Object.assign(s.uniforms, this.u);
@@ -137,21 +138,24 @@ export class Blocks {
         #ifdef USE_INSTANCING
           bW_ = instanceMatrix * bW_; bM_ = mat3(instanceMatrix) * bM_;
         #endif
-        bL = vec3(0.); bP = (modelMatrix * bW_).xyz; bN = normalize(mat3(modelMatrix) * bM_); bS = vec2(1.); bT = ${soil ? 'tint' : 'vec4(0.)'}; bR = 0.;`);
+        bL = vec3(0.); bP = (modelMatrix * bW_).xyz; bN = normalize(mat3(modelMatrix) * bM_); bS = vec2(1.); bT = ${soil ? 'tint' : 'vec4(0.)'}; bR = 0.;${whole ? RISE('bP.xz') : ''}`);
       else s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>
         attribute vec2 corner; attribute vec3 size; attribute vec4 tint; varying vec3 bP, bN, bL; varying vec2 bS; varying vec4 bT; varying float bR;`)
         .replace('#include <begin_vertex>', `vec3 transformed = position + vec3(corner.x * size.x * .5, 0., corner.y * size.y * .5); if (tint.w < -.99) transformed = vec3(0.);   // under the road nothing is seen, and faces edge-on to the camera would show as lines
        
-        bL = transformed; bP = (modelMatrix * instanceMatrix * vec4(transformed, 1.)).xyz; bN = normal; bS = size.xy; bT = tint; bR = size.z;`);
+        bL = transformed; bP = (modelMatrix * instanceMatrix * vec4(transformed, 1.)).xyz; bN = normal; bS = size.xy; bT = tint; bR = size.z;${whole ? `vec2 mid_ = (modelMatrix * instanceMatrix * vec4(0., 0., 0., 1.)).xz; if (abs(mid_.x - area.x) < 87.99 && abs(mid_.y - area.y) < 79.99) transformed = vec3(0.);${RISE('mid_')}` : ''}`);
+      if (whole) s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform vec2 area; uniform vec4 wave;');
       if (!full) return;
       s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\n${road ? 'varying vec3 bW;\n' : ''}${GLSL}`)
-        .replace('#include <color_fragment>', road ? ASPHALT : soil ? EARTH : prop ? '#include <color_fragment>' + PROP : `
+        .replace('#include <color_fragment>', road ? ASPHALT : soil ? EARTH.replace('WHOLE_', whole ? 'if (bP.x > sheet.x && bP.z > sheet.y && bP.x < sheet.z && bP.z < sheet.w) discard;' : '') : prop ? '#include <color_fragment>' + PROP : `
           bool up = bN.y > .9; vec2 q = up ? bP.xz : abs(bN.x) > abs(bN.z) ? bP.zy : bP.xy; vec3 g1 = texture2D(grain, q * .07 + bR).rgb, g2 = texture2D(grain, q * .41 + bR * 3.).rgb;
           vec4 g0 = texture2D(soilMap, q * .011), g5 = texture2D(soilMap, q * .07 + bR); diffuseColor.rgb = bT.rgb * (.6 + .5 * g0.r + .25 * g5.b) * (.84 + .32 * g5.a) * (.92 + .16 * g2.g); if (up) diffuseColor.rgb *= 1. - .3 * smoothstep(.55, .72, g0.b);
           vec2 edge = bS * .5 - abs(bL.xz); float near_ = min(edge.x, edge.y), px = fwidth(near_), seam = 0.;
           
           if (!up) { float c = fract(bL.y / 2.2) * 2.2; seam = (1. - smoothstep(.03, .03 + fwidth(bL.y) * 1.4, min(c, 2.2 - c))) * .8; }
           diffuseColor.rgb *= 1. - .62 * seam;`)
+        .replace('#include <roughnessmap_fragment>', `${SNOW(kind)}${soil ? ' bump *= 1. - .7 * white;' : ''}\n#include <roughnessmap_fragment>`)
+        .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = metalness * (1. - white);')
         .replace('#include <normal_fragment_maps>', soil ? '#include <normal_fragment_maps>\n normal = normalize(normal - (viewMatrix * vec4(bump.x, 0., bump.y, 0.)).xyz);' : '#include <normal_fragment_maps>')
         .replace('#include <roughnessmap_fragment>', road ? 'float roughnessFactor = clamp(.9 - .16 * worn - .1 * paint + (g2.g - .5) * .16, .5, 1.);' : soil ? 'float roughnessFactor = .95;' : prop ? 'float roughnessFactor = clamp(roughness + (g2.b - .5) * .3, .15, 1.);' : 'float roughnessFactor = clamp(roughness * (.75 + .5 * g0.b) + (g5.r - .5) * .3, .25, 1.);')
         .replace('#include <opaque_fragment>', `
@@ -176,7 +180,7 @@ export class Blocks {
 ${soil || prop ? '' : `if (bT.a > .01) { vec2 w = abs(bL.xz) - bS * .5 * .5; float in2 = up ? 1. - smoothstep(-.02, .02 + px, max(w.x, w.y)) : 0.; outgoingLight += wallColor * bT.a * in2 * (2.2 + .5 * sin(clock * 1.7 + bR * 40.)); }`}
           #include <opaque_fragment>`);
     };
-    material.customProgramCacheKey = () => `blocks${full}${kind}`;
+    material.customProgramCacheKey = () => `blocks${full}${kind}${whole}`;
   }
   move(i, h) { this.h[i] = h; const b = this.list[i], a = this.mesh.instanceMatrix.array, o = i * 16; a[o + 12] = b.x; a[o + 13] = h - Math.min(1, this.w[i] * 5) * 9; a[o] = a[o + 5] = a[o + 10] = this.w[i] < 0.2 ? 1 : 0; this.soil.dirty = true; a[o + 14] = b.z; this.mesh.instanceMatrix.needsUpdate = true; }
   paint(i, r, g, b, glow = 0) { this.tint.set([r, g, b, glow], i * 4); this.tintAttr.needsUpdate = this.soil.dirty = true; }

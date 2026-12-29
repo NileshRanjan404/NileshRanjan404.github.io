@@ -94,14 +94,15 @@ function windows(group) {
 
 // Hills all round, one ridge behind the other, each paler than the one before it. They follow the visitor's plot, never the visitor.
 function hills(scene, sky) {
+  const wide = { value: new THREE.Vector4(0, 0, 1, 0) };                     // seen from high up they stand round the land: its middle, how much larger, how far this has gone
   const make = (r, base, high, seed, k, rough) => {
     const pos = [], N = 420, h = (i) => { const a = (i / N) * Math.PI * 2, x = Math.cos(a), z = Math.sin(a); return base + high * (noise(x * 2.6 + seed, z * 2.6 + seed) ** 1.3 * 0.75 + noise(x * 8 + seed, z * 8) * 0.2 + noise(x * 27, z * 27 + seed) * 0.05 * rough); };
     for (let i = 0; i < N; i++) { const a = (i / N) * Math.PI * 2, b = ((i + 1) / N) * Math.PI * 2, [x0, z0, x1, z1] = [Math.cos(a) * r, Math.sin(a) * r, Math.cos(b) * r, Math.sin(b) * r]; pos.push(x0, -4, z0, x1, h(i + 1), z1, x1, -4, z1, x0, -4, z0, x0, h(i), z0, x1, h(i + 1), z1); }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-    const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ side: THREE.DoubleSide, uniforms: { low: sky.low, dusk: sky.dusk, k: { value: k } }, vertexShader: 'varying vec3 q; void main(){ q = position; gl_Position = projectionMatrix * viewMatrix * vec4(position + vec3(cameraPosition.x, 0., cameraPosition.z), 1.); }', fragmentShader: `varying vec3 q; uniform vec3 low; uniform float k, dusk; ${SUNSET}
+    const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ side: THREE.DoubleSide, uniforms: { low: sky.low, dusk: sky.dusk, k: { value: k }, wide }, vertexShader: 'varying vec3 q; uniform vec4 wide; void main(){ q = position; gl_Position = projectionMatrix * viewMatrix * vec4(position * vec3(wide.z, 1. + (wide.z - 1.) * .8, wide.z) + vec3(mix(cameraPosition.xz, wide.xy, wide.w), 0.).xzy, 1.); }', fragmentShader: `varying vec3 q; uniform vec3 low; uniform float k, dusk; ${SUNSET}
       void main(){ vec3 d = normalize(vec3(q.x, 0., q.z)); vec3 haze = low * .9 + sunset(d, .06) * dusk * .32; gl_FragColor = vec4(mix(haze, low * .42, k * smoothstep(-6., 26., q.y)), 1.); }` })); m.frustumCulled = false; m.renderOrder = -9; return m;
   };
-  const g = new THREE.Group(); g.add(make(296, 20, 62, 3, 0.55, 1), make(282, 11, 40, 9, 0.8, 1.6), make(268, 4, 20, 21, 1, 2)); g.children.forEach((o, i) => { o.renderOrder = -9 + i * 0.1; o.material.depthWrite = false; }); scene.add(g); return g;
+  const g = new THREE.Group(); g.add(make(296, 20, 62, 3, 0.55, 1), make(282, 11, 40, 9, 0.8, 1.6), make(268, 4, 20, 21, 1, 2)); g.children.forEach((o, i) => { o.renderOrder = -9 + i * 0.1; o.material.depthWrite = false; }); g.userData.wide = wide.value; scene.add(g); return g;
 }
 
 export function roadwork(scene, blocks, names, sky, small) {
@@ -112,7 +113,7 @@ export function roadwork(scene, blocks, names, sky, small) {
   const ground = new THREE.Mesh(new THREE.PlaneGeometry(1400, 1400).rotateX(-Math.PI / 2), far_); ground.position.y = -0.55; scene.add(ground);
   group.add(road(blocks)); kerbs(group, blocks); fence(group, steel); lamps(group, steel); masts(group, steel); const { frame, out } = gates(group, steel, names); windows(group); const far = hills(scene, sky), extra = campus(group, blocks, { small });
   return {
-    group, far, ...extra,
+    group, far, plain: ground, ...extra,
     // The land's zero point moved.
     settle(gx, gz) { group.position.set(-gx, 0, -gz); blocks.u.zero.value.set(gx, gz); },
     // Inside a place its own gate and the hills would only be in the way of the view.

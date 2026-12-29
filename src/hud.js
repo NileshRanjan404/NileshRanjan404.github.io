@@ -1,12 +1,22 @@
 // What stays on screen while driving: one line of help, the map that the LiDAR draws, and a pad for fingers.
 import { still } from './lib/stage.js';
 import { placeAt, route } from './world/land.js';
+import { PLACES } from './places.js';
 
 const $ = (s) => document.querySelector(s), HELP = matchMedia('(pointer: coarse)').matches ? 'Hold the arrows to drive, or tap the ground and the robot finds its own way.' : 'Drive with the arrow keys or W A S D, or click the ground and the robot finds its own way.';
+// One line for each place, in the words of its own page.
+const ABOUT = { lab: 'Where you start: my robot on its turntable, and a door to everything else.', ...Object.fromEntries(Object.entries(PLACES).map(([id, [, , text]]) => [id, text])) };
 export const hud = {
-  tell(t) { $('#tell').textContent = t || HELP; },
+  tell(t) { this.said = t; this.write(); },
+  write() { const { fly } = this, touch = matchMedia('(pointer: coarse)').matches; $('#tell').textContent = fly?.on ? (fly.mode === 'above' ? (touch ? 'Drag to move, pinch to zoom, twist to turn. Tap a place to look closer.' : 'Drag to move, scroll to zoom, turn with the right button. Click a place to look closer.') : touch ? 'Drag to look around, two fingers to move and zoom. Tap to go closer.' : 'Move the mouse to look about, drag to turn, scroll to zoom. W A S D moves you.') : this.said || HELP; },
   start(F, pad) {
     const box = $('#chart canvas'), g = box.getContext('2d'), { chart, roam: R } = F, all = Object.keys(F.map), W = box.width, H = box.height, S = Math.min(W / chart.nx, H / chart.nz), ox = (W - chart.nx * S) / 2, oy = (H - chart.nz * S) / 2; let was = '', aimed = null; chart.point = (id) => { aimed = id && F.map[id] ? id : null; };
+    // In the air: what the chosen place is, and the way in.
+    const fly = (hud.fly = F.fly), card = $('#visit'), [title, line, enter] = ['h2', 'p', 'a'].map((q) => $(`#visit ${q}`)); fly.listen(() => {
+      hud.write(); document.body.classList.toggle('aloft', fly.on); document.body.classList.toggle('high', fly.on && fly.mode === 'above'); document.body.classList.toggle('flown', fly.on && !!fly.used); $('#recentre').hidden = !fly.on; const id = fly.on ? fly.pick : null; card.hidden = !id; if (!id) return; title.textContent = id === 'lab' ? 'The lab' : F.names[id]; line.textContent = ABOUT[id]; enter.hash = `#/${id}`;
+    });
+    $('#visit .shut').addEventListener('click', () => fly.choose(null)); $('#recentre').addEventListener('click', () => fly.reset());
+    const snow = $('#snow'), flake = () => { snow.setAttribute('aria-pressed', F.snow.on); $('#snow span').textContent = F.snow.on ? 'Snow on' : 'Snow off'; }; snow.addEventListener('click', () => { F.snow.set(!F.snow.on); flake(); }); flake();
     const skip = $('#skip-ride'); skip.addEventListener('click', () => R.skip()); $('#wheel').append(pad({ pad: (k, on) => R.press(k, on) })); hud.tell('');
     const spot = (id) => { const [i, j] = F.map[id], [a, b] = chart.spot(i * 176, j * 160); return [ox + a * S, oy + b * S]; };
     const draw = () => {
@@ -18,6 +28,6 @@ export const hud = {
     };
     setInterval(draw, 100); void still;
     const near = (e) => { const r = box.getBoundingClientRect(), x = ((e.clientX - r.left) / r.width) * W, y = ((e.clientY - r.top) / r.height) * H; return all.map((id) => [id, Math.hypot(spot(id)[0] - x, spot(id)[1] - y)]).sort((p, q) => p[1] - q[1])[0]; };
-    box.addEventListener('click', (e) => { const [id, d] = near(e); if (d < 34) location.hash = `#/${id}`; }); box.addEventListener('pointermove', (e) => { const [id, d] = near(e), on = d < 34; box.style.cursor = on ? 'pointer' : 'default'; chart.point(on ? id : null); box.title = on ? `Drive to ${F.names?.[id] ?? 'the lab'}` : ''; }); box.addEventListener('pointerleave', () => chart.point(null));
+    box.addEventListener('click', (e) => { const [id, d] = near(e); if (d < 34) { if (fly.on) fly.choose(id); else location.hash = `#/${id}`; } }); box.addEventListener('pointermove', (e) => { const [id, d] = near(e), on = d < 34; box.style.cursor = on ? 'pointer' : 'default'; chart.point(on ? id : null); box.title = on ? `${fly.on ? 'Look at' : 'Drive to'} ${F.names?.[id] ?? 'the lab'}` : ''; }); box.addEventListener('pointerleave', () => chart.point(null));
   },
 };
