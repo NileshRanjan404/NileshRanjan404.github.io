@@ -1,11 +1,12 @@
 // The ball-following robot. Plates, printed parts, wheels and servo are the real CAD (see tools/).
-// Boards, LiDAR, camera, motor and battery are stand-ins sized from photos and the README.
+// Boards, LiDAR, camera, motor, battery and the tyre tread are stand-ins made from photos and the README (details.js).
 // 1 unit = 10 cm, x forward, y up, z to the robot's right, origin under the rear axle.
 import * as THREE from 'three';
 import { pull } from '../lib/progress.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import { tyre, board, perf, cooler, pill } from './details.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 let cad;
@@ -19,11 +20,13 @@ export function loadCad(url) {
 }
 
 const std = (color, roughness = 0.6, metalness = 0) => new THREE.MeshStandardMaterial({ color, roughness, metalness });
+let maps; const pic = (k) => (maps ??= { green: board('#17603a', '#2b8a55', { seed: 7, chips: 4 }), blue: board('#0d3f86', '#2c69bd', { seed: 21, chips: 5 }), power: board('#0e3f80', '#2f6fc0', { seed: 63, chips: 2, pads: 0 }), perf: perf(), cooler: cooler() })[k];
+const textured = (k, roughness, metalness = 0) => { const m = std('#ffffff', roughness, metalness); m.map = pic(k); return m; };
 const LOOK = {
-  acrylic: () => new THREE.MeshPhysicalMaterial({ color: '#101217', roughness: 0.22, clearcoat: 1, clearcoatRoughness: 0.08 }),
-  red: () => std('#b01e26', 0.62), grey: () => std('#70767e', 0.6), rim: () => std('#dedbd2', 0.55), rubber: () => std('#1b1c1f', 0.93),
-  steel: () => std('#c3c8ce', 0.28, 1), black: () => std('#141518', 0.5), gloss: () => new THREE.MeshPhysicalMaterial({ color: '#08090b', roughness: 0.18, clearcoat: 1, clearcoatRoughness: 0.05 }),
-  pcbBlue: () => std('#0f4f9e', 0.5), pcbGreen: () => std('#1f7a43', 0.5), perf: () => std('#a5672e', 0.75), orange: () => std('#e2521d', 0.45), gold: () => std('#d8a93a', 0.35, 1),
+  acrylic: () => new THREE.MeshPhysicalMaterial({ color: '#0b0c0f', roughness: 0.34, clearcoat: 1, clearcoatRoughness: 0.04, envMapIntensity: 0.8 }),
+  red: () => std('#b3161f', 0.52), grey: () => std('#5d6269', 0.72), rim: () => std('#d3d0c8', 0.48), rubber: () => { const m = std('#191a1c', 0.86); m.envMapIntensity = 0.5; return m; },
+  steel: () => std('#a9aeb5', 0.42, 1), screw: () => std('#b9bdc3', 0.34, 1), dark: () => std('#33363c', 0.5), cool: () => textured('cooler', 0.4, 0.5), black: () => std('#141518', 0.5), gloss: () => new THREE.MeshPhysicalMaterial({ color: '#08090b', roughness: 0.18, clearcoat: 1, clearcoatRoughness: 0.05 }),
+  pcbBlue: () => textured('blue', 0.42), pcbPower: () => textured('power', 0.42), pcbGreen: () => textured('green', 0.42), perf: () => textured('perf', 0.78), orange: () => std('#e2521d', 0.45), gold: () => std('#d8a93a', 0.35, 1),
   white: () => std('#e8e8e4', 0.5), green: () => std('#48a05a', 0.55), wireRed: () => std('#c9241f', 0.5), wireBlack: () => std('#17181b', 0.55), wireBlue: () => std('#2f5fc4', 0.4), lens: () => new THREE.MeshPhysicalMaterial({ color: '#0a1020', roughness: 0.05, clearcoat: 1 }),
 };
 
@@ -67,20 +70,23 @@ export function buildRover(parts) {
   const high = [[1.295, 0.57], [1.295, -0.57], [0.395, 0.57], [0.395, -0.57]].map(([x, z]) => rod('chassis', 'steel', 0.032, 0.46, [x, 0.9, z]));
   plates[1].userData.lift = 0.42; plates[2].userData.lift = 0.95; high.forEach((m) => { m.userData.lift = 0.68; }); low.forEach((m) => { m.userData.lift = 0.2; });
 
+  // pan-head screws on the plates, where the standoffs hold them
+  const topped = [[1.295, 0.57], [1.295, -0.57], [0.395, 0.57], [0.395, -0.57]].map(([x, z]) => { const a = rod('chassis', 'screw', 0.052, 0.034, [x, 1.187, z], 'y', 18), b = box('chassis', 'dark', [0.074, 0.006, 0.014], [x, 1.206, z]); b.rotation.y = x * 7 + z; return [a, b]; }).flat(); topped.forEach((m) => { m.userData.lift = 0.95; });
+
   // LiDAR
   rod('lidar', 'black', 0.4, 0.05, [0.845, 1.195, 0], 'y', 48); rod('lidar', 'gloss', 0.38, 0.34, [0.845, 1.39, 0], 'y', 64);
   rod('lidar', 'black', 0.372, 0.03, [0.845, 1.575, 0], 'y', 64); rod('lidar', 'white', 0.13, 0.006, [0.845, 1.593, 0], 'y', 40);
   wire('lidar', 'wireRed', 0.018, [[0.5, 1.2, 0.2], [0.42, 1.3, 0.42], [0.1, 1.25, 0.5], [-0.15, 1.02, 0.35], [-0.2, 0.86, 0.3]]);
 
   // camera
-  rounded('camera', 'black', [0.22, 0.3, 0.72], 0.1, [1.9, 0.92, 0]); box('camera', 'black', [0.3, 0.1, 0.3], [1.8, 0.75, 0]);
-  rod('camera', 'gloss', 0.105, 0.03, [2.012, 0.93, 0.12], 'x', 32); rod('camera', 'lens', 0.055, 0.02, [2.032, 0.93, 0.12], 'x', 24);
+  rounded('camera', 'gloss', [0.2, 0.31, 0.74], 0.099, [1.9, 0.92, 0]); { const f = add('camera', pill(0.62, 0.22, 0.012), 'dark'); f.rotation.y = Math.PI / 2; f.position.set(1.995, 0.92, 0); for (let a = 0; a < 3; a++) for (let b = 0; b < 3; b++) rod('camera', 'black', 0.007, 0.004, [2.018, 0.9 + a * 0.02, -0.05 - b * 0.02], 'x', 8); } box('camera', 'black', [0.3, 0.1, 0.3], [1.8, 0.75, 0]);
+  rod('camera', 'gloss', 0.088, 0.03, [2.014, 0.92, 0.14], 'x', 32); rod('camera', 'black', 0.066, 0.02, [2.026, 0.92, 0.14], 'x', 32); rod('camera', 'lens', 0.046, 0.02, [2.032, 0.92, 0.14], 'x', 24);
   wire('camera', 'wireBlack', 0.022, [[1.8, 0.9, 0.1], [1.6, 0.95, 0.3], [1.5, 0.8, 0.42], [1.35, 0.78, 0.3], [1.22, 0.82, 0.14]]);
 
   // Raspberry Pi 5 under the LiDAR plate, Arduino GIGA on the perfboard behind it
   box('pi', 'pcbGreen', [0.85, 0.016, 0.56], [0.86, 0.76, 0]);
   for (const [z, look, h] of [[-0.19, 'steel', 0.135], [0.0, 'steel', 0.16], [0.18, 'steel', 0.16]]) box('pi', look, [0.21, h, 0.15], [1.22, 0.768 + h / 2, z]);
-  box('pi', 'steel', [0.15, 0.025, 0.15], [0.82, 0.785, 0]); box('pi', 'black', [0.5, 0.085, 0.05], [0.74, 0.81, 0.245]);
+  box('pi', 'cool', [0.44, 0.07, 0.4], [0.78, 0.815, -0.06]); box('pi', 'black', [0.5, 0.085, 0.05], [0.74, 0.81, 0.245]);
   box('arduino', 'perf', [1.0, 0.016, 1.25], [-0.02, 0.73, 0]);
   box('arduino', 'pcbBlue', [0.53, 0.016, 1.01], [0.08, 0.86, -0.06]);
   for (const x of [-0.16, 0.32]) box('arduino', 'black', [0.05, 0.085, 0.86], [x, 0.91, -0.04]);
@@ -88,15 +94,15 @@ export function buildRover(parts) {
   box('arduino', 'green', [0.12, 0.1, 0.22], [-0.4, 0.79, 0.4]);
   wire('arduino', 'wireBlue', 0.026, [[1.3, 0.85, -0.02], [1.56, 0.86, -0.12], [1.6, 0.78, -0.42], [1.25, 0.76, -0.58], [0.6, 0.78, -0.62], [0.1, 0.84, -0.62], [0.0, 0.89, -0.54]]);
   // the step-down converter belongs with the power parts
-  box('battery', 'pcbBlue', [0.22, 0.016, 0.5], [-0.38, 0.77, -0.3]); rod('battery', 'steel', 0.05, 0.11, [-0.38, 0.83, -0.47]); rod('battery', 'steel', 0.05, 0.11, [-0.38, 0.83, -0.13]);
+  box('battery', 'pcbPower', [0.22, 0.016, 0.5], [-0.38, 0.77, -0.3]); rod('battery', 'steel', 0.05, 0.11, [-0.38, 0.83, -0.47]); rod('battery', 'steel', 0.05, 0.11, [-0.38, 0.83, -0.13]);
 
   // battery, motor, driver
   rounded('battery', 'orange', [0.4, 0.36, 0.74], 0.06, [0.73, 0.25, 0]);
   wire('battery', 'wireRed', 0.02, [[0.6, 0.38, -0.36], [0.5, 0.5, -0.5], [0.1, 0.52, -0.55], [-0.3, 0.6, -0.4]]);
   wire('battery', 'wireBlack', 0.02, [[0.64, 0.36, -0.36], [0.55, 0.44, -0.52], [0.14, 0.46, -0.58], [-0.28, 0.54, -0.44]]);
-  rod('motor', 'black', 0.17, 0.46, [0, 0.337, 0], 'z', 32); rod('motor', 'steel', 0.178, 0.5, [0, 0.337, 0.5], 'z', 32); rod('motor', 'steel', 0.178, 0.5, [0, 0.337, -0.5], 'z', 32);
+  rod('motor', 'black', 0.165, 0.46, [0, 0.337, 0], 'z', 32); for (const z of [-0.16, 0.16]) rod('motor', 'dark', 0.172, 0.03, [0, 0.337, z], 'z', 32); rod('motor', 'steel', 0.178, 0.5, [0, 0.337, 0.5], 'z', 32); rod('motor', 'steel', 0.178, 0.5, [0, 0.337, -0.5], 'z', 32);
   rod('motor', 'steel', 0.04, 2.3, [0, 0.337, 0], 'z');
-  box('driver', 'pcbBlue', [0.42, 0.016, 0.48], [-0.63, 0.36, 0]);
+  box('driver', 'pcbPower', [0.42, 0.016, 0.48], [-0.63, 0.36, 0]);
   for (let i = 0; i < 7; i++) box('driver', 'black', [0.42, 0.17, 0.018], [-0.63, 0.262, -0.21 + i * 0.07]);
   box('driver', 'green', [0.12, 0.12, 0.3], [-0.76, 0.428, 0.02]); rod('driver', 'black', 0.05, 0.18, [-0.52, 0.45, 0.16]);
   wire('driver', 'wireRed', 0.013, [[-0.72, 0.48, 0.0], [-0.62, 0.68, 0.1], [-0.5, 0.74, 0.3], [-0.42, 0.8, 0.38]]);
@@ -115,11 +121,11 @@ export function buildRover(parts) {
   }
 
   // wheels: the front pair turn with the knuckles
-  const wheels = [];
+  const wheels = [], tread = tyre();
   for (const [x, side, front] of [[0, 1, 0], [0, -1, 0], [1.445, 1, 1], [1.445, -1, 1]]) {
     const outer = new THREE.Group(), spin = new THREE.Group(); outer.position.set(x, 0.337, front ? side * 0.51 : side * 1.22);
     const hub = new THREE.Group(); hub.position.z = front ? side * 0.71 : 0; if (side < 0) hub.rotation.y = Math.PI;
-    real('wheels', 'wheel_tyre', 'rubber', spin); real('wheels', 'wheel_rim', 'rim', spin);
+    add('wheels', tread, 'rubber', spin); real('wheels', 'wheel_rim', 'rim', spin);
     hub.add(spin); outer.add(hub); groups.wheels.add(outer);
     outer.userData.home = outer.position.clone(); outer.userData.apart = new THREE.Vector3(0, 0, side * (front ? 1.15 : 0.95));
     spinners.push([spin, side]); if (front) pivots.push(outer);
@@ -181,7 +187,7 @@ function merge(group, id) {
     if (!m.isMesh || m.userData.lift || !/^(Box|RoundedBox|Cylinder|Tube)Geometry$/.test(m.geometry.type)) continue;
     m.updateMatrix();
     const g = (m.geometry.index ? m.geometry.toNonIndexed() : m.geometry.clone()).applyMatrix4(m.matrix);
-    for (const name of Object.keys(g.attributes)) if (name !== 'position' && name !== 'normal') g.deleteAttribute(name);
+    for (const name of Object.keys(g.attributes)) if (name !== 'position' && name !== 'normal' && !(name === 'uv' && m.material.map)) g.deleteAttribute(name);
     sets.set(m.material, [...(sets.get(m.material) ?? []), g]);
     m.geometry.dispose(); group.remove(m);
   }

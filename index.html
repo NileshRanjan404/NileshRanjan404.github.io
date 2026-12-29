@@ -84,7 +84,7 @@
 <main id="main">
   <section id="explorer">
     <h2>Take my robot apart</h2>
-    <p>Pick a part, or pull the whole robot open. The plates, wheels, servo and printed steering parts are my real Fusion 360 files. The electronics are simple shapes sized from photos, and each one is marked as a stand-in.</p>
+    <p>Pick a part, or pull the whole robot open. The plates, wheels, servo and printed steering parts are my real Fusion 360 files. The electronics and the tyre tread are simple shapes made from photos, and each electronic part is marked as a stand-in.</p>
     <div class="lab explorer">
       <div class="stage3d" id="explorer3d"><p class="wait only3d">Loading the 3D robot…</p><div class="spots" id="explorer-spots" aria-hidden="true"></div><div class="tools-3d"><button type="button" data-do="in" aria-label="Zoom in">+</button><button type="button" data-do="out" aria-label="Zoom out">−</button><button type="button" id="explorer-reset">Reset</button></div></div>
       <div class="side">
@@ -316,7 +316,7 @@ alive = 1.0 if (height &gt; 0.7 and abs(angle) &lt; 0.2) else 0.0</code></p></li
     <h2>How this site is built</h2>
     <p class="wide">It is plain JavaScript with three.js, and no framework. The code is <a href="https://github.com/NileshRanjan404/NileshRanjan404.github.io">on GitHub</a>.</p>
     <dl class="making">
-      <div><dt>The robot is the real design</dt><dd>The plates, wheels, clamps and red steering parts come from my <a href="https://github.com/NileshRanjan404/obstacle-avoidance-target-following">Fusion 360 files</a>. A script shrinks them to a 170 KB model. The electronics are simple shapes that I sized from photos, and the page says so on each part.</dd></div>
+      <div><dt>The robot is the real design</dt><dd>The plates, wheels, clamps and red steering parts come from my <a href="https://github.com/NileshRanjan404/obstacle-avoidance-target-following">Fusion 360 files</a>. A script shrinks them to a 170 KB model. The electronics and the tyre tread are simple shapes that I made from photos, and the page says so on each part.</dd></div>
       <div><dt>The planner is a rewrite</dt><dd>The robot runs Python on a Raspberry Pi. For the browser, the same planner is written again in JavaScript, with the same settings and the same 18 curves. Tests check it. It never controls the real robot.</dd></div>
       <div><dt>What the robot sees is worked out live</dt><dd>In the arena, 360 laser distances are calculated for each picture, and the floor lights up only where the laser reaches. In the ball test, the robot’s camera picture is really drawn and searched for yellow.</dd></div>
       <div><dt>The lab was lit beforehand</dt><dd>The hall was modelled in Blender, and its light was calculated there and stored in pictures. The browser only mixes them, which is why lamps can switch on one by one without slowing down.</dd></div>
