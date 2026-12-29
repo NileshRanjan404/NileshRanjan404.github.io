@@ -37,7 +37,7 @@ export function gallery(F) {
   W.idle = fill; W.start = () => { fill(); W.on = null; }; W.stop = () => { play(null); W.on = null; }; W.update = () => !!live && !still;
   const hit = (ray) => ray.intersectObjects(Object.values(boards).map((b) => b.m))[0]?.object.userData.id; W.tap = (p, ray) => { const id = hit(ray); if (id) W.go(id); }; W.grab = () => null; W.hover = (e, ray) => { if (hit(ray)) F.stage.canvas.style.cursor = 'pointer'; };
   W.ui = () => { const s = W.on && boards[W.on].s; return {
-    kind: s ? s.kind : 'Photos and recordings', hint: s ? s.text : 'This one is not a simulation. Pick a picture to walk up to it.', href: s?.link, code: 'https://github.com/NileshRanjan404/obstacle-avoidance-target-following',
+    kind: s ? s.kind : 'Photos and recordings', hint: s ? s.text : 'Photos and films of the robot I built, beside recordings of my simulations. Pick one to walk up to it.', href: s?.link, code: 'https://github.com/NileshRanjan404/obstacle-avoidance-target-following',
     rows: [{ choices: SHOWS.map((q) => q.name), label: 'Picture to look at', value: s?.name, on: (n) => W.go(SHOWS.find((q) => q.name === n).id) }], text: 'I built the ball-following robot. The other recordings show simulations or a game, and each screen says which.', note: '',
   }; };
   return F.add(W);
