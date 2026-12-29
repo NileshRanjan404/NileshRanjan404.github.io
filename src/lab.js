@@ -326,13 +326,13 @@ const once = (make) => { let p = null, v = null; return (peek) => { if (peek) re
     if (!$('#hero3d')) return;
     initRenderer(); cursor.start();
     const line = $('#hero-load'), mb = (n) => (n / 1048576).toFixed(1);
-    onProgress((n, all) => { if (document.body.classList.contains('ready')) return; const c = window.cutting, own = c?.code ?? 0, k = (n + own) / (all + own); line.style.setProperty('--got', k); c?.to(k); line.lastChild.textContent = `${c?.name(k) ?? 'Loading the lab'}: ${mb(n + own)} of ${mb(all + own)} MB`; });
+    onProgress((n, all) => { if (document.body.classList.contains('ready')) return; line.style.setProperty('--got', n / all); line.lastChild.textContent = n >= all ? 'Switching on the lights' : `Loading the lab: ${mb(n)} of ${mb(all)} MB`; });
     const cad = await loadCad('assets/models/robot.glb'), small = matchMedia('(max-width: 760px)').matches;
     const getLab = once(async () => { await hero(cad); return window.lab; });
-    const getField = once(async () => { const { facility } = await import('./world/index.js'); window.field = await facility($('#world3d'), cad, { small, names: NAMES, onArrive: (id, pose) => window.universe.arrive(id, pose), onTell: (t) => driveHud.tell(t) }); driveHud.start(window.field, build.pad); return window.field; });
+    const getField = once(async () => { const { facility, prepare } = await import('./world/index.js'); window.field = await facility($('#world3d'), cad, { small, names: NAMES, onArrive: (id, pose) => window.universe.arrive(id, pose), onTell: (t) => driveHud.tell(t) }); driveHud.start(window.field, build.pad); prepare(window.field, () => !window.lab || window.lab.intro === null); return window.field; });
     const go = (window.universe = new Universe({ lab: getLab, field: getField, isWorld: () => document.body.classList.contains('world') }));
     const film = new Show(go, getLab, getField); go.film = () => film.run();
-    if (go.isWorld()) { const id = go.place(); if (id === null || location.hash === '#/show') { go.at = 'lab'; await getLab(); window.lab.finish(); } else await go.route(); await window.cutting?.end(); } else await getLab();
+    if (go.isWorld()) { const id = go.place(); if (id === null || location.hash === '#/show') { go.at = 'lab'; await getLab(); window.lab.finish(); } else await go.route(); } else await getLab();
     requestAnimationFrame(() => document.body.classList.add('ready')); if (location.hash === '#/show') film.run();
     for (const [id, run] of [['#explorer3d', explorer], ['#avoid3d', avoid], ['#follow3d', follow]]) near($(id), () => guard(run, $(id))(cad));
     if (go.isWorld() && !getLab(true)) return; if (go.isWorld() && !navigator.connection?.saveData) setTimeout(getField, 2500);      // ready before the visitor asks for it

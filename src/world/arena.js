@@ -14,6 +14,7 @@ import { Cloud, Curves, place, ring } from '../scenes/room.js';
 import { Think, STAGES } from './think.js';
 import { sound } from '../lib/sound.js';
 import { std, mesh, beacon, rgb, shade, bank } from './field.js';
+import { step } from './kit.js';
 
 const STEEL = rgb('#27303f'), TURN = Math.PI * 2, VW = 320, VH = 240;
 const rim = (hx, hz) => (x, z, b) => {
@@ -33,6 +34,7 @@ export function arena(F, cad) {
       g.save(); g.beginPath(); g.rect(10, 202, 236, 36); g.clip(); g.fillStyle = '#e3aa1c'; g.fillRect(0, 200, 256, 40); g.fillStyle = '#1b2029'; for (let x = -40; x < 280; x += 44) { g.beginPath(); g.moveTo(x, 240); g.lineTo(x + 22, 240); g.lineTo(x + 58, 200); g.lineTo(x + 36, 200); g.fill(); } g.restore(); }
     const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t; };
   const obstacles = std('#d9dce1', 0.62, 0.1, { map: face(false), emissiveMap: face(true) }), box = new THREE.BoxGeometry(3.2, 3, 3.2), meshes = new Map(), pick = ring(group, 2.7, '#ffd43b', 0.8), goal = beacon('#ffc21a', 1.2, 7);
+  { const first = mesh(box, obstacles, [0, 0, 0], group); first.visible = false; } // so that its shader is built before the first block rises
   group.add(goal); const ball = mesh(new THREE.SphereGeometry(0.35, 32, 20), std('#ffc400', 0.45, 0, { emissive: '#ffb000', emissiveIntensity: 0.8 }), [0, 0.35, 0], group), halo = ring(group, 0.95, '#ffd43b', 0.55), guess = ring(group, 0.62, '#6fd3a2', 0.95);
   const eye = new THREE.PerspectiveCamera((2 * Math.atan(Math.tan((ROBOT.hfov * Math.PI) / 360) * (VH / VW)) * 180) / Math.PI, VW / VH, 0.12, 90); eye.position.set(2.06, 0.93, 0); eye.rotation.y = -Math.PI / 2; rover.root.add(eye);
   const view = document.createElement('canvas'); view.width = VW; view.height = VH; view.setAttribute('role', 'img'); view.setAttribute('aria-label', "Picture from the robot's camera, with the detected ball circled"); const pic = view.getContext('2d'), mask = new Uint8Array(VW * VH);
@@ -113,7 +115,7 @@ export function arena(F, cad) {
     place(rover.root, car.x, car.y, car.yaw); u.body.value.set(car.x * 10, -car.y * 10, car.yaw, 1); rover.pose(car.steer, rolled); sync(dt);
     const [ox, oy] = car.toWorld(ROBOT.laserX, 0); for (let i = 0; i < 360; i++) ranges[i] = sim.room.ray(ox, oy, (i * Math.PI) / 180)[0] * 10;
     const facing = (((car.yaw + beam) % TURN) + TURN) % TURN; F.blocks.see(ox * 10, 1.4, -oy * 10, ranges, facing); const s = W.lights ? 0 : 1; W.sight += (s - W.sight) * (still ? 1 : 1 - Math.exp(-dt * 5)); u.sight.value = W.sight;
-    cloud.set(car, sim.scan); if (think.on) cloud.upTo(think.sweep); cloud.turn(car, beam, F.stage.h * 0.3); if (sim.plan) curves.set(car, sim.plan, think.on ? (a, n) => ({ ...think.view(a, n), mark: n === W.curve }) : W.curve != null && W.mode === 'avoid' ? (a, n) => ({ grow: 1, verdict: true, best: true, mark: n === W.curve }) : null); else curves.mesh.visible = false; sound.drive(run ? car.v / 0.8 : 0);
+    cloud.set(car, sim.scan); if (think.on) cloud.upTo(think.sweep); { const m = F.move, k = m && !still ? step(0.35, 0.95, m.t / m.T) : 1; cloud.turn(car, beam, F.stage.h * 0.3 * k); cloud.points.visible = cloud.spin.visible = k > 0.01; cloud.spin.scale.multiplyScalar(Math.max(k, 0.01)); goal.scale.set(1, Math.max(k, 0.01), 1); } if (sim.plan) curves.set(car, sim.plan, think.on ? (a, n) => ({ ...think.view(a, n), mark: n === W.curve }) : W.curve != null && W.mode === 'avoid' ? (a, n) => ({ grow: 1, verdict: true, best: true, mark: n === W.curve }) : null); else curves.mesh.visible = false; sound.drive(run ? car.v / 0.8 : 0);
     const seen = new Set(sim.scan.hits); sim.room.boxes.forEach((b, i) => { const m = meshes.get(b); if (m) lightBox(m, seen.has(i) && (!think.on || think.i > 0 || think.sweep > 0.6), dt); });
     pick.visible = !!selected && W.mode === 'avoid' && !think.on; if (selected) place(pick, ...(selected === MARKER ? sim.target : [selected.x, selected.y]));
     if (W.mode === 'avoid') place(goal, ...sim.target); if (W.mode === 'drive') { place(goal, ...sim.goal); goal.userData.u.k.value = 1 + sim.won * 2; }

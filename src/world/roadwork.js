@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { AVENUES, STREETS, FRONT, MAP, PX, PZ, W, EAST, WEST, gate } from './land.js';
+import { still } from '../lib/stage.js';
 import { noise } from './kit.js';
 import { campus } from './campus.js';
 
@@ -119,7 +120,11 @@ export function roadwork(scene, blocks, names, sky, small) {
     group, far, lamps: lights, plain: ground, ...extra,
     // The land's zero point moved.
     settle(gx, gz) { group.position.set(-gx, 0, -gz); blocks.u.zero.value.set(gx, gz); },
-    // Inside a place its own gate and the hills would only be in the way of the view.
-    open(id) { for (const [q, o] of Object.entries(out)) { const on = q !== id; if (o.sign.visible === on) continue; o.sign.visible = on; frame.setMatrixAt(o.i, on ? M.makeTranslation(o.at[0], 0, o.at[1]) : M.makeScale(0, 0, 0)); frame.instanceMatrix.needsUpdate = true; } },
+    // Inside a place its own gate would only be in the way of the view, so it sinks into the ground, and rises again later.
+    open(id) { for (const [q, o] of Object.entries(out)) o.goal = q === id ? 1 : 0; if (still) this.gates(9); },
+    gates(dt) {
+      let busy = false; for (const o of Object.values(out)) { o.k ??= 0; o.goal ??= 0; if (o.k === o.goal) continue; busy = true; o.k += Math.sign(o.goal - o.k) * Math.min(Math.abs(o.goal - o.k), dt / 0.9); const y = -12.5 * o.k * o.k * (3 - 2 * o.k); o.sign.position.y = 10.5 - 1.45 + y; o.sign.visible = o.k < 1; frame.setMatrixAt(o.i, M.makeTranslation(o.at[0], y, o.at[1])); frame.instanceMatrix.needsUpdate = true; }
+      return busy;
+    },
   };
 }

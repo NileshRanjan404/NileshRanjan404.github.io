@@ -17,7 +17,7 @@
 <meta property="og:site_name" content="Nilesh Ranjan Bharti">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="assets/mark.svg" type="image/svg+xml">
-<link rel="stylesheet" href="assets/site.css?v=19">
+<link rel="stylesheet" href="assets/site.css?v=20">
 <link rel="preload" href="assets/models/robot.glb" as="fetch" crossorigin>
 <script type="application/ld+json">{"@context": "https://schema.org", "@type": "Person", "name": "Nilesh Ranjan Bharti", "url": "https://nileshranjan404.github.io/", "description": "Metallurgical Engineering student at IIT Bombay who builds robots", "affiliation": {"@type": "CollegeOrUniversity", "name": "Indian Institute of Technology Bombay"}, "knowsAbout": ["ROS 2", "Motion planning", "Robot perception", "State estimation", "Reinforcement learning"], "email": "mailto:25b2498@iitb.ac.in", "sameAs": ["https://github.com/NileshRanjan404", "https://www.linkedin.com/in/nilesh-ranjan-bharti-792163369/"]}</script>
 </head>
@@ -71,8 +71,7 @@
   <button type="button" class="only3d" id="skip-intro">Skip the scan</button>
   <button type="button" id="prompt" class="only3d" hidden><kbd>E</kbd><b></b><span></span></button>
   <div class="only3d hero-tools"><p class="legend"><span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> walk</span><span><kbd>Drag</kbd> look</span><span><kbd>E</kbd> use</span></p><p class="legend touch">Tap the floor to walk, or tap a thing to go to it</p><div class="tools-3d"><button type="button" id="tour">Show me around</button><button type="button" data-do="home" id="back">Back to the robot</button><button type="button" id="replay">Scan again</button></div></div>
-  <div id="cutting" class="only3d" aria-hidden="true"><canvas></canvas><p>These are the real cuts of my robot’s three plates, from its CAD file.</p></div>
-  <p id="hero-load" class="only3d load" role="status"><i></i>Cutting the LiDAR plate</p>
+  <p id="hero-load" class="only3d load" role="status"><i></i>Powering up the lab</p>
   <aside id="hero-part" class="panel" aria-live="polite" hidden></aside>
   <div id="world3d" class="stage3d only3d"></div>
   <div id="hud" class="only3d">
@@ -455,6 +454,6 @@ alive = 1.0 if (height &gt; 0.7 and abs(angle) &lt; 0.2) else 0.0</code></p></li
   </div>
 </dialog>
 <noscript><style>.only3d{display:none!important}</style></noscript>
-<script src="assets/main.js?v=31" defer></script>
+<script src="assets/main.js?v=32" defer></script>
 </body>
 </html>

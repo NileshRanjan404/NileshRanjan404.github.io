@@ -35,10 +35,12 @@ function loop(now) {
   last = now;
   const visible = stages.filter((s) => s.visible && !s.paused && s.w > 0);
   if (!visible.length) return;
-  if (stale) { stale = false; stages.forEach((s) => s.resize()); }   // here, so the cleared canvas is redrawn in the same frame
+  // A new resolution waits until no camera is on its way. It is set here, so the cleared canvas is redrawn in the same frame.
+  const moving = visible.some((s) => s.tween || s.busy?.()); if (moving) quality.rest();
+  if (stale && !moving) { stale = false; stages.forEach((s) => s.resize()); }
   let drew = false;
   for (const s of visible) drew = s.frame(dt) || drew;
-  if (drew && quality.frame(gap)) stale = true;
+  if (drew && !moving && quality.frame(gap)) stale = true;
 }
 
 const smooth = (t) => t * t * (3 - 2 * t);
@@ -120,7 +122,7 @@ export class Stage {
     this.onResize?.(w, h);
     this.camera.updateProjectionMatrix();
     this.dirty = true;
-    if (this.visible) this.draw();                     // resizing clears a canvas, so fill it again before it is shown
+    if (this.visible && !this.paused) this.draw();                     // resizing clears a canvas, so fill it again before it is shown
   }
 
   // Glide the camera to a new position and target.
@@ -206,5 +208,10 @@ export function snapshot(scene, camera, w, h, ctx) {
   return px;
 }
 
-// Compiles shaders ahead of time so that the first frame does not stall.
-export const warm = (stage) => renderer.compileAsync(stage.scene, stage.camera);
+// Compiles shaders ahead of time so that the first frame does not stall. The scenes are drawn into a film first, and a shader
+// for that differs from one that writes straight to the screen, so a small film is loaded while compiling.
+let reel = null;
+const loaded = (run) => { reel ??= new THREE.WebGLRenderTarget(32, 32, { type: THREE.HalfFloatType }); const was = renderer.getRenderTarget(); renderer.setRenderTarget(reel); try { return run(); } finally { renderer.setRenderTarget(was); } };
+export const warm = (stage) => loaded(() => renderer.compileAsync(stage.scene, stage.camera));
+// Draws the scene once where nobody sees it: its shapes and pictures go to the graphics chip, and the shadow shaders are made.
+export const rehearse = (stage) => loaded(() => { const sc = renderer.getScissorTest(); renderer.setScissorTest(false); renderer.render(stage.scene, stage.camera); renderer.setScissorTest(sc); });

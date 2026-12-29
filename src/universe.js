@@ -81,8 +81,8 @@ export class Universe {
   rail(a, stay) { if (stay) this.here = a; const to = a ?? this.here, bar = $('#rail em'); if (to && bar) bar.style.transform = `translateX(${to.offsetLeft + 8}px)`; }
   title(id) { return { lab: 'The lab', robot: 'My robot', drive: 'Outside', world: this.more === 'free' ? 'Exploring' : 'Campus' }[id] ?? NAMES[id] ?? id; }
   name(id) { document.title = id === 'lab' ? 'Nilesh Ranjan Bharti | Robotics projects' : `${TITLES[id === 'robot' && this.more === 'apart' ? 'robot-apart' : id] ?? this.title(id)} | Nilesh Ranjan Bharti`; }
-  show(which, instant) { const lab = which === 'lab', f = this.getField(true); document.body.classList.toggle('in-field', !lab); sound.outside(!lab); if (f) f.stage.paused = lab; const l = this.getLab(true); if (l) l.stage.paused = !lab; void instant; }
-  wait(on, text = 'Building this place') { document.body.classList.toggle('building', on); if (on && !window.cutting) $('#hero-load').lastChild.textContent = text; }
+  show(which, instant) { const lab = which === 'lab', f = this.getField(true); document.body.classList.toggle('in-field', !lab); if (lab) sound.room('lab'); if (f) f.stage.paused = lab; const l = this.getLab(true); if (l) l.stage.paused = !lab; void instant; }
+  wait(on, text = 'Building this place') { document.body.classList.toggle('building', on); if (on) $('#hero-load').lastChild.textContent = text; }
   async route() {
     if (location.hash === '#/show') { this.film?.(); return; } const id = this.place(); if (id === null) return; if (id === 'text') { this.text(); this.at = null; scrollTo(0, 0); return; }
     if (!document.body.classList.contains('world')) { document.body.classList.add('world'); scrollTo(0, 0); }
@@ -96,21 +96,22 @@ export class Universe {
     const back = this.dived && from === this.dived && id === 'lab' ? this.dived : null; this.dived = null;
     const air = inField && f?.fly.on; if (air && !still) { this.roaming(true); await new Promise((ok) => f.fly.home(ok)); }
     if (inField && f && !still) { if (air) this.dived = null; else if (!back) { if (f.world !== f.roam) f.leave(); this.roaming(true); await new Promise((ok) => { this.home = ok; f.roam.travel('lab'); }); this.home = null; if (this.place() !== id && !LAB.includes(this.place())) { this.at = null; this.queued = true; return; } }
+      if (!this.getLab(true)) this.wait(true, 'Powering up the lab'); await this.getLab(); this.wait(false);   // the yellow comes when the lab is ready, or the land would show again after it
       const u = f.film.last.uniforms.flood; await new Promise((ok) => { const t0 = performance.now(); const go = () => { const k = Math.min(1, (performance.now() - t0) / 260); u.value = k * k; f.stage.dirty = true; if (k < 1) setTimeout(go, 12); else ok(); }; go(); }); u.value = 0; }
-    if (!this.getLab(true)) this.wait(true, 'Powering up the lab'); const lab = await this.getLab(); this.wait(false); if (inField) { if (f?.fly.on) f.fly.home(); f?.world?.stop?.(); this.roaming(false); this.show('lab'); lab.arrive(back); } if (id === 'robot') lab.inspect(this.more); else { lab.workshop(false); lab.wake(false); } if (id === 'lab' && from === null) { await window.cutting?.end(); lab.open(); }
+    if (!this.getLab(true)) this.wait(true, 'Powering up the lab'); const lab = await this.getLab(); this.wait(false); if (inField) { if (f?.fly.on) f.fly.home(); f?.world?.stop?.(); this.roaming(false); this.show('lab'); lab.arrive(back); lab.stage.frame(0); } if (id === 'robot') lab.inspect(this.more); else { lab.workshop(false); lab.wake(false); } if (id === 'lab' && from === null) lab.open();
   }
   async toWorld(id, from) {
     const inField = document.body.classList.contains('in-field'), lab = this.getLab(true); panel(null);
     if (inField) { const f = await this.getField(), { fly } = f; if (id === 'world') { if (f.world !== f.roam) f.leave(); this.aloft(f); return; } if (fly.on) { this.roaming(true); if (id === 'drive') fly.land(); else this.arrive(id, fly.dive(id)); return; } if (f.world !== f.roam) f.leave(); this.roaming(true); if (id !== 'drive') f.roam.travel(id); return; }
     document.body.classList.add('leaving'); const via = lab?.via === id && id !== 'arena' ? id : null, out = lab && from !== null && !via, gone = out || via ? new Promise((ok) => lab.exit(via ?? 'arena', ok)) : null; if (lab) lab.via = null; this.dived = via; if (!gone) this.wait(true); const [f] = await Promise.all([this.getField(), gone]).finally(() => document.body.classList.remove('leaving')); this.wait(false); this.show('field');
-    if (!still) f.film.last.uniforms.flood.value = 1; if (id === 'world') { f.roam.begin(0, -80); this.aloft(f); } else if (out || id === 'drive') { f.roam.begin(0, -80); this.roaming(true); if (id !== 'drive') f.roam.travel(id); } else { f.settle(...f.map[id]); this.arrive(id, null); } lab?.arrive();
+    if (!still) f.film.last.uniforms.flood.value = 1; if (id === 'world') { f.roam.begin(0, -80); this.aloft(f); } else if (out || id === 'drive') { f.roam.begin(0, -80); this.roaming(true); if (id !== 'drive') f.roam.travel(id); } else { f.settle(...f.map[id]); this.arrive(id, null); } lab?.arrive(); f.stage.dirty = true; f.stage.frame(0);   // drawn before the browser shows the change, so there is never an empty frame
   }
   // Up into the air. The address says which of the two ways of looking: #/world from above, #/world/free all around.
   aloft(f) { this.roaming(true); const mode = () => (this.more === 'free' ? 'free' : 'above'); this.enter = () => { this.name('world'); this.mark('world'); if (f.fly.on && f.fly.mode !== mode()) f.fly.start(mode()); }; f.fly.start(mode()); }
   // The robot has reached a place.
   arrive(id, pose) {
-    if (id === 'lab') { this.home?.(); return; } const f = this.getField(true) ?? window.field; if (this.place() !== id) return; f.enter(id, pose); this.roaming(false); const w = f.worlds[id];
+    if (id === 'lab') { this.home?.(); return; } const f = this.getField(true) ?? window.field; if (this.place() !== id) return; f.enter(id, pose); this.roaming(false); sound.room(id === 'terrarover' ? 'yard' : 'hall'); const w = f.worlds[id];
     this.enter = (more) => { if (id === 'arena' && ['avoid', 'ball', 'drive'].includes(more) && more !== w.mode) w.set(more); }; this.enter(this.more); setTimeout(() => { if (this.at === id && f.world === w) panel(w); }, still ? 0 : 1000);
   }
-  roaming(on) { document.body.classList.toggle('roaming', on); if (on) panel(null); }
+  roaming(on) { document.body.classList.toggle('roaming', on); if (on) { panel(null); if (document.body.classList.contains('in-field')) sound.room('yard'); } }
 }

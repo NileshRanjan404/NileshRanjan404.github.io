@@ -13,7 +13,7 @@ import { MAP, PX, PZ, WEST, EAST, TOP, BOTTOM, gate, pad, placeAt, route } from 
 
 const MID = [0, (TOP + BOTTOM) / 2], NEAR = 7, LOW = 0.05, HIGH = 1.5, TURN = Math.PI * 2;
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), clamp = (v, a, b) => Math.max(a, Math.min(b, v));
-const V = (...a) => new THREE.Vector3(...a);
+const V = (...a) => new THREE.Vector3(...a), UP = V(0, 1, 0);
 
 export function fly(F, { names }) {
   const s = F.stage, R = F.roam, B = F.blocks, cam = s.camera, c = s.canvas, plane = new THREE.Plane(V(0, 1, 0), 0), caster = new THREE.Raycaster(), ray = new THREE.Ray();
@@ -51,9 +51,9 @@ export function fly(F, { names }) {
   // Back to the wheel.
   C.land = (done) => { if (!C.on) { done?.(); return; } keep(); C.choose(null); go(behind(), travelled(behind()), () => { end(); R.start(); R.settling = 1.2; done?.(); }); };
   const keep = () => { kept[C.mode] = { ...want }; };
-  const end = () => { C.on = false; C.ball?.stop(); mouse = null; B.u.gaze.value.w = 0; C.spots.el.hidden = true; look.x = look.y = look.tx = look.ty = 0; keys.clear(); fingers.clear(); mark(null); onChange(C); };
+  const end = (soft) => { C.on = false; C.ball?.stop(soft); mouse = null; B.u.gaze.value.w = 0; C.spots.el.hidden = true; look.x = look.y = look.tx = look.ty = 0; keys.clear(); fingers.clear(); mark(null); onChange(C); };
   // Down into a place: the robot waits at its entrance, and the camera goes straight from here to the place's own view.
-  C.dive = (id) => { keep(); R.set(...pad(id)); F.settle(...MAP[id]); end(); C.diving = true; return { x: pad(id)[0] - F.gx, z: pad(id)[1] - F.gz, yaw: Math.PI / 2 }; };
+  C.dive = (id) => { keep(); R.linger(); R.set(...pad(id)); F.settle(...MAP[id]); s.controls.target.copy(cam.position).addScaledVector(cam.getWorldDirection(V()), at.d); /* the flight begins with exactly the view there is now, also when the pointer had turned it aside */ end(C.ball?.on); C.diving = true; return { x: pad(id)[0] - F.gx, z: pad(id)[1] - F.gz, yaw: Math.PI / 2 }; };
   C.home = (done) => { keep(); C.choose(null); R.set(...pad('lab'), -Math.PI / 2); go({ x: 0, z: -50, d: 15, az: Math.PI, el: 0.16 }, travelled({ x: 0, z: -50, d: 15 }), () => { end(); visible(false); C.k = 0; done?.(); }); };
   C.reset = () => { C.choose(null); go(bound(C.mode === 'above' ? over() : beside()), 1.3); };
   C.choose = (id, move = true) => { C.pick = id; if (id && move) go(round(id), travelled(round(id))); if (id) sound.play('part'); mark(id); onChange(C); s.dirty = true; };
@@ -137,7 +137,7 @@ export function fly(F, { names }) {
     climb += (el - at.el - climb) * (still ? 1 : 1 - Math.exp(-dt * (el - at.el > climb ? 9 : 2.5))); el = at.el + climb;
     const x = at.x + sn * Math.cos(el) * at.d, z = at.z + cs * Math.cos(el) * at.d, y = Math.max(at.y + Math.sin(el) * at.d, top(x, z) + 1.8), t = s.controls.target.set(at.x - F.gx, at.y, at.z - F.gz); cam.position.set(x - F.gx, y, z - F.gz); cam.up.set(0, 1, 0); cam.lookAt(t);
     // Moving the mouse looks about, without moving from the spot.
-    const g = still || hold?.moved || C.trip ? 0 : C.mode === 'free' ? 1 : 0.22, k = 1 - Math.exp(-dt * 3.5); look.x += (look.tx * g - look.x) * k; look.y += (look.ty * g - look.y) * k; cam.rotateY(-look.x * 0.42); cam.rotateX(-look.y * 0.16);
+    const g = still || hold?.moved || C.trip ? 0 : C.mode === 'free' ? 1 : 0.22, k = 1 - Math.exp(-dt * 3.5); look.x += (look.tx * g - look.x) * k; look.y += (look.ty * g - look.y) * k; cam.rotateOnWorldAxis(UP, -look.x * 0.42); cam.rotateX(-look.y * 0.16);
     const [rx, rz] = R.here(); dots.me.position.set(rx, 5, rz); dots.me.updateMatrixWorld();
     if (way.visible && way.drawn < 1) { way.drawn = Math.min(1, way.drawn + dt * 1.8); way.geometry.setDrawRange(0, Math.floor((way.count * ease(way.drawn)) / 6) * 6); } if (shown) mark(shown);
   };
@@ -148,8 +148,9 @@ export function fly(F, { names }) {
     const high = C.on && cam.position.y > 230, sh = s.key.shadow; if (high !== bare) { bare = high; small ??= (() => { const l = [], q = new THREE.Sphere(); for (const w of Object.values(F.worlds)) if (w !== R) w.group.traverse((o) => { if (!o.isMesh || o.isInstancedMesh) return; o.geometry.boundingSphere ?? o.geometry.computeBoundingSphere(); if (q.copy(o.geometry.boundingSphere).applyMatrix4(o.matrixWorld).radius < 0.8) l.push([o, o.layers.mask]); }); return l; })(); for (const [o, m] of small) o.layers.mask = high ? 0 : m; }
     const t = s.controls.target, moved = Math.abs(t.x - last[0]) + Math.abs(t.z - last[1]) + Math.abs(F.reach - last[2]) > 0.01; sh.autoUpdate = !bare; if (bare && (moved || (wait -= 1) < 0)) { sh.needsUpdate = true; wait = 8; last = [t.x, t.z, F.reach]; }
   };
+  C.build = () => { C.whole ??= new Whole(F); if (C.whole.todo.length) C.whole.build(); return !C.whole.todo.length; };
   C.air = (dt) => {
-    thin();
+    thin(); C.ball?.fade(dt);
     const g = C.whole?.group; if (!g?.visible) { if (!C.on && !F.move && (calm += dt) > 2 && !F.small) { C.whole ??= new Whole(F); if (C.whole.todo.length) { C.whole.build(); calm = 1.6; } } return; } const m = F.move, y = cam.position.y, p = m ? 1 - ease(m.t / m.T) : 1; C.k = step(26, 210, y) * p; const k = C.k, { u } = B; if (wave < 1200) wave += dt * (90 + wave * 1.6); u.wave.value.set(C.wx - F.gx, C.wz - F.gz, wave, 1);
     if (!C.on && !m) { visible(false); C.diving = false; C.k = 0; F.air(0, 46, s.controls.target); F.show(); return; } const t = s.controls.target; F.air(k, clamp(cam.position.distanceTo(t) * 0.62, 46, 330), t);
   };

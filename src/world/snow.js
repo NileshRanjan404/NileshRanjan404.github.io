@@ -58,6 +58,8 @@ export class Snow {
     now.forEach(([x, z], i) => { const [a, b] = was[i], l = Math.hypot(x - a, z - b); if (l > 9) return; const t = Math.atan2(z - b, x - a), mx = (((x + a) / 2 % SPAN) + SPAN) % SPAN, mz = (((z + b) / 2 % SPAN) + SPAN) % SPAN, c = Math.cos(t), s = Math.sin(t), L = l + 0.25, W = 0.36; for (const ox of [0, mx < 9 ? SPAN : mx > SPAN - 9 ? -SPAN : null]) for (const oz of [0, mz < 9 ? SPAN : mz > SPAN - 9 ? -SPAN : null]) { if (ox === null || oz === null || n > 60) continue; this.dots.setMatrixAt(n++, this.M.set(c * L, -s * W, 0, mx + ox, s * L, c * W, 0, mz + oz, 0, 0, 1, 0, 0, 0, 0, 1)); } });
     if (n) { this.dots.count = n; this.dots.instanceMatrix.needsUpdate = true; this.draw(this.ink); }
   }
+  // Builds the shader of the tracks before the first track is needed.
+  ready() { const n = this.dots.count; this.dots.count = 0; this.draw(this.ink); this.dots.count = n; }
   // One straight stroke pressed into the snow, `w` wide.
   press(a, b, x, z, w) {
     if (!this.lie.value) return; const l = Math.hypot(x - a, z - b); if (l > 12) return; const t = Math.atan2(z - b, x - a), c = Math.cos(t), s = Math.sin(t), L = l + w * 0.6, W = w * 1.25, wrap = (v) => ((v % SPAN) + SPAN) % SPAN, mx = wrap((x + a) / 2), mz = wrap((z + b) / 2); let n = 0;

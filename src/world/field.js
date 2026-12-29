@@ -32,7 +32,7 @@ export class Field {
     this.snow = new Snow(this, small); this.film = new Film(small ? 2 : 4); this.film.last.uniforms.bloom.value = 0.42; this.film.last.uniforms.exposure.value = 1.2; this.keys = new Set(); this.shift = 0; this.want = 0; this.origin = [0, 0]; this.lands = {}; this.scapes = {}; this.chart = new Chart(); s.cap = small ? 1.1e6 : 2.3e6;
     s.compose = (w, h) => this.film.draw(s.scene, s.camera, w, h, (scene, cam, ready) => { ready(); renderInto(scene, cam, w, h); });
     s.onResize = (w, h) => this.frame(w, h); s.update = (dt) => this.update(dt); s.solo = true; s.before = () => this.world?.before?.(); s.after = () => { this.world?.after?.(); if (this.fly?.on) this.fly.spots.place(); else this.world?.spots?.place(); };
-    this.pointer(); s.resize();
+    this.pointer(); s.busy = () => !!this.move || !!this.fly?.trip || !!this.roam?.ride || this.film.last.uniforms.flood.value > 0; s.resize();
   }
   add(world) { this.worlds[world.id] = world; this.lands[world.id] = (x, z, b) => world.land(x, z, b); this.scapes[world.id] = (x, z, b) => (world.scape ?? world.land)(x, z, b); this.stage.scene.add(world.group); world.spots?.el && (world.spots.el.hidden = true); return world; }
 
@@ -130,12 +130,15 @@ export class Field {
   update(dt) {
     const s = this.stage, u = this.blocks.u, m = this.move, level = this.film.last.uniforms.flood; let busy = false; if (!this.world) return false;
     if (level.value > 0) { level.value = Math.max(0, level.value - dt * 1.6); busy = true; }
-    if (Math.abs(this.want - this.shift) > 0.002) { this.shift += (this.want - this.shift) * (still ? 1 : 1 - Math.exp(-dt * 4)); s.onResize(s.host.clientWidth, s.host.clientHeight); s.camera.updateProjectionMatrix(); busy = true; }
+    busy = this.works.gates(dt) || busy;
+    // The picture moves aside for the panel, starting and ending gently.
+    if (this.want !== this.goal_) { this.goal_ = this.want; this.slide = { a: this.shift, t: 0 }; }
+    if (this.shift !== this.want) { const q = this.slide; q.t = still ? 1 : Math.min(1, q.t + dt / 1.5); this.shift = q.t === 1 ? this.want : q.a + (this.want - q.a) * ease(q.t); s.onResize(s.host.clientWidth, s.host.clientHeight); s.camera.updateProjectionMatrix(); busy = true; }
     if (m) {
       m.t += dt; const { T } = m, k = ease(m.t / T), b = { ...SKY, ...this.world.sky }; this.paintSky(this.fromSky, b, k); u.wallZ.value = m.z0 + (b.rest - m.z0) * k;
       s.camera.position.lerpVectors(m.a, m.f, k); s.controls.target.lerpVectors(m.b, m.t0, k); if (m.t >= T) { this.move = null; s.controls.enabled = true; this.show(); } busy = true;
     } else if (this.dim) { const d = this.dim; d.t += dt; const k = ease(d.t / d.seconds); this.paintSky(d.a, d.b, k); if (k >= 1) this.dim = null; busy = true; }
-    const out = this.world === this.roam; u.lamps.value += ((out ? 1 : 0.45) - u.lamps.value) * Math.min(1, dt * 3); if (!out && this.world.id !== 'arena') u.body.value.w = 0;
+    const out = this.world === this.roam; u.lamps.value += ((out ? 1 : 0.45) - u.lamps.value) * Math.min(1, dt * (m ? 3 * ease(m.t / m.T) : 3)); if (!out && this.world.id !== 'arena') u.body.value.w = 0;
     u.wallLevel.value = this.sky.wall; u.wallH.value = this.sky.height; if (still && this.world !== this.roam) u.wallZ.value = this.sky.rest;
     this.wall.position.z = u.wallZ.value; this.wall.position.x = s.controls.target.x; this.wall.visible = u.wallLevel.value > 0.01; const rim = this.lamps[1], dz = u.wallZ.value - s.controls.target.z; rim.target = s.key.target; rim.position.set(s.key.target.position.x, 9, s.key.target.position.z + Math.sign(dz || 1) * 30); rim.intensity = u.wallLevel.value * 2.4 * (1 - Math.abs(dz) / Math.hypot(dz, WALL * 6));
     busy = this.blocks.update(dt, true) || busy; busy = this.world.update(dt) || busy; this.fly?.air(dt); busy = this.snow.update(dt, this.world === this.roam || !!this.fly?.diving, this.fly?.k ?? 0) || busy; if (this.world !== this.roam) this.roam?.rest(dt);

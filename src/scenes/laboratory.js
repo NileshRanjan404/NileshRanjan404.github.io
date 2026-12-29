@@ -158,7 +158,7 @@ export async function laboratory(explorer, base, version, { small, onPlace, onIn
   lab.senses = (on, own) => { if (!own) lab.ready(); lab.sensing = on; Object.assign(want, on ? { level: [0.16, 0.03, 0.03, 0.06, 0.04, 0.04], dots: 1, line: 1, ring: 0.5, power: 0.15, sector: 0 } : { level: [0.9, 0.34, 0.3, 0.42, 0.32, 0.32], dots: 0.12, line: 0.7, ring: 1.3, power: 0.7, sector: 0 }); if (on) sound.play('scan'); stage.dirty = true; };
 
   // ---- leaving: the door slides open, or the beam fills the picture
-  const flood = film.last.uniforms.flood; let out = null;
+  const flood = film.last.uniforms.flood; let out = null; stage.busy = () => lab.intro !== null || !!out || flood.value > 0;
   lab.exit = (id, done) => {
     if (lab.intro !== null) lab.finish(); if (lab.apart) lab.workshop(false); if (still) { done(); return; } const door = id === 'arena', p = PLACES[id], from = stage.camera.position; stage.controls.enabled = false; lab.free = false; stage.controls.maxDistance = 40;
     if (door) { stage.look(V(0, 3.2, -15), V(0, 4.2, -36), 1.5); Object.assign(want, { level: [0.5, 0.6, 0.9, 0.6, 0.5, 0.5] }); } else if (p) { const far = from.distanceTo(p.look), to = p.look.clone().lerp(far > 16 ? p.from : from, far > 16 ? 0.3 : Math.min(0.4, 2.6 / far)); const level = [0.3, 0.3, 0.3, 0.3, 0.2, 0.2]; level[p.circuit] = 1.5; Object.assign(want, { level, dots: 0.6 }); stage.look(to, p.look, 1.25); }

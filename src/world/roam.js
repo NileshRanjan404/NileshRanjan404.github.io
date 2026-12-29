@@ -100,12 +100,21 @@ export function roam(F, cad, { names, onArrive, onTell }) {
 
   const pose = (dt) => { const [ax, ay] = car.toWorld(0.07, 0), h = still ? 1 : 1 - Math.exp(-dt * 12), q = B.height(ax * 10, -ay * 10), g = Math.abs(q) < 0.13 ? -0.04 : Math.min(4, q); u.body.value.set(X(), Z(), car.yaw, 1); F.grass?.(X() + F.gx, Z() + F.gz, F.fly?.ball); { const b = F.fly?.ball; u.trail.value.set(b?.on ? b.p.x - F.gx : X(), b?.on ? b.p.z - F.gz : Z()); } R.y += (Math.max(-6, g) - R.y) * h; rover.root.position.set(X(), Math.max(0, R.y) === R.y ? R.y : R.y, Z()); rover.root.rotation.y = car.yaw; rover.pose(car.steer, rolled); };
   R.start = (from) => {
-    const s = F.stage; if (from) { put(from.x, from.z, from.yaw); } car.v = 0; R.unwedge(); rover.root.visible = true; R.auto = null; last = null; R.keys.clear(); away = placeAt(...R.here()); R.settling = 1.6; drag = 0; s.controls.enabled = true; s.controls.enablePan = s.controls.zoomToCursor = false; s.controls.minDistance = 9; s.controls.maxDistance = 70; s.controls.maxPolarAngle = 1.45; s.touched = true; R.spots.el.hidden = false; cloud.points.visible = true; R.cx = null; B.list.forEach((b) => { b.lit = true; }); u.sight.value = 0; place(); R.tellAll('');
+    const s = F.stage; if (from) { put(from.x, from.z, from.yaw); } car.v = 0; ghost = null; R.unwedge(); rover.root.visible = true; R.auto = null; last = null; R.keys.clear(); away = placeAt(...R.here()); R.settling = 1.6; drag = 0; s.controls.enabled = true; s.controls.enablePan = s.controls.zoomToCursor = false; s.controls.minDistance = 9; s.controls.maxDistance = 70; s.controls.maxPolarAngle = 1.45; s.touched = true; R.spots.el.hidden = false; cloud.points.visible = true; R.cx = null; B.list.forEach((b) => { b.lit = true; }); u.sight.value = 0; place(); R.tellAll('');
   };
-  R.stop = () => { R.spots.el.hidden = true; cloud.points.visible = curves.mesh.visible = goal.visible = false; u.sight.value = 0; lamp.intensity = 0; R.ride = null; };
-  R.park = (id, from) => { const [px, pz] = pad(id); if (!from) put(px - F.gx, pz - F.gz, Math.PI / 2); rover.root.visible = id !== 'arena'; car.v = 0; car.steer = 0; };
+  // Going into a place from the air, the robot is set down at that place. As long as it can still be seen where it was,
+  // it is drawn there, so that nothing vanishes in front of the visitor.
+  let ghost = null; const cone = new THREE.Frustum(), sees = new THREE.Matrix4(), ball_ = new THREE.Sphere(new THREE.Vector3(), 3.2);
+  R.linger = () => { ghost = still ? null : [...R.here(), car.yaw, R.y]; };
+  const linger = () => {
+    if (!ghost) return false; const c = F.stage.camera; c.updateMatrixWorld(); cone.setFromProjectionMatrix(sees.multiplyMatrices(c.projectionMatrix, c.matrixWorldInverse)); ball_.center.set(ghost[0] - F.gx, ghost[3] + 1, ghost[1] - F.gz);
+    if (!F.move || !cone.intersectsSphere(ball_)) { ghost = null; rover.root.visible = F.world.id !== 'arena'; return false; }
+    rover.root.visible = true; rover.root.position.copy(ball_.center).setY(ghost[3]); rover.root.rotation.y = ghost[2]; return true;
+  };
+  R.stop = () => { R.spots.el.hidden = true; cloud.points.visible = curves.mesh.visible = goal.visible = false; u.sight.value = 0; R.ride = null; };
+  R.park = (id, from) => { const [px, pz] = pad(id); if (!from) put(px - F.gx, pz - F.gz, Math.PI / 2); rover.root.visible = !!ghost || id !== 'arena'; car.v = 0; car.steer = 0; };
   // Parked, it turns to face the street, ready to leave.
-  R.rest = (dt) => { if (!rover.root.visible) return; car.yaw += wrap(-Math.PI / 2 - car.yaw) * (still ? 1 : 1 - Math.exp(-dt * 2.5)); pose(dt); };
+  R.rest = (dt) => { lamp.intensity *= still ? 0 : Math.exp(-dt * 3); if (linger() || !rover.root.visible) return; car.yaw += wrap(-Math.PI / 2 - car.yaw) * (still ? 1 : 1 - Math.exp(-dt * 2.5)); pose(dt); };
   // The first look outside: the robot has just rolled out of the lab.
   R.begin = (x, z, yaw = Math.PI / 2) => { B.raw = F.open_; const [i, j] = plot(x, z); F.settle(i, j); R.set(x, z, yaw); R.start(); R.y = 0; all(); pose(1); chase(0, true); F.world = R; F.want = F.shift = 0; F.stage.resize(); F.show(); };
 

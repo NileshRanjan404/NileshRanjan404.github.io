@@ -3,9 +3,6 @@ import DOTS from './dots.js';
 import { startUi } from './ui.js';
 import { dress } from './icons.js';
 import { sound } from './lib/sound.js';
-import { startCutting } from './cut.js';
-import CODE from './lib/code.js';
-import SIZES from './lib/sizes.js';
 
 const $ = (s, r = document) => r.querySelector(s), $$ = (s) => [...document.querySelectorAll(s)];
 const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -135,7 +132,7 @@ function start() {
   function frame(now) {
     const dt = Math.min(0.05, (now - last) / 1000); last = now;
     // With nobody there for a while, the dots slow down and stop, which saves battery.
-    if (document.body.classList.contains('world') && !document.body.classList.contains('flat')) { gone = 1; requestAnimationFrame(frame); return; }
+    if (document.body.classList.contains('world') && document.body.classList.contains('ready')) { gone = 1; requestAnimationFrame(frame); return; }
     const pace = Math.max(0, Math.min(1, 1 - (now - used - 45000) / 2000));
     if (!pace) { requestAnimationFrame(frame); return; }
     const active = now - P.seen < (hover ? 60000 : 1400);
@@ -166,8 +163,7 @@ function start() {
 
 dress(); startUi();
 // Sound is on from the start, and the switch says so. Until the browser lets it through, the switch beats softly.
-{ const b = $('#sound'); sound.start(); sound.listen(() => { const w = sound.waiting; $('span', b).textContent = sound.on ? 'Sound on' : 'Sound off'; b.setAttribute('aria-pressed', sound.on); b.classList.toggle('waits', w); b.title = w ? 'The browser starts the sound with your first click or key' : ''; }); b.addEventListener('click', () => { const w = b.dataset.waited; delete b.dataset.waited; if (w) return; sound.set(!sound.on); if (sound.on) sound.play('yes'); }); b.addEventListener('pointerdown', () => { if (sound.waiting) b.dataset.waited = '1'; }, true); }
-if (document.body.classList.contains('world')) startCutting($('#cutting'), still); else $('#cutting').remove();
+{ const b = $('#sound'); sound.start(); sound.listen(() => { const w = sound.waiting; $('span', b).textContent = w ? 'Sound ready' : sound.on ? 'Sound on' : 'Sound off'; b.setAttribute('aria-pressed', sound.on); b.classList.toggle('waits', w); b.title = w ? 'The browser starts the sound with your first click or key' : ''; }); b.addEventListener('click', () => { const w = b.dataset.waited; delete b.dataset.waited; if (w) return; sound.set(!sound.on); if (sound.on) sound.play('yes'); }); b.addEventListener('pointerdown', () => { if (sound.waiting) b.dataset.waited = '1'; }, true); }
 try { start(); } catch (err) { console.error(err); document.body.classList.add('flat'); }
 
 // The cursor mark would cover what you point at in the 3D scenes.
@@ -175,13 +171,7 @@ document.addEventListener('pointerover', (e) => document.body.classList.toggle('
 
 // The 3D scenes are a separate, larger file. It is fetched once the page itself is up.
 if (!document.body.classList.contains('flat')) {
-  const VERSION = '?v=25', add = () => { const s = document.createElement('script'); s.type = 'module'; s.src = `assets/lab.js${VERSION}`; s.onerror = () => document.body.classList.add('flat'); document.body.append(s); };
-  // Fetched first, so that every byte counts on the loading screen. The browser then takes the code out of its cache.
-  const load = async () => {
-    const c = window.cutting, code = Object.values(CODE).reduce((a, b) => a + b, 0), rest = Object.values(SIZES).reduce((a, b) => a + b, 0); if (!c) { add(); return; } let n = 0; c.code = code; const mb = (v) => (v / 1048576).toFixed(1);
-    const show = () => { const k = Math.min(1, n / (code + rest)); c.to(k); $('#hero-load').style.setProperty('--got', k); $('#hero-load').lastChild.textContent = `${c.name(k)}: ${mb(n)} of ${mb(code + rest)} MB`; }; show();
-    try { await Promise.all(Object.keys(CODE).map(async (f) => { const r = (await fetch(f + (f.endsWith('/lab.js') ? VERSION : ''))).body?.getReader(); if (r) for (;;) { const { done, value } = await r.read(); if (done) break; n += value.length; show(); } })); } catch { /* the script tag tries again and reports a real failure */ } add();
-  };
+  const load = () => { const s = document.createElement('script'); s.type = 'module'; s.src = 'assets/lab.js?v=26'; s.onerror = () => document.body.classList.add('flat'); document.body.append(s); };
   if (document.readyState === 'complete') load(); else addEventListener('load', load);
 }
 
