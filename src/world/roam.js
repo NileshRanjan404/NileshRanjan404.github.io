@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { still } from '../lib/stage.js';
 import { sound } from '../lib/sound.js';
-import { buildRover } from '../models/rover.js';
+import { buildRover, compact } from '../models/rover.js';
 import { Car } from '../sim/world.js';
 import { ROBOT, PLAN } from '../sim/config.js';
 import { plan } from '../sim/planner.js';
@@ -18,7 +18,7 @@ const FINGERS = matchMedia('(pointer: coarse)').matches;   // on a touch screen 
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 
 export function roam(F, cad, { names, onArrive, onTell, onRace }) {
-  const group = new THREE.Group(), rover = buildRover(cad), B = F.blocks, { u } = B, car = new Car(0, 5.2, Math.PI / 2), ranges = new Float32Array(360).fill(RANGE); F.stage.scene.add(group); group.add(rover.root);
+  const group = new THREE.Group(), rover = compact(buildRover(cad)), B = F.blocks, { u } = B, car = new Car(0, 5.2, Math.PI / 2), ranges = new Float32Array(360).fill(RANGE); F.stage.scene.add(group); group.add(rover.root);
   const cloud = new Cloud(group, RAYS, { wall: [1, 0.76, 0.2], box: [1, 0.36, 0.2], fan: '#ffb91a', glow: 0.1 }), curves = new Curves(group), goal = beacon('#ffc21a', 1.2, 14); group.add(goal); goal.visible = false; cloud.spin.visible = false;
   const lamp = new THREE.PointLight('#e9f0ff', 0, 34, 1.4); group.add(lamp);
   const anchors = Object.fromEntries(Object.keys(MAP).map((id) => { const o = new THREE.Object3D(); group.add(o); return [id, o]; }));

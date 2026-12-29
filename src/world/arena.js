@@ -2,7 +2,7 @@
 // The planner, tracker and camera code are the same ones the text page uses, ported from the real robot.
 import * as THREE from 'three';
 import { still, snapshot } from '../lib/stage.js';
-import { buildRover } from '../models/rover.js';
+import { buildRover, compact } from '../models/rover.js';
 import { AvoidSim } from '../sim/avoid.js';
 import { FollowSim } from '../sim/follow.js';
 import { Car, Room } from '../sim/world.js';
@@ -24,7 +24,7 @@ const rim = (hx, hz) => (x, z, b) => {
 export const lands = { avoid: rim(32, 21), ball: rim(36, 25), drive: rim(32, 21) };
 
 export function arena(F, cad) {
-  const group = new THREE.Group(), rover = buildRover(cad), { u } = F.blocks, ranges = new Float32Array(360); group.add(rover.root);
+  const group = new THREE.Group(), rover = compact(buildRover(cad)), { u } = F.blocks, ranges = new Float32Array(360); group.add(rover.root);
   const cloud = new Cloud(group, 400, { wall: [1, 0.76, 0.2], box: [1, 0.36, 0.2], fan: '#ffb91a', glow: 0.1 }), curves = new Curves(group), think = new Think(group);
   // a steel test block: pressed panel, bolts and a warning stripe. Only its edges glow when the laser finds it.
   const face = (glow) => { const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d'); g.fillStyle = glow ? '#120a02' : '#c4c8ce'; g.fillRect(0, 0, 256, 256);

@@ -140,7 +140,8 @@ export class Blocks {
         bL = vec3(0.); bP = (modelMatrix * bW_).xyz; bN = normalize(mat3(modelMatrix) * bM_); bS = vec2(1.); bT = ${soil ? 'tint' : 'vec4(0.)'}; bR = 0.;`);
       else s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>
         attribute vec2 corner; attribute vec3 size; attribute vec4 tint; varying vec3 bP, bN, bL; varying vec2 bS; varying vec4 bT; varying float bR;`)
-        .replace('#include <begin_vertex>', `vec3 transformed = position + vec3(corner.x * size.x * .5, 0., corner.y * size.y * .5);
+        .replace('#include <begin_vertex>', `vec3 transformed = position + vec3(corner.x * size.x * .5, 0., corner.y * size.y * .5); if (tint.w < -.99) transformed = vec3(0.);   // under the road nothing is seen, and faces edge-on to the camera would show as lines
+       
         bL = transformed; bP = (modelMatrix * instanceMatrix * vec4(transformed, 1.)).xyz; bN = normal; bS = size.xy; bT = tint; bR = size.z;`);
       if (!full) return;
       s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\n${road ? 'varying vec3 bW;\n' : ''}${GLSL}`)
@@ -177,7 +178,7 @@ ${soil || prop ? '' : `if (bT.a > .01) { vec2 w = abs(bL.xz) - bS * .5 * .5; flo
     };
     material.customProgramCacheKey = () => `blocks${full}${kind}`;
   }
-  move(i, h) { this.h[i] = h; const b = this.list[i], a = this.mesh.instanceMatrix.array, o = i * 16; a[o + 12] = b.x; a[o + 13] = h - Math.min(1, this.w[i] * 5) * 9; this.soil.dirty = true; a[o + 14] = b.z; this.mesh.instanceMatrix.needsUpdate = true; }
+  move(i, h) { this.h[i] = h; const b = this.list[i], a = this.mesh.instanceMatrix.array, o = i * 16; a[o + 12] = b.x; a[o + 13] = h - Math.min(1, this.w[i] * 5) * 9; a[o] = a[o + 5] = a[o + 10] = this.w[i] < 0.2 ? 1 : 0; this.soil.dirty = true; a[o + 14] = b.z; this.mesh.instanceMatrix.needsUpdate = true; }
   paint(i, r, g, b, glow = 0) { this.tint.set([r, g, b, glow], i * 4); this.tintAttr.needsUpdate = this.soil.dirty = true; }
   // The pattern repeats, and there is one copy of every block, so any point has exactly one block that can stand there.
   find(x, z) { const { nx, nz } = this, i = ((Math.floor((x - this.x0) / CELL) % nx) + nx) % nx, j = ((Math.floor((z - this.z0) / CELL) % nz) + nz) % nz; return this.owner[j * nx + i]; }

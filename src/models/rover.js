@@ -151,7 +151,7 @@ export function buildRover(parts) {
   for (const [id, g] of Object.entries(groups)) merge(g, id); pivots.forEach((p, i) => merge(p, i < 2 ? 'steering' : 'wheels'));
   const lifted = []; groups.chassis.children.forEach((m) => { if (m.userData.lift) lifted.push([m, m.position.y]); });
   const rover = {
-    root, groups, anchors, ids: Object.keys(APART),
+    root, groups, anchors, moving: links, ids: Object.keys(APART),
     hubs: wheels.map((w, i) => spot(w, 0, 0, i < 2 ? 0 : (i === 2 ? 0.71 : -0.71))),
     // steer in degrees, positive = left
     pose(steer, rolled) {
@@ -185,6 +185,22 @@ export function buildRover(parts) {
     centre(id) { const b = new THREE.Box3().setFromObject(groups[id]); return [b.getCenter(new THREE.Vector3()), b.getSize(new THREE.Vector3()).length()]; },
   };
   rover.pose(0, 0);
+  return rover;
+}
+
+// For driving, where nobody takes it apart: everything that does not move on its own becomes a few meshes, so that the robot
+// costs about ten draw calls instead of sixty. Colours go into the vertices, shine into two or three materials.
+export function compact(rover) {
+  const sets = new Map(), moving = new Set(rover.moving); rover.root.updateMatrixWorld(true); const inv = rover.root.matrixWorld.clone().invert(), m4 = new THREE.Matrix4();
+  for (const g of Object.values(rover.groups)) for (const o of [...g.children]) {
+    if (!o.isMesh || moving.has(o)) continue; const m = o.material, kind = m.map || m.isMeshBasicMaterial ? m.map?.uuid ?? 'lamp' : m.metalness > 0.4 ? 'metal' : m.isMeshPhysicalMaterial && m.roughness < 0.25 ? 'gloss' : m.isMeshPhysicalMaterial ? 'acrylic' : 'matt';
+    if (!sets.has(kind)) sets.set(kind, { list: [], m }); let q = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone(); const n = q.attributes.position.count, plain = new THREE.BufferGeometry();
+    for (const name of ['position', 'normal', ...(m.map ? ['uv'] : [])]) { const a = q.attributes[name], k = name === 'uv' ? 2 : 3, f = new Float32Array(n * k); for (let i = 0; i < n; i++) { f[i * k] = a.getX(i); f[i * k + 1] = a.getY(i); if (k > 2) f[i * k + 2] = a.getZ(i); } plain.setAttribute(name, new THREE.BufferAttribute(f, k)); }
+    if (!m.map) { const own = m.vertexColors && q.attributes.color, f = new Float32Array(n * 3); for (let i = 0; i < n; i++) f.set(own ? [own.getX(i), own.getY(i), own.getZ(i)] : [m.color.r, m.color.g, m.color.b], i * 3); plain.setAttribute('color', new THREE.BufferAttribute(f, 3)); }
+    sets.get(kind).list.push(plain.applyMatrix4(m4.multiplyMatrices(inv, o.matrixWorld))); g.remove(o);
+  }
+  const RM = { metal: [0.44, 0.95], matt: [0.52, 0] };
+  for (const [kind, { list, m }] of sets) { const c = m.clone(); if (!m.map) { c.color.set('#ffffff'); c.vertexColors = true; } if (RM[kind]) { [c.roughness, c.metalness] = RM[kind]; } const o = new THREE.Mesh(mergeGeometries(list), c); o.castShadow = o.receiveShadow = true; rover.root.add(o); }
   return rover;
 }
 
