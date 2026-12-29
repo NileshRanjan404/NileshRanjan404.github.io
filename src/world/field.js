@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { Stage, still, renderInto, gl } from '../lib/stage.js';
 import { Film } from '../scenes/hall.js';
 import { Spots } from '../lib/spots.js';
+import { cursor } from '../lib/cursor.js';
 import { Blocks, lightWall, WALL } from './blocks.js';
 import { ease, rgb, shade, blend, step, noise } from './kit.js';
 import { roadwork } from './roadwork.js';
@@ -125,14 +126,15 @@ export class Field {
     const ground = (e, y = 0) => { plane.constant = -y; return s.ray(e, caster).ray.intersectPlane(plane, hit) ? hit.clone() : null; }, on = () => (this.move ? null : this.world);
     c.addEventListener('pointerdown', (e) => {
       if (e.button) return; down = [e.clientX, e.clientY]; held = on()?.grab?.(s.ray(e, caster), e) ?? null; if (!held) return;
-      s.controls.enabled = false; c.setPointerCapture(e.pointerId); c.style.cursor = 'grabbing'; const p = ground(e, held.y ?? 0); off = p && held.at ? held.at.clone().sub(p) : V();
+      s.controls.enabled = false; c.setPointerCapture(e.pointerId); c.style.cursor = 'grabbing'; cursor.set('held'); this.aim(null); const p = ground(e, held.y ?? 0); off = p && held.at ? held.at.clone().sub(p) : V();
     }, true);
     c.addEventListener('pointermove', (e) => {
-      if (held) { const p = ground(e, held.y ?? 0); if (p) on()?.drag?.(held, p.add(off), e); s.dirty = true; } else if (e.pointerType === 'mouse' && !e.buttons) { c.style.cursor = on()?.grab?.(s.ray(e, caster), e, true) ? 'grab' : 'default'; on()?.hover?.(e, s.ray(e, caster)); }
+      if (held) { const p = ground(e, held.y ?? 0); if (p) on()?.drag?.(held, p.add(off), e); s.dirty = true; } else if (e.pointerType === 'mouse' && !e.buttons) { this.cue(e, on(), ground(e)); }
     });
+    c.addEventListener('pointerleave', () => this.aim(null));
     const end = (e) => {
       const moved = !down || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 7;
-      if (held) { on()?.drop?.(held, moved); s.controls.enabled = true; c.style.cursor = 'default'; } else if (!moved && e.type === 'pointerup') { const p = ground(e); if (p) on()?.tap?.(p, s.ray(e, caster)); }
+      if (held) { on()?.drop?.(held, moved); s.controls.enabled = true; c.style.cursor = 'default'; cursor.set('look'); } else if (!moved && e.type === 'pointerup') { const p = ground(e), w = on(); if (p || w?.high) w?.tap?.(p, s.ray(e, caster)); }
       held = down = null; s.dirty = true;
     };
     c.addEventListener('pointerup', end); c.addEventListener('pointercancel', end);
@@ -141,6 +143,16 @@ export class Field {
     addEventListener('keyup', (e) => { if (!s.paused) this.world?.key?.(e.key, false, e); });
   }
   // The point of the ground (not the flat plane) under a ray.
+  // Before the click: what is under the pointer, and what would happen there. A world's cue() returns [state, words, spot, size].
+  cue(e, world, p) {
+    const s = this.stage, ray = s.ray(e, caster), g = world?.grab?.(ray, e, true); if (g) { s.canvas.style.cursor = 'grab'; cursor.set('drag', world.grip?.(g) ?? 'Drag me'); this.aim(g.at ? g.at : null, 2.2); return; }
+    const q = world?.cue?.(p, ray) ?? ['look']; s.canvas.style.cursor = q[0] === 'look' ? 'default' : 'pointer'; cursor.set(q[0], q[1]); this.aim(q[2] ?? null, q[3], q[0] === 'no');
+  }
+  // A ring on the ground where the click would land.
+  aim(p, r = 1.6, bad = false) {
+    const m = (this.mark ??= (() => { const o = new THREE.Mesh(new THREE.RingGeometry(0.93, 1, 64).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, opacity: 0.95 })); o.renderOrder = 9; o.layers.set(1); o.visible = false; this.stage.scene.add(o); return o; })());
+    if (!p) { if (m.visible) { m.visible = false; this.stage.dirty = true; } return; } m.visible = true; m.position.set(p.x, (p.y ?? 0) + 0.12, p.z); m.scale.setScalar(r); m.material.color.set(bad ? '#ff5a45' : '#ffc21a').multiplyScalar(1.5); this.stage.dirty = true;
+  }
   hitGround(ray) { const p = V(); for (let t = 5; t < 260; t += 0.7) { ray.at(t, p); const h = this.blocks.height(p.x, p.z); if (p.y <= h) return p.setY(h); } return null; }
   spots(items, anchor, onPick) { const el = document.createElement('div'); el.className = 'spots field-spots'; el.hidden = true; this.stage.host.append(el); const s = new Spots(el, this.stage, items, { anchor, onPick, focusable: true }); return s; }
 }

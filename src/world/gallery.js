@@ -35,7 +35,9 @@ export function gallery(F) {
     s.controls.minDistance = 8; s.touched = true; s.look(at.clone().add(n.multiplyScalar(d * (w > 900 ? 1 : 1.75))).add(new THREE.Vector3(0, 1.5, 0)), at, 1.3); W.changed?.();
   };
   W.idle = fill; W.start = () => { fill(); W.on = null; }; W.stop = () => { play(null); W.on = null; }; W.update = () => !!live && !still;
-  const hit = (ray) => ray.intersectObjects(Object.values(boards).map((b) => b.m))[0]?.object.userData.id; W.tap = (p, ray) => { const id = hit(ray); if (id) W.go(id); }; W.grab = () => null; W.hover = (e, ray) => { if (hit(ray)) F.stage.canvas.style.cursor = 'pointer'; };
+  const hit = (ray) => ray.intersectObjects(Object.values(boards).map((b) => b.m))[0]?.object.userData.id; W.tap = (p, ray) => { const id = hit(ray); if (id) W.go(id); }; W.grab = () => null; W.high = true;
+  let lit = null; const light = (id) => { if (id === lit) return; if (lit) boards[lit].m.material.color.setScalar(0.92); if (id) boards[id].m.material.color.setScalar(1.2); lit = id; F.stage.dirty = true; };
+  W.cue = (p, ray) => { const id = hit(ray) ?? null; light(id); return id ? ['use', W.on === id ? 'Step back' : boards[id].s.video ? 'Walk up and play it' : 'Walk up to it'] : ['look']; };
   W.ui = () => { const s = W.on && boards[W.on].s; return {
     kind: s ? s.kind : 'Photos and recordings', hint: s ? s.text : 'Photos and films of the robot I built, beside recordings of my simulations. Pick one to walk up to it.', href: s?.link, code: 'https://github.com/NileshRanjan404/obstacle-avoidance-target-following',
     rows: [{ choices: SHOWS.map((q) => q.name), label: 'Picture to look at', value: s?.name, on: (n) => W.go(SHOWS.find((q) => q.name === n).id) }], text: 'I built the ball-following robot. The other recordings show simulations or a game, and each screen says which.', note: '',

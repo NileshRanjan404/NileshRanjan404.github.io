@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { still, renderInto, gl } from '../lib/stage.js';
 import { Hall, Film, loadHall, offscreen, EYE } from './hall.js';
+import { Sight } from './sight.js';
 import { paintScreens, sign } from './screens.js';
 import { Things } from './things.js';
 import { sound } from '../lib/sound.js';
@@ -67,7 +68,7 @@ export async function laboratory(explorer, base, version, { small, onPlace, onIn
   const piece = (g, m, y) => { const o = new THREE.Mesh(g, m); o.position.y = y; o.castShadow = o.receiveShadow = true; stand.add(o); return o; }; piece(new THREE.BoxGeometry(0.95, 0.05, 0.5), dark, 0.1); piece(new THREE.CylinderGeometry(0.11, 0.11, 1, 28).translate(0, -0.5, 0), steel, 0.08); piece(new THREE.CylinderGeometry(0.19, 0.22, 0.05, 28), dark, -STAND + 0.03).name = 'foot';
   stand.visible = false; table.add(stand); table.updateWorldMatrix(true, true); const under = new THREE.Box3().setFromObject(rover.groups.chassis).min.y - table.position.y;
   const now = { level: [0, 0, 0, 0, 0, 0], dots: 0, line: 0, ring: 0, power: 0, sector: 0, aim: 0, led: 0, phase: -2.4, swept: 0, spin: 0.55 };
-  Object.assign(lab, { want, now });
+  const sight = (lab.sight = new Sight(hall, stage)); Object.assign(lab, { want, now });
 
   const apply = () => {
     hall.set(now.level, now);
@@ -182,7 +183,9 @@ export async function laboratory(explorer, base, version, { small, onPlace, onIn
     // The body answers its own motor: it leans back when the wheels speed up, forward when they brake.
     if (!still) { const pull = lab.drive(), push = dt > 0 ? (pull - last) / dt : 0; last = pull; nod += (-push * 0.0045 - sway * 90 - nod * 9) * dt * (lab.apart ? 0 : 1); sway += nod * dt; if (lab.apart) sway *= 0.8; rover.root.rotation.z = -sway; }
     if (lab.cut > 0) { lab.cut -= dt; now.phase += dt * 5; if (lab.cut <= 0) { want.dots = 0; want.line = 0.5; } }
-    lab.time += dt; const busy = things.update(dt, lab.time);
+    lab.time += dt; const free = lab.free !== false && !lab.apart && !lab.awake && lab.intro === null && !out; if (!free) sight.hide(); const busy = [things.update(dt, lab.time), sight.update(dt)].some(Boolean);
+    // What somebody looks at gets more light, and the arena door unlocks by a hand's width.
+    const near = free ? things.on : null; if (!out) { const u = hall.u.open, gap = near?.id === 'arena' ? 0.035 : 0; if (Math.abs(gap - u.value) > 0.0004) { u.value += (gap - u.value) * (still ? 1 : 1 - Math.exp(-dt * 5)); stage.dirty = true; } else u.value = gap; }
     const pan = lab.panTo?.(stage.host.clientWidth, stage.host.clientHeight) ?? lab.pan; if (Math.abs(pan[0] - lab.pan[0]) + Math.abs(pan[1] - lab.pan[1]) > 0.5) { const q = still ? 1 : 1 - Math.exp(-dt * 3); lab.pan = lab.pan.map((v, i) => v + (pan[i] - v) * q); stage.onResize(stage.host.clientWidth, stage.host.clientHeight); stage.camera.updateProjectionMatrix(); stage.dirty = true; }
     if (!lab.place && !stage.tween && !out && !lab.walk?.active) stage.controls.maxDistance = lab.apart || lab.awake ? (stage.host.clientWidth < 700 ? 48 : 30) : 11.5; if (!stage.tween) lab.flat = !!(lab.awake || lab.apart);
     if (lab.awake) { lab.woke += dt * (lab.pace ?? 1); boot(dt); const off = lab.booting && lab.woke < BOOT[3].at; now.spin += ((off ? 0 : lab.sensing ? 1.9 : 6.5) - now.spin) * (1 - Math.exp(-dt * (off ? 5 : 1.1))); }
@@ -192,7 +195,7 @@ export async function laboratory(explorer, base, version, { small, onPlace, onIn
     } else now.phase += dt * now.spin;
     let moving = 0; const k = still ? 1 : 1 - Math.exp(-dt * 6);
     const to = (o, key_, v) => { const d = v - o[key_]; if (Math.abs(d) > 0.002) { o[key_] += d * k; moving++; } else o[key_] = v; };
-    want.level.forEach((v, i) => to(now.level, i, v)); for (const key_ of ['dots', 'line', 'ring', 'power', 'led']) to(now, key_, want[key_]); now.sector = now.dots > 0.02 ? want.sector : 0;
+    want.level.forEach((v, i) => to(now.level, i, near && near.t.circuit === i ? v * 1.45 : v)); for (const key_ of ['dots', 'line', 'ring', 'power', 'led']) to(now, key_, want[key_]); now.sector = now.dots > 0.02 ? want.sector : 0;
     apply(); return moving > 0 || gone || busy || !!lab.awake;
   };
   apply();

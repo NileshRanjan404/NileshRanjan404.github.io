@@ -120,6 +120,7 @@ export function roam(F, cad, { names, onArrive, onTell }) {
   R.press = (k, on) => { if (on) R.keys.add(k); else R.keys.delete(k); F.stage.dirty = true; };
   R.key = (key, on) => { if (R.ride) { if (on && (key === 'Escape' || key === 'Enter' || key === ' ')) { R.skip(); return true; } return false; } const k = KEYS[key]; if (!k) return false; R.press(k, on); return true; };
   R.tap = (p, ray) => { if (R.ride) { R.skip(); return; } const g = F.hitGround(ray.ray); if (!g) return; const k = Math.min(1, 120 / Math.hypot(g.x - X(), g.z - Z())); R.send(X() + (g.x - X()) * k, Z() + (g.z - Z()) * k); };   // a far click sends it that way
+  R.cue = (p, ray) => { if (R.ride) return ['use', 'Skip the ride']; const g = F.hitGround(ray.ray); return g ? ['go', R.auto ? '' : 'Drive here', g, 2] : ['look']; };
   R.send = (x, z) => { R.auto = { x, z }; back = null; tries = 0; last = null; stuck = 0; tick = 1; R.tellAll('Its planner is choosing between 18 curves, shown on the ground.'); place(); };
   Object.defineProperties(R, { speed: { get: () => car.v }, yaw: { get: () => car.yaw } });
   place(); R.spots.el.hidden = true; F.roam = R; return R;

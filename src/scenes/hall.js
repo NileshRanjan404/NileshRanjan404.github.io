@@ -237,7 +237,7 @@ export class Hall {
     this.slice = new Float32Array(360); const row = new Uint16Array(size * 4), dir = new THREE.Vector3();
     const rows = {};
     for (const [face, s] of [[0, 1], [1, -1], [4, 1], [5, -1]]) { try { gl().readRenderTargetPixels(t, 0, size / 2, size, 1, row, face); rows[face] = [Float32Array.from(row, (h) => THREE.DataUtils.fromHalfFloat(h)), s]; } catch { return; } }
-    const stride = 4;
+    const stride = Object.values(rows).some(([v]) => v.subarray(size).some((d) => d > 0)) ? 4 : 1;      // some browsers hand back one number for a pixel, others four
     for (let a = 0; a < 360; a++) {
       const r = (a * Math.PI) / 180; dir.set(Math.cos(r), 0, Math.sin(r));
       const x = Math.abs(dir.x) >= Math.abs(dir.z), face = x ? (dir.x > 0 ? 0 : 1) : dir.z > 0 ? 4 : 5, m = Math.max(Math.abs(dir.x), Math.abs(dir.z));

@@ -48,6 +48,7 @@ export function hopper(F) {
   };
   W.idle = (dt) => W.update(dt);
   const f = (v) => v.toFixed(1);
+  W.cue = (p) => { const i = p ? Math.round((p.z + 19) / 4) : -1, h = i >= 0 && i < N && p.x > X0 - 4 && p.x < 40 ? G.pack[i] : null; return h ? ['read', `${h.down ? 'Fell' : 'Hopping'}: ${Math.abs(h.x).toFixed(1)} m ${h.x < -0.05 ? 'backwards' : 'forward'}, reward ${h.reward.toFixed(1)}`, { x: X0 + h.x * S, y: 0, z: lane(i) }, 1.4] : ['look']; };
   W.ui = () => ({
     kind: 'A toy version that really learns', href: '#eureka-lite', code: 'https://github.com/NileshRanjan404/Eureka-lite-WiDS', hint: 'You write the reward. Twelve robots learn from it.', text: 'You write the reward and twelve one-legged robots learn from it. The four with the most points shape the next round. Reward only staying up, and see what they work out.',
     rows: [{ code: () => `reward = ${f(W.w[0])} * forward_speed\n       + ${f(W.w[1])} * still_up\n       - ${f(W.w[2])} * effort` }, ...['Moving forward', 'Staying up', 'Effort'].map((n, i) => ({ range: n, min: 0, max: 30, value: W.w[i] * 10, unit: '', show: (v) => f(v / 10), on: (v) => W.weigh(i, v / 10) })),

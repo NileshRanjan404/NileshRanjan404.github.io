@@ -140,6 +140,12 @@ export function arena(F, cad) {
   // A box on the straight line between the robot and the ball.
   W.block = () => { const { car, ball: b, room } = sim, d = Math.hypot(b[0] - car.x, b[1] - car.y), k = Math.max(0.5, Math.min(0.75, d * 0.55)) / Math.max(d, 0.01); if (room.boxes.length < 6 && d > 0.75) { const x = car.x + (b[0] - car.x) * k, y = car.y + (b[1] - car.y) * k; if (room.boxes.every((q) => Math.hypot(q.x - x, q.y - y) > 0.4)) room.boxes.push({ x, y, yaw: 0, hx: 0.16, hy: 0.16 }); } W.changed?.(); };
   W.drop = (h) => { if (h.b) selected = h.b; else if (h.goal) { selected = MARKER; sound.play('yes'); } W.changed?.(); };
+  W.cue = (p) => {
+    if (!p || W.cine || W.mode === 'drive') return ['look']; const x = p.x / 10, y = -p.z / 10, inside = Math.abs(x) < 3.2 && Math.abs(y) < 2.1; if (!inside) return ['look']; if (W.mode === 'ball') return ['go', 'Put the ball here', p, 0.9];
+    if (think.on ? think.i > 0 : !W.playing) { const n = W.near(x, y); if (n != null) return ['use', W.curve === n ? 'Let go of this curve' : 'Look at this curve']; }
+    if (sim.room.boxes.length >= 8) return ['no', 'Eight blocks is the limit']; return sim.place({ x, y, yaw: 0, hx: 0.16, hy: 0.16 }, x, y) ? ['go', 'Raise a block here', p, 2.3] : ['no', 'Too close to the robot', p, 2.3];
+  };
+  W.grip = (h) => (h.goal ? 'Drag the target' : h.ball ? 'Drag the ball' : 'Drag this block');
   W.tap = (p) => { const x = p.x / 10, y = -p.z / 10; if (W.mode === 'ball') sim.moveBall(x, y); if (W.mode === 'avoid' && (think.on ? think.i > 0 : !W.playing)) { const n = W.near(x, y); if (n != null) { W.inspect(n); return; } } if (W.mode === 'avoid' && Math.abs(x) < 3.2 && Math.abs(y) < 2.1) { const b = sim.addBox(x, y, 0); if (b) { selected = b; replan(); } } W.changed?.(); };
   // The curve under a finger, if there is one within 7 cm.
   W.near = (x, y) => { let best = 0.07, n = null; sim.plan.arcs.forEach((a, i) => { for (let s = 0.05; s <= a.length; s += 0.03) { const [px, py] = arcPose(0.205 + s, a.steer), [wx, wy] = sim.car.toWorld(px, py), d = Math.hypot(wx - x, wy - y); if (d < best) { best = d; n = i; } } }); return n; };

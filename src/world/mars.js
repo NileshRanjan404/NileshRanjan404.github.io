@@ -80,6 +80,7 @@ export function mars(F) {
   };
   const replan = () => { path = plan(); W.state = path ? 'Driving' : 'No safe way there'; const pts = []; if (path) for (const [x, z] of path) pts.push({ x, y: lie(x, z) + 0.35, z }); route.set(pts); W.changed?.(); };
   W.send = (x, z) => { x = Math.max(-42, Math.min(42, x)); z = Math.max(-50, Math.min(30, z)); W.goal = { x, z }; goal.position.set(x, top(x, z), z); goal.visible = true; S.stuck = 0; replan(); F.stage.dirty = true; };
+  W.cue = (p, ray) => { const g = F.hitGround(ray.ray); return g ? ['go', 'Send the rover here', g, 2] : ['look']; };
   W.tap = (p, ray) => { const g = F.hitGround(ray.ray); if (g) W.send(g.x, g.z); };
   W.surprise = () => { for (let i = 0; i < 60; i++) { const x = (Math.random() - 0.5) * 70, z = -44 + Math.random() * 66; if (Math.hypot(x - S.x, z - S.z) < 22) continue; W.goal = { x, z }; if (plan(true)) { W.send(x, z); return; } } };
   W.colours = () => { W.heat = !W.heat; for (let i = 0; i < B.n; i++) if (seen[i]) B.paint(i, ...colour(i)); tintRocks(); F.stage.dirty = true; W.changed?.(); };

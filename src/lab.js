@@ -13,6 +13,7 @@ import { Universe, ORDER, NAMES, panel, build } from './universe.js';
 import { hud as driveHud } from './hud.js';
 import { Walk, ROBOT } from './scenes/walk.js';
 import { Inspect, SPECS, joined } from './scenes/inspect.js';
+import { cursor } from './lib/cursor.js';
 import { sound } from './lib/sound.js';
 import { Show } from './show.js';
 
@@ -23,7 +24,7 @@ const near = (el, run) => { const io = new IntersectionObserver(([e]) => { if (e
 const tools = (host, stage, more = {}) => $$('[data-do]', host).forEach((b) => b.addEventListener('click', () => ({ in: () => stage.zoom(0.8), out: () => stage.zoom(1.25), home: () => stage.goHome(), ...more })[b.dataset.do]()));
 
 const tip = document.createElement('div'); tip.className = 'tip'; tip.hidden = true; document.body.append(tip);
-const hint = (id, e) => { tip.hidden = !id || !e; if (id && e) { tip.textContent = name(id); tip.style.left = `${e.clientX}px`; tip.style.top = `${e.clientY}px`; } };
+const hint = (id, e) => { tip.hidden = !id || !e; tip.classList.toggle('aim', !!e); if (id && e) { tip.textContent = name(id); tip.style.left = `${e.clientX}px`; tip.style.top = `${e.clientY}px`; } };
 
 const spotList = (ids, label) => ids.map((id) => ({ id, name: name(id), label }));
 
@@ -114,7 +115,7 @@ async function hero(cad) {
   const note = (o) => { const [title, text, origin] = o.t.note; approach(o); card(title, origin, text, [['Got it', () => { box.hidden = true; top.classList.remove('noted'); }, 'main'], ...(o.id === 'console' ? [['How the robot decides', '#architecture']] : [])]); top.classList.add('noted'); };
   const use = (o) => { if (!free()) return; walk.focus(null); sound.play('use'); if (o === ROBOT) location.hash = '#/robot'; else if (o.t.to) { lab.via = o.t.to; location.hash = `#/${o.t.to}`; } else note(o); };
   walk = lab.walk = new Walk(ex, lab.things, {
-    free, use, approach, start: () => { top.classList.add('away'); box.hidden = true; top.classList.remove('noted'); if (lab.place) { lab.place = null; marks.mark(null, new Set()); lab.calm(); } },
+    free, use, approach, sight: lab.sight, start: () => { top.classList.add('away'); box.hidden = true; top.classList.remove('noted'); if (lab.place) { lab.place = null; marks.mark(null, new Set()); lab.calm(); } },
     prompt: (o) => { shown = o; prompt.hidden = !o; if (!o) return; say.key.textContent = fingers ? 'Tap' : 'E'; say.verb.textContent = o.t.verb; say.line.textContent = o.t.line; },
   });
   // Pointed at from the row of places at the top: the thing itself lights up, and its marker shows its name.
@@ -326,7 +327,7 @@ const once = (make) => { let p = null, v = null; return (peek) => { if (peek) re
 (async () => {
   try {
     if (!$('#hero3d')) return;
-    initRenderer();
+    initRenderer(); cursor.start();
     const line = $('#hero-load'), mb = (n) => (n / 1048576).toFixed(1);
     onProgress((n, all) => { if (document.body.classList.contains('ready')) return; line.style.setProperty('--got', n / all); line.lastChild.textContent = n >= all ? 'Switching on the lights' : `Loading the lab: ${mb(n)} of ${mb(all)} MB`; });
     const cad = await loadCad('assets/models/robot.glb'), small = matchMedia('(max-width: 760px)').matches;

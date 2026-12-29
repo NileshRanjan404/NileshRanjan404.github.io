@@ -13,6 +13,8 @@ export function control(F, cad, enter) {
   const spots = F.spots([...PLOTS.map(([id, name]) => ({ id, name, label: true })), { id: 'lab', name: 'The lab', label: true }], (id) => at[id], enter); let t = 0; spots.el.classList.add('map');
   const W = { id: 'control', group, land, spots, title: 'Nilesh Ranjan Bharti', view: { from: [0, 74, 62], target: [0, 0, 0], wide: 1.75, tall: [0, 290, 132], low: [0, 0, 0] }, sky: { top: '#05070c', low: '#0d131d', power: 3.6, hemi: 0.8, wall: 0.05, height: 13 } };
   W.start = () => { spots.el.hidden = false; }; W.stop = () => { spots.el.hidden = true; }; W.update = (dt) => { if (still) return false; t += dt; rover.pose(Math.sin(t * 0.6) * 9, 0); return true; };
+  const under = (p) => p && PLOTS.find(([, , x, z]) => Math.abs(p.x - x) < 11 && Math.abs(p.z - z) < 11);
+  W.cue = (p) => { const o = under(p); return o ? ['use', `Go to ${o[1]}`, { x: o[2], y: 0, z: o[3] }, 12.5] : ['look']; }; W.tap = (p) => { const o = under(p); if (o) enter(o[0]); };
   W.ui = () => ({
     kind: 'Control room', hint: 'I’m a second-year B.Tech. student at IIT Bombay, in Metallurgical Engineering and Materials Science with a minor in Electrical Engineering. I build robots and the software that drives them.',
     rows: [{ list: ['Planning and control', 'State estimation and sensor fusion', 'Robot perception', 'Reinforcement learning, from simulation to real robots'], title: 'What I’m most interested in' },

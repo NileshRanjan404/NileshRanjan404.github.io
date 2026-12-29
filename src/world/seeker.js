@@ -29,7 +29,9 @@ export function seeker(F) {
   W.start = () => { u.depthOn.value = 0; S = { x: 0, z: 2, yaw: 0.4, state: 'idle', d: null, seen: null }; W.want = null; W.changed?.(); }; W.stop = () => { u.depthOn.value = 0; W.k = 0; }; W.start();
   const look = (n) => { const o = all[n], dx = o[2] - S.x, dz = o[3] - S.z, a = Math.atan2(-dz, dx) - S.yaw, e = Math.atan2(Math.sin(a), Math.cos(a)); return { e, d: (Math.hypot(dx, dz) - o[1] - 1.5) / U, in: Math.abs(e) < FOV / 2 - 0.05 }; };
   W.find = (n) => { W.want = n; S.state = 'search'; S.d = null; W.changed?.(); F.stage.dirty = true; };
-  W.tap = (p, ray) => { let best = null; for (const [n, b] of Object.entries(boxes)) { const h = ray.ray.intersectBox(b.clone().expandByScalar(0.6), new THREE.Vector3()); if (h) best = n; } if (best) W.find(best); }; W.grab = () => null;
+  const under = (ray) => { let best = null; for (const [n, b] of Object.entries(boxes)) if (ray.ray.intersectBox(b.clone().expandByScalar(0.6), new THREE.Vector3())) best = n; return best; };
+  W.cue = (p, ray) => { const n = under(ray); if (!n) return ['look']; const c = boxes[n].getCenter(new THREE.Vector3()), s = boxes[n].getSize(new THREE.Vector3()); return ['use', W.want === n ? `${look(n).d.toFixed(1)} m from the robot` : `Find the ${n}`, c.setY(0), Math.max(s.x, s.z) * 0.5 + 1.2]; };
+  W.tap = (p, ray) => { const best = under(ray); if (best) W.find(best); }; W.grab = () => null;
   W.update = (dt) => {
     clock += dt; const t = dt * FAST; let v = 0, w = 0;
     if (W.want && !F.move && S.state !== 'done') {

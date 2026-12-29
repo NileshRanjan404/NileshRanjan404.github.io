@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { Stage, still } from '../lib/stage.js';
 import { buildRover } from '../models/rover.js';
 import { Spots } from '../lib/spots.js';
+import { cursor } from '../lib/cursor.js';
 
 const caster = new THREE.Raycaster();
 
@@ -48,7 +49,7 @@ export class Explorer {
     return hits.find((h) => h.object.userData.part && !this.hidden.has(h.object.userData.part))?.object.userData.part ?? null;
   }
   hover(id, e) {
-    if (id !== this.hovered) { this.hovered = id; this.stage.canvas.style.cursor = id ? 'pointer' : 'grab'; }
+    if (id !== this.hovered) { this.hovered = id; this.stage.canvas.style.cursor = id ? 'pointer' : 'grab'; cursor.set(id ? 'use' : 'look'); }
     this.onHover?.(id, e);
   }
   select(id, focus = true) {

@@ -23,6 +23,8 @@ export function armWorld(F) {
   W.aim = (x, y, z) => { if (W.hand) { W.hand = null; W.changed?.(); } W.target = [x, y, Math.max(0.02, Math.min(0.46, z))]; W.ok = !!solveIk(...W.target); shown = shown; F.stage.dirty = true; };
   W.start = () => { shown = null; }; W.stop = () => { draw = null; trail.clear(); };
   W.grab = (ray) => (ray.ray.distanceToPoint(ball.position) < 1.5 ? { at: ball.position.clone(), y: ball.position.y } : null); W.drag = (h, p) => { draw = null; W.aim(p.x / S, -p.z / S, W.target[2]); };
+  const plane = (ray) => { const o = ray.ray, t = (W.target[2] * S - o.origin.y) / o.direction.y; return t > 0 ? o.at(t, new THREE.Vector3()) : null; };
+  W.cue = (p, ray) => { const q = plane(ray); if (!q || Math.hypot(q.x, q.z) > 34) return ['look']; return solveIk(q.x / S, -q.z / S, W.target[2]) ? ['go', 'Reach for this', q, 1.3] : ['no', 'Out of reach', q, 1.3]; }; W.grip = () => 'Drag the target';
   W.tap = (p, ray) => { draw = null; const o = ray.ray, t = (W.target[2] * S - o.origin.y) / o.direction.y, q = o.at(t, new THREE.Vector3()); if (Math.hypot(q.x, q.z) < 34) { W.aim(q.x / S, -q.z / S, W.target[2]); W.changed?.(); } };
   W.key = (k, on, e) => { if (!on || e.target !== F.stage.canvas) return false; const d = { ArrowLeft: [-0.02, 0, 0], ArrowRight: [0.02, 0, 0], ArrowUp: [0, 0.02, 0], ArrowDown: [0, -0.02, 0], '+': [0, 0, 0.02], '=': [0, 0, 0.02], '-': [0, 0, -0.02] }[k]; if (!d) return false; draw = null; W.aim(...W.target.map((v, i) => v + d[i])); W.changed?.(); return true; };
   W.trace = (kind) => { trail.clear(); draw = { kind, t: 0 }; };

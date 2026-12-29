@@ -32,6 +32,7 @@ export function arcade(F) {
   const take = () => { if (auto || G.over) { auto = false; fresh(); W.changed?.(); } };
   W.press = (k, on) => { take(); if (k === 'fire') { if (on) fire(); return; } if (on) keys.add(k); else keys.delete(k); F.stage.dirty = true; };
   W.key = (k, on) => { const q = { ArrowLeft: 'left', a: 'left', A: 'left', ArrowRight: 'right', d: 'right', D: 'right', ' ': 'fire', ArrowUp: 'fire' }[k]; if (!q) return false; if (!on && auto) return false; W.press(q, on); return true; };
+  W.cue = (p) => (p ? ['use', 'Move here and fire', { x: Math.max(-SIDE, Math.min(SIDE, p.x)), y: 0, z: G.z ?? 20 }, 1.6] : ['look']);
   W.tap = (p) => { take(); G.go = Math.max(-SIDE, Math.min(SIDE, p.x)); fire(); };
   const play = (dt) => {
     G.t += dt; G.cool -= dt; G.hit = Math.max(0, G.hit - dt); const foes = alive(); let d = (keys.has('right') ? 1 : 0) - (keys.has('left') ? 1 : 0); if (d) G.go = null;
