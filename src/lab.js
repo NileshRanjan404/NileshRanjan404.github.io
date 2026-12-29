@@ -332,7 +332,7 @@ const once = (make) => { let p = null, v = null; return (peek) => { if (peek) re
     onProgress((n, all) => { if (document.body.classList.contains('ready')) return; line.style.setProperty('--got', n / all); line.lastChild.textContent = n >= all ? 'Switching on the lights' : `Loading the lab: ${mb(n)} of ${mb(all)} MB`; });
     const cad = await loadCad('assets/models/robot.glb'), small = matchMedia('(max-width: 760px)').matches;
     const getLab = once(async () => { await hero(cad); return window.lab; });
-    const getField = once(async () => { const { facility } = await import('./world/index.js'); window.field = await facility($('#world3d'), cad, { small, names: NAMES, onArrive: (id, pose) => window.universe.arrive(id, pose), onTell: (t) => driveHud.tell(t) }); driveHud.start(window.field, build.pad); return window.field; });
+    const getField = once(async () => { const { facility } = await import('./world/index.js'); window.field = await facility($('#world3d'), cad, { small, names: NAMES, onArrive: (id, pose) => window.universe.arrive(id, pose), onTell: (t) => driveHud.tell(t), onRace: (e) => driveHud.onRace?.(e) }); driveHud.start(window.field, build.pad); return window.field; });
     const go = (window.universe = new Universe({ lab: getLab, field: getField, isWorld: () => document.body.classList.contains('world') }));
     const film = new Show(go, getLab, getField); go.film = () => film.run();
     if (go.isWorld()) { const id = go.place(); if (id === null || location.hash === '#/show') { go.at = 'lab'; await getLab(); window.lab.finish(); } else await go.route(); } else await getLab();

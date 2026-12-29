@@ -88,7 +88,7 @@ const ASPHALT = /* glsl */`
 // Graded earth: packed fines with gravel lying in them, coarser and darker where the bank is steep.
 const EARTH = /* glsl */`
   bool up = true; vec4 g1 = texture2D(soilMap, bP.xz * .0073), g2 = texture2D(soilMap, bP.xz * .043 + .2), g3 = texture2D(soilMap, bP.xz * .085), g4 = texture2D(soilMap, bP.zx * .29 + .4);
-  float bank = smoothstep(.015, .22, 1. - bN.y), loose = smoothstep(.42, .62, g1.r * .5 + g2.b * .5 + bank * .16), near_ = 1. / (1. + 14. * fwidth(bP.x) + 14. * fwidth(bP.z)), stone = max(g3.g, g4.g * .7) * (.35 + .65 * loose);
+  float bank = smoothstep(.015, .22, 1. - bN.y), loose = smoothstep(.42, .62, g1.r * .5 + g2.b * .5 + bank * .16), near_ = 1. / (1. + 14. * fwidth(bP.x) + 14. * fwidth(bP.z)), steep = smoothstep(.12, .4, 1. - bN.y); { vec2 q = abs(bN.x) > abs(bN.z) ? bP.zy : bP.xy; g3 = mix(g3, texture2D(soilMap, q * .085), steep); g4 = mix(g4, texture2D(soilMap, q * .29 + .4), steep); } float stone = max(g3.g, g4.g * .7) * (.35 + .65 * loose);
   diffuseColor.rgb = bT.rgb * (.55 + .8 * g1.b) * (.7 + .6 * g2.r) * (.8 + .4 * g3.a) * mix(vec3(1.06, 1.02, .96), vec3(.86, .9, .98), loose) * (.88 + stone * 1.5) * bT.a;
   vec2 bump = vec2(texture2D(soilMap, bP.xz * .085 + vec2(.004, 0.)).g - g3.g, texture2D(soilMap, bP.xz * .085 + vec2(0., .004)).g - g3.g) * (.5 + .9 * loose) * near_ + (vec2(texture2D(soilMap, bP.xz * .043 + .2 + vec2(.012, 0.)).b, texture2D(soilMap, bP.xz * .043 + .2 + vec2(0., .012)).b) - g2.b) * 1.1;`;
 // Kerbs, posts and signs: their own colour, with cast concrete or paint grain.

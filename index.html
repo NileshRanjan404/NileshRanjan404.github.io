@@ -76,7 +76,8 @@
   <div id="hud" class="only3d">
     <p id="tell" role="status"></p>
     <button type="button" id="skip-ride" hidden>Skip the ride</button>
-    <div id="chart"><canvas width="280" height="256" role="img" aria-label="Map drawn from the robot's simulated LiDAR"></canvas><p id="found"></p></div>
+    <div id="chart"><canvas width="280" height="256" role="img" aria-label="Map drawn from the robot's simulated LiDAR"></canvas><p id="found"></p><button type="button" id="go-race">Race my planner</button></div>
+    <div id="race" role="group" aria-label="Race against the planner"><p class="count" aria-live="assertive"></p><p class="clock"><b class="time">0.00</b><span class="gap"></span><button type="button" id="race-stop">Leave</button></p><div class="end" role="status"><b></b><p></p><div><button type="button" class="main" id="race-again">Race again</button><button type="button" id="race-done">Drive on</button></div></div></div>
     <div id="wheel"></div>
   </div>
   <aside id="world-panel" class="panel only3d" aria-label="Controls for this place" hidden></aside>

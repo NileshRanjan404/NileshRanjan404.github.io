@@ -2,29 +2,33 @@
 // sent to a point (its own 18-curve planner finds the way), or asked to carry the visitor to a place along the streets.
 import * as THREE from 'three';
 import { still } from '../lib/stage.js';
+import { sound } from '../lib/sound.js';
 import { buildRover } from '../models/rover.js';
 import { Car } from '../sim/world.js';
 import { ROBOT, PLAN } from '../sim/config.js';
 import { plan } from '../sim/planner.js';
 import { Cloud, Curves } from '../scenes/room.js';
 import { SKY, beacon, shade, step } from './field.js';
+import { solidAt } from './campus.js';
+import { Race, PACE, startPose, toCourse } from './race.js';
 import { MAP, PX, PZ, pad, placeAt, plot, route } from './land.js';
 
-const TURN = Math.PI * 2, REACH = 60, RANGE = 44, RAYS = 180, NIGHT = { ...SKY, top: '#060a12', low: '#1c2a3f', fog: 0.0066, key: '#b9cdf5', power: 1.9, hemi: 0.72, wall: 0, height: 13 };
+const TURN = Math.PI * 2, REACH = 60, RANGE = 44, RAYS = 180, NIGHT = { ...SKY, top: '#0a1226', low: '#1f2d45', fog: 0.0052, key: '#ffcfa6', power: 0.9, from: [-22, 23, -36], hemi: 0.95, wall: 0, height: 13 };
+const FINGERS = matchMedia('(pointer: coarse)').matches;   // on a touch screen the race drives forward by itself
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 
-export function roam(F, cad, { names, onArrive, onTell }) {
+export function roam(F, cad, { names, onArrive, onTell, onRace }) {
   const group = new THREE.Group(), rover = buildRover(cad), B = F.blocks, { u } = B, car = new Car(0, 5.2, Math.PI / 2), ranges = new Float32Array(360).fill(RANGE); F.stage.scene.add(group); group.add(rover.root);
   const cloud = new Cloud(group, RAYS, { wall: [1, 0.76, 0.2], box: [1, 0.36, 0.2], fan: '#ffb91a', glow: 0.1 }), curves = new Curves(group), goal = beacon('#ffc21a', 1.2, 14); group.add(goal); goal.visible = false; cloud.spin.visible = false;
   const lamp = new THREE.PointLight('#e9f0ff', 0, 34, 1.4); group.add(lamp);
   const anchors = Object.fromEntries(Object.keys(MAP).map((id) => { const o = new THREE.Object3D(); group.add(o); return [id, o]; }));
-  const R = { id: 'drive', group, car, keys: new Set(), auto: null, ride: null, y: 0, tell: '' }; let beam = 0, rolled = 0, tick = 0, scan = { points: [], hits: [] }, last = null, away = null, drag = 0, saved = 0, stuck = 0, back = null, tries = 0;
+  const R = { id: 'drive', group, car, keys: new Set(), auto: null, ride: null, y: 0, tell: '' }; let beam = 0, rolled = 0, tick = 0, scan = { points: [], hits: [] }, last = null, away = null, drag = 0, saved = 0, stuck = 0, back = null, tries = 0, race = null;
   R.spots = F.spots(Object.keys(MAP).map((id) => ({ id, name: names[id], label: true })), (id) => anchors[id], (id) => { location.hash = `#/${id}`; });
   // Close to a place its own sign says the name, so the dot is only for the ones further off.
   R.spots.top = 66; R.spots.tidy = true; R.spots.skip = (id) => { const p = anchors[id].position, d = Math.hypot(p.x - X(), p.z - Z()); return d < 130 || d > 320 || (id === 'control' && Math.abs(X()) < 30 && d > 190); };
   F.stage.controls.addEventListener('start', () => { drag = 2.5; });
 
-  const X = () => car.x * 10, Z = () => -car.y * 10, top = (x, z) => B.h1busy(x, z), put = (x, z, yaw) => { car.x = x / 10; car.y = -z / 10; if (yaw != null) car.yaw = yaw; };
+  const X = () => car.x * 10, Z = () => -car.y * 10, top = (x, z) => Math.max(B.h1busy(x, z), solidAt(x + F.gx, z + F.gz), race?.high(x + F.gx, z + F.gz) ?? 0), put = (x, z, yaw) => { car.x = x / 10; car.y = -z / 10; if (yaw != null) car.yaw = yaw; };
   R.here = () => [X() + F.gx, Z() + F.gz]; R.set = (x, z, yaw = Math.PI / 2) => { put(x - F.gx, z - F.gz, yaw); car.v = 0; car.steer = 0; };
   R.shift = (dx, dz) => { car.x += dx / 10; car.y -= dz / 10; if (R.auto) { R.auto.x += dx; R.auto.z += dz; } place(); };
   const place = () => { for (const [id, [i, j]] of Object.entries(MAP)) anchors[id].position.set((i - F.origin[0]) * PX, id === 'lab' ? 24 : 15, (j - F.origin[1]) * PZ + (id === 'lab' ? -30 : 0)); goal.visible = !!R.auto && F.world === R; if (R.auto) goal.position.set(R.auto.x, top(R.auto.x, R.auto.z), R.auto.z); };
@@ -53,6 +57,15 @@ export function roam(F, cad, { names, onArrive, onTell }) {
   const move = (dt, v, steer) => { const was = [car.x, car.y, car.yaw], v0 = car.v; car.step(dt, v, steer); if (clash()) { [car.x, car.y, car.yaw] = was; if (Math.abs(v0) > 0.25) R.bump = 1; car.v = -v0 * 0.3; if (Math.abs(car.v) < 0.08) car.v = 0; return false; } rolled += ((v0 + car.v) / 2) * dt * 10; return true; };
 
   // ---- three ways to move
+  // In the race the top speed is the planner's own, and the robot may use reverse to get free.
+  const byRace = (dt) => {
+    const go = race.state === 'go', k = R.keys, f = go ? (k.has('down') ? -0.6 : 1) * (k.has('up') || k.has('down') || (FINGERS && !k.has('down')) ? 1 : 0) : 0, s = (k.has('left') ? 1 : 0) - (k.has('right') ? 1 : 0); let left = dt * PACE;
+    while (left > 1e-4) { const h = Math.min(left, 0.025); left -= h; const v0 = car.v; if (!move(h, f * PLAN.maxSpeed, go ? s * ROBOT.maxSteer : 0)) { if (go && Math.abs(v0) > 0.12) { race.bumps++; sound.play('stop'); } car.v = -v0 * 0.25; break; } }
+  };
+  R.race = () => { if (R.ride) { R.ride = null; F.stage.controls.enabled = true; } race ??= new Race(F, rover, { onChange: (e) => onRace?.(e) }); R.auto = null; last = null; R.keys.clear(); const [x, z, yaw] = startPose(), [i, j] = plot(x, z); F.settle(i, j); R.set(x, z, yaw); R.y = 0; R.cx = null; wake(true); pose(1); chase(0, true); drag = 0; race.start(); place(); R.tellAll('Same course, same top speed. The ghost is my planner, choosing between 18 curves.'); F.stage.dirty = true; };
+  R.endRace = () => { if (!race?.active) return false; race.stop(); R.keys.clear(); car.v = 0; R.tellAll(''); return true; };
+  R.course = () => race?.plan?.boxes;
+  Object.defineProperty(R, 'racing', { get: () => !!race?.active });
   const byHand = (dt) => { const k = R.keys, f = (k.has('up') ? 1 : 0) - (k.has('down') ? 1 : 0), s = (k.has('left') ? 1 : 0) - (k.has('right') ? 1 : 0); for (let i = 0; i < 3; i++) if (!move((dt * 3.6) / 3, f * (f < 0 ? 0.5 : 1), s * ROBOT.maxSteer * (f < 0 && !R.touch ? 1 : 1))) break; };
   const FAST = 7;
   const byPlan = (dt) => {
@@ -66,6 +79,7 @@ export function roam(F, cad, { names, onArrive, onTell }) {
   };
   const SPEED = 92;
   R.travel = (id) => {
+    R.endRace();
     const here = R.here(), line = route(here, id), n = line.length, T = n < 18 ? 0.5 : Math.max(1.3, Math.min(4.2, n / SPEED)); R.auto = null; last = null; R.keys.clear(); R.ride = { id, line, n, t: 0, T, s: 0 }; F.stage.controls.enabled = false; R.tellAll(`On the way to ${id === 'lab' ? 'the lab' : names[id].toLowerCase().startsWith('the ') ? names[id].toLowerCase() : names[id]}.`); place(); F.stage.dirty = true; if (still) R.skip();
   };
   R.skip = () => { const r = R.ride; if (!r) return; r.t = r.T; };
@@ -89,7 +103,7 @@ export function roam(F, cad, { names, onArrive, onTell }) {
   R.start = (from) => {
     const s = F.stage; if (from) { put(from.x, from.z, from.yaw); } car.v = 0; rover.root.visible = true; R.auto = null; last = null; R.keys.clear(); away = placeAt(...R.here()); R.settling = 1.6; drag = 0; s.controls.enabled = true; s.controls.minDistance = 9; s.controls.maxDistance = 70; s.controls.maxPolarAngle = 1.45; s.touched = true; R.spots.el.hidden = false; cloud.points.visible = true; R.cx = null; B.list.forEach((b) => { b.lit = true; }); u.sight.value = 0; place(); R.tellAll('');
   };
-  R.stop = () => { R.spots.el.hidden = true; cloud.points.visible = curves.mesh.visible = goal.visible = false; u.sight.value = 0; lamp.intensity = 0; R.ride = null; };
+  R.stop = () => { R.endRace(); R.spots.el.hidden = true; cloud.points.visible = curves.mesh.visible = goal.visible = false; u.sight.value = 0; lamp.intensity = 0; R.ride = null; };
   R.park = (id, from) => { const [px, pz] = pad(id); if (!from) put(px - F.gx, pz - F.gz, Math.PI / 2); rover.root.visible = id !== 'arena'; car.v = 0; car.steer = 0; };
   // Parked, it turns to face the street, ready to leave.
   R.rest = (dt) => { if (!rover.root.visible) return; car.yaw += wrap(-Math.PI / 2 - car.yaw) * (still ? 1 : 1 - Math.exp(-dt * 2.5)); pose(dt); };
@@ -98,10 +112,11 @@ export function roam(F, cad, { names, onArrive, onTell }) {
 
   let k0 = 0;
   R.update = (dt) => {
-    const s = F.stage; if (R.ride) { if (byRide(dt)) return true; } else if (R.keys.size) { if (R.auto) { R.auto = null; last = null; place(); R.tellAll(''); } byHand(dt); } else if (R.auto) byPlan(dt); else if (Math.abs(car.v) > 0.004) byHand(dt);
+    const s = F.stage; if (R.ride) { if (byRide(dt)) return true; } else if (R.racing) byRace(dt); else if (R.keys.size) { if (R.auto) { R.auto = null; last = null; place(); R.tellAll(''); } byHand(dt); } else if (R.auto) byPlan(dt); else if (Math.abs(car.v) > 0.004) byHand(dt);
     const [i, j] = plot(...R.here()); if (i !== F.origin[0] || j !== F.origin[1]) { F.settle(i, j); R.cx = R.cx == null ? null : 1e9; } const [gx, gz] = R.here(), id = placeAt(gx, gz);
     const W = [WEST - 8.5, EAST + 8.5, TOPZ - 8.5, BOTZ + 8.5]; if (gx < W[0] || gx > W[1] || gz < W[2] || gz > W[3]) { R.set(Math.max(W[0], Math.min(W[1], gx)), Math.max(W[2], Math.min(W[3], gz)), car.yaw); }
-    wake(); pose(dt); chase(dt); F.show(); R.bump = Math.max(0, (R.bump ?? 0) - dt * 3);
+    if (race) { race.update(dt, toCourse(...R.here())); } if (!race?.plan) { race ??= new Race(F, rover, { onChange: (e) => onRace?.(e) }); if (!R.ride) race.think(2.5); }   // the planner drives today's course in the background
+    wake(); pose(dt); if (!R.racing) { const n = F.works.cones.update(dt, X() + F.gx, Z() + F.gz, car.yaw, car.v * (R.ride ? 3 : 1) * 10); if (n && !R.ride) { sound.play('part'); R.tellAll('It never saw that cone: the cone is shorter than the height the laser looks at. My real robot has the same blind spot.'); } } chase(dt); F.show(); R.bump = Math.max(0, (R.bump ?? 0) - dt * 3);
     if (!R.auto && (tick += dt) > 0.09) { tick = 0; look(); }
     if (!still) beam = (beam + dt * 6.5) % TURN; const facing = (((car.yaw + beam) % TURN) + TURN) % TURN, [ox, oy] = car.toWorld(ROBOT.laserX, 0); B.see(ox * 10, R.y + 1.4, -oy * 10, ranges, facing); u.sight.value += ((R.ride ? 0.12 : 0.4) - u.sight.value) * Math.min(1, dt * 3);
     cloud.set(car, scan, R.y + 1.4); cloud.turn(car, beam, s.h * 0.15); cloud.spin.position.y = R.y + 1.4; if (last && R.auto) { curves.set(car, last); curves.mesh.position.y = R.y + 0.1; } else curves.mesh.visible = false; lamp.position.set(X(), R.y + 7, Z()); lamp.intensity = 60;
@@ -118,10 +133,10 @@ export function roam(F, cad, { names, onArrive, onTell }) {
   // ---- hands
   const KEYS = { ArrowUp: 'up', w: 'up', W: 'up', ArrowDown: 'down', s: 'down', S: 'down', ArrowLeft: 'left', a: 'left', A: 'left', ArrowRight: 'right', d: 'right', D: 'right' };
   R.press = (k, on) => { if (on) R.keys.add(k); else R.keys.delete(k); F.stage.dirty = true; };
-  R.key = (key, on) => { if (R.ride) { if (on && (key === 'Escape' || key === 'Enter' || key === ' ')) { R.skip(); return true; } return false; } const k = KEYS[key]; if (!k) return false; R.press(k, on); return true; };
-  R.tap = (p, ray) => { if (R.ride) { R.skip(); return; } const g = F.hitGround(ray.ray); if (!g) return; const k = Math.min(1, 120 / Math.hypot(g.x - X(), g.z - Z())); R.send(X() + (g.x - X()) * k, Z() + (g.z - Z()) * k); };   // a far click sends it that way
-  R.cue = (p, ray) => { if (R.ride) return ['use', 'Skip the ride']; const g = F.hitGround(ray.ray); return g ? ['go', R.auto ? '' : 'Drive here', g, 2] : ['look']; };
+  R.key = (key, on) => { if (R.ride) { if (on && (key === 'Escape' || key === 'Enter' || key === ' ')) { R.skip(); return true; } return false; } if (on && R.racing) { if (key === 'Escape') { R.endRace(); return true; } if ((key === 'Enter' || key === 'r' || key === 'R') && race.state === 'end') { R.race(); return true; } } const k = KEYS[key]; if (!k) return false; R.press(k, on); return true; };
+  R.tap = (p, ray) => { if (R.ride) { R.skip(); return; } if (R.racing) return; const g = F.hitGround(ray.ray); if (!g) return; const k = Math.min(1, 120 / Math.hypot(g.x - X(), g.z - Z())); R.send(X() + (g.x - X()) * k, Z() + (g.z - Z()) * k); };   // a far click sends it that way
+  R.cue = (p, ray) => { if (R.ride) return ['use', 'Skip the ride']; if (R.racing) return ['look']; const g = F.hitGround(ray.ray); return g ? ['go', R.auto ? '' : 'Drive here', g, 2] : ['look']; };
   R.send = (x, z) => { R.auto = { x, z }; back = null; tries = 0; last = null; stuck = 0; tick = 1; R.tellAll('Its planner is choosing between 18 curves, shown on the ground.'); place(); };
   Object.defineProperties(R, { speed: { get: () => car.v }, yaw: { get: () => car.yaw } });
-  place(); R.spots.el.hidden = true; F.roam = R; return R;
+  place(); R.spots.el.hidden = true; F.roam = R; F.works.plant(F.lands); return R;
 }

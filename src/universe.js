@@ -85,7 +85,7 @@ export class Universe {
   async route() {
     if (location.hash === '#/show') { this.film?.(); return; } const id = this.place(); if (id === null) return; if (id === 'text') { this.text(); this.at = null; scrollTo(0, 0); return; }
     if (!document.body.classList.contains('world')) { document.body.classList.add('world'); scrollTo(0, 0); }
-    if (this.busy) { this.queued = true; return; } if (id === this.at) { if (LAB.includes(id)) { const lab = this.getLab(true); if (id === 'robot') { lab?.inspect(this.more); this.name(id); this.mark(id); } } else this.enter?.(this.more); return; }
+    if (this.busy) { this.queued = true; return; } if (id === this.at) { if (LAB.includes(id)) { const lab = this.getLab(true); if (id === 'robot') { lab?.inspect(this.more); this.name(id); this.mark(id); } } else if (id === 'drive') { if (this.more === 'race') this.getField(true)?.roam.race(); } else this.enter?.(this.more); return; }
     this.busy = true; const from = this.at; this.at = id; this.mark(id);
     try { if (LAB.includes(id)) await this.toLab(id, from); else await this.toWorld(id, from); } catch (err) { console.error(err); this.wait(false); document.body.classList.remove('world'); }
     this.busy = false; this.name(id); if (this.queued) { this.queued = false; if (this.place() !== this.at) this.route(); }
@@ -99,9 +99,9 @@ export class Universe {
   }
   async toWorld(id, from) {
     const inField = document.body.classList.contains('in-field'), lab = this.getLab(true); panel(null);
-    if (inField) { const f = await this.getField(); if (f.world !== f.roam) f.leave(); this.roaming(true); if (id !== 'drive') f.roam.travel(id); return; }
+    if (inField) { const f = await this.getField(); if (f.world !== f.roam) f.leave(); this.roaming(true); if (id !== 'drive') f.roam.travel(id); else if (this.more === 'race') f.roam.race(); return; }
     document.body.classList.add('leaving'); const via = lab?.via === id && id !== 'arena' ? id : null, out = lab && from !== null && !via, gone = out || via ? new Promise((ok) => lab.exit(via ?? 'arena', ok)) : null; if (lab) lab.via = null; this.dived = via; if (!gone) this.wait(true); const [f] = await Promise.all([this.getField(), gone]).finally(() => document.body.classList.remove('leaving')); this.wait(false); this.show('field');
-    if (!still) f.film.last.uniforms.flood.value = 1; if (out || id === 'drive') { f.roam.begin(0, -80); this.roaming(true); if (id !== 'drive') f.roam.travel(id); } else { f.settle(...f.map[id]); this.arrive(id, null); } lab?.arrive();
+    if (!still) f.film.last.uniforms.flood.value = 1; if (out || id === 'drive') { f.roam.begin(0, -80); this.roaming(true); if (id !== 'drive') f.roam.travel(id); else if (this.more === 'race') f.roam.race(); } else { f.settle(...f.map[id]); this.arrive(id, null); } lab?.arrive();
   }
   // The robot has reached a place.
   arrive(id, pose) {

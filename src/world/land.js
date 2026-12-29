@@ -10,7 +10,7 @@ export const MAP = {
 };
 const at = Object.fromEntries(Object.entries(MAP).map(([id, [i, j]]) => [`${i},${j}`, id]));
 export const FRONT = { arena: 21, terrarover: 30, 'space-invaders': 22, 'rover-arm': 31, 'object-seeking-robot': 30, 'eureka-lite': 27, control: 37, 'real-robot': 30 };
-const ROAD = rgb('#2b3442'), HULL = rgb('#343f50'), VERGE = rgb('#565b62');
+const ROAD = rgb('#2b3442'), HULL = rgb('#343f50'), VERGE = rgb('#565b62'), YARD = rgb('#4b515a'), blendTo = (a, b, k) => a.map((v, i) => v + (b[i] - v) * k);
 export const W = 6;
 export const AVENUES = [-1.5, -0.5, 0.5, 1.5].map((k) => k * PX), STREETS = [-3, -2, -1, 0].map((k) => k * PZ + SOUTH);
 export const WEST = AVENUES[0], EAST = AVENUES[3], TOP = STREETS[0], BOTTOM = STREETS[3];
@@ -21,7 +21,23 @@ export const placeAt = (x, z) => at[plot(x, z).join()];
 export const pad = (id) => { const [i, j] = MAP[id]; return [i * PX, j * PZ + (id === 'lab' ? -58 : id === 'arena' ? 12 : 39)]; };
 export const gate = (id) => { const [i, j] = MAP[id]; return [i * PX, j * PZ + (id === 'lab' ? NORTH : SOUTH)]; };
 
-function nearest(x, z) {                                             // distance to the closest street, and the position along it
+// Work yards beside the ways in: a concrete slab w by d, and what lies on it (type, place on the slab, turn in degrees, colour).
+export const YARDS = [];
+{
+  const yard = (id, lx, lz, w, d, things) => { const [i, j] = MAP[id]; YARDS.push({ x: i * PX + lx, z: j * PZ + lz, w: w / 2, d: d / 2, things }); };
+  yard('lab', -33, -88, 40, 20, [['stack', -10, -4, 0, 'yellow'], ['container', -9, 4, 0, 'blue'], ['drum', 5, -5, 20], ['pallets', 11, -4, 8], ['tower', 15.5, 5, 60], ['crates', 4, 4, 12]]);
+  yard('lab', 34, -88, 42, 20, [['cabin', -9, -5, 0], ['generator', 2, -6, 0], ['container', 12, -4, 90, 'char'], ['barrier', -13, 6, 90], ['drum', 4, 4, 70], ['pipes', 11, 6, 0]]);
+  yard('arena', 48, 33, 36, 14, [['container', -9, -2, 0, 'yellow'], ['crates', 2, -2, 0], ['tower', 13, 2, -30], ['pallets', 7, 3, 20]]);
+  yard('arena', -48, 33, 36, 14, [['cabin', 7, -2, 0], ['drum', -4, -2, 80], ['barrier', -12, 3, 0]]);
+  yard('terrarover', 50, 33, 34, 14, [['pipes', -7, -1, 0], ['generator', 6, -2, 0], ['tower', 13, 3, -40]]);
+  yard('space-invaders', -50, 33, 34, 14, [['cabin', -6, -2, 0], ['pallets', 5, -2, 0], ['drum', 11, 2, 30]]);
+  yard('rover-arm', 50, 33, 34, 14, [['stack', -7, -2, 0, 'blue'], ['crates', 5, 0, 24], ['tower', 13, 3, -40]]);
+  yard('control', -56, 33, 30, 14, [['cabin', 2, -2, 0], ['generator', -9, 2, 0]]);
+  yard('object-seeking-robot', -50, 33, 34, 14, [['container', 6, -2, 0, 'char'], ['container', -8, 0, 90, 'yellow'], ['drum', -1.5, 3, 10]]);
+  yard('eureka-lite', 54, 33, 32, 14, [['pallets', -8, -2, 0], ['pallets', -3, -1, 14], ['cabin', 7, -2, 0]]);
+  yard('real-robot', -52, 33, 34, 14, [['container', -5, -2, 0, 'blue'], ['generator', 8, -1, 0], ['barrier', 5, 5, 0]]);
+}
+export function nearest(x, z) {                                             // distance to the closest street, and the position along it
   let d = 1e9, along = 0;
   if (z > TOP - W && z < BOTTOM + W) for (const a of AVENUES) if (Math.abs(x - a) < d) { d = Math.abs(x - a); along = z; }
   if (x > WEST - W && x < EAST + W) for (const s of STREETS) if (Math.abs(z - s) < d) { d = Math.abs(z - s); along = x; }
@@ -40,6 +56,8 @@ export function ground(lands, closed = null) {
     const spur = id && Math.abs(lx) < 6 && (id === 'lab' ? lz < -48 : lz > FRONT[id]); if (d < W + 5 && !spur) return [0.12, VERGE, 0, 1];
     let [h, c, g = 0, soil = 0, seen] = id === 'lab' ? hall(lx, lz, b) : id ? lands[id](lx, lz, b) : bank(d - W - 6, x, z, 1.15);
     if (d < W + 14) { const k = step(W + 1, W + 14, d); if (soil || h > 0) { h = 0.12 * (1 - k) + h * k; if (seen != null) seen = 0.12 * (1 - k) + seen * k; } }
+    // a yard: its slab, and the bank cut back round it
+    for (const y of YARDS) { const o = Math.max(Math.abs(x - y.x) - y.w, Math.abs(z - y.z) - y.d); if (o > 12) continue; if (o <= 0) return [0.16, YARD, 0]; const k = step(0, 12, o); h = 0.12 * (1 - k) + h * k; if (seen != null) seen = 0.12 * (1 - k) + seen * k; if (!soil && o > 0) continue; c = blendTo(c, VERGE, 1 - k); }
     // the way in
     if (id && (id === 'lab' ? lz < -48 : lz > FRONT[id] && !(id === closed && lz < 29))) { const a = Math.abs(lx); if (a < 6) return [-0.1, ROAD, -1]; if (a < 10) return [0.12, VERGE, 0, 1]; if (a < 20 && (soil || h > 0)) { const k = step(9, 20, a); h = 0.12 * (1 - k) + h * k; if (seen != null) seen = 0.12 * (1 - k) + seen * k; } }
     return [h, c, g, soil, seen];

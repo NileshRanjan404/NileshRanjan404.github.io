@@ -8,6 +8,7 @@ import { cursor } from '../lib/cursor.js';
 import { Blocks, lightWall, WALL } from './blocks.js';
 import { ease, rgb, shade, blend, step, noise } from './kit.js';
 import { roadwork } from './roadwork.js';
+import { SUNSET } from './sky.js';
 import { MAP, PX, PZ, Chart, ground, pad, plot } from './land.js';
 
 export { rgb, shade, blend, step, noise, bank } from './kit.js';
@@ -26,7 +27,7 @@ export class Field {
     this.blocks = new Blocks(s.scene, { cutsX: [-82, -80, 80, -36, -32, -6, -4, 4, 6, 32, 36, 82], cutsZ: [-105, -103, 41, -48, -25, -21, 21, 25, 43] });
     this.wall = lightWall(this.blocks.u); s.scene.add(this.wall);
     const under = new THREE.Mesh(new THREE.PlaneGeometry(700, 700).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#04060a', fog: false })); under.position.y = -7; s.scene.add(under);   // dark below, so that no light shows through the joints
-    this.open_ = this.blocks.raw = (x, z, b) => this.landAt(x, z, b); this.dome(); this.environment(); this.works = roadwork(s.scene, this.blocks, names, this.skyU);
+    this.open_ = this.blocks.raw = (x, z, b) => this.landAt(x, z, b); this.dome(); this.environment(); this.works = roadwork(s.scene, this.blocks, names, this.skyU, small);
     this.film = new Film(small ? 2 : 4); this.film.last.uniforms.bloom.value = 0.42; this.film.last.uniforms.exposure.value = 1.2; this.keys = new Set(); this.shift = 0; this.want = 0; this.origin = [0, 0]; this.lands = {}; this.chart = new Chart(); s.cap = small ? 1.1e6 : 2.3e6;
     s.compose = (w, h) => this.film.draw(s.scene, s.camera, w, h, (scene, cam, ready) => { ready(); renderInto(scene, cam, w, h); });
     s.onResize = (w, h) => this.frame(w, h); s.update = (dt) => this.update(dt); s.solo = true; s.before = () => this.world?.before?.(); s.after = () => { this.world?.after?.(); this.world?.spots?.place(); };
@@ -54,8 +55,15 @@ export class Field {
     const u = (this.skyU = { top: { value: new THREE.Color() }, low: { value: new THREE.Color() }, dusk: this.blocks.u.lamps, wallZ: this.blocks.u.wallZ, wallLevel: this.blocks.u.wallLevel, wallColor: this.blocks.u.wallColor });
     const m = new THREE.Mesh(new THREE.SphereGeometry(300, 24, 16), new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, uniforms: u,
       vertexShader: 'varying vec3 d; void main(){ d = position; gl_Position = projectionMatrix * viewMatrix * vec4(position + cameraPosition, 1.); }',
-      fragmentShader: `varying vec3 d; uniform vec3 top, low, wallColor; uniform float wallZ, wallLevel, dusk; void main(){ vec3 n = normalize(d); float h = max(n.y, 0.), toward = smoothstep(-.2, 1., n.z * sign(wallZ - cameraPosition.z)), near_ = 30. / (30. + abs(wallZ - cameraPosition.z));
-        vec3 c = mix(low, top, smoothstep(0., .5, h)) + mix(vec3(1., .5, .1), wallColor, .4) * wallLevel * toward * (.12 + near_ * .6) * exp(-h * 7.); c += (vec3(.1, .13, .19) * exp(-h * 9.) + vec3(.16, .085, .03) * exp(-h * 26.) * smoothstep(-.2, .9, -n.z)) * dusk; gl_FragColor = vec4(c, 1.); }` }));
+      fragmentShader: `varying vec3 d; uniform vec3 top, low, wallColor; uniform float wallZ, wallLevel, dusk; ${SUNSET}
+        float h2(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); } float n2(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(h2(i), h2(i + vec2(1., 0.)), f.x), mix(h2(i + vec2(0., 1.)), h2(i + 1.), f.x), f.y); }
+        void main(){ vec3 n = normalize(d); float h = max(n.y, 0.), toward = smoothstep(-.2, 1., n.z * sign(wallZ - cameraPosition.z)), near_ = 30. / (30. + abs(wallZ - cameraPosition.z));
+        vec3 c = mix(low, top, smoothstep(0., .5, h)) + mix(vec3(1., .5, .1), wallColor, .4) * wallLevel * toward * (.12 + near_ * .6) * exp(-h * 7.);
+        if (dusk > .02 && n.y > -.05) {
+          vec3 glow = sunset(n, h); vec2 q = n.xz / (h + .12); float veil = n2(q * vec2(.5, 1.7) + 3.) * .55 + n2(q * vec2(1.3, 4.1)) * .3 + n2(q * vec2(3.1, 9.)) * .15, band = smoothstep(.5, .78, veil) * smoothstep(.02, .12, h) * smoothstep(.75, .2, h);
+          c += glow * dusk * (1. + band * 1.1) + band * dusk * vec3(.02, .022, .035);
+          vec2 s = vec2(atan(n.z, n.x) * 60., n.y * 75.), e = fract(s) - .5; float r = h2(floor(s)); c += step(.965, r) * smoothstep(.13, .0, length(e + (vec2(h2(floor(s) + 7.), h2(floor(s) + 3.)) - .5) * .6)) * smoothstep(.14, .5, h) * (1. - band) * dusk * (r - .95) * 22. * vec3(.8, .88, 1.);
+        } gl_FragColor = vec4(c, 1.); }` }));
     m.frustumCulled = false; m.renderOrder = -10; this.stage.scene.add(m); this.domeMesh = m;
   }
   // What the metal reflects: a dark hall with three long lamps.
