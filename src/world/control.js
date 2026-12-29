@@ -11,7 +11,7 @@ export function control(F, cad, enter) {
   const group = new THREE.Group(), rover = buildRover(cad); rover.root.scale.setScalar(2.6); rover.root.position.set(0, 1.2, -26); rover.root.rotation.y = -1.9; group.add(rover.root, model(PLOTS, [0, 26]));
   const at = Object.fromEntries([...PLOTS.map(([id, , x, z]) => [id, [x - 8, 2.6, z + 9]]), ['lab', [-6, 2, 34]]].map(([id, p]) => { const o = new THREE.Object3D(); o.position.set(...p); group.add(o); return [id, o]; }));
   const spots = F.spots([...PLOTS.map(([id, name]) => ({ id, name, label: true })), { id: 'lab', name: 'The lab', label: true }], (id) => at[id], enter); let t = 0; spots.el.classList.add('map');
-  const W = { id: 'control', group, land, spots, title: 'Nilesh Ranjan Bharti', view: { from: [0, 74, 62], target: [0, 0, 0], wide: 1.75, tall: [0, 290, 132], low: [0, 0, 0] }, sky: { top: '#05070c', low: '#0d131d', power: 3.6, hemi: 0.8, wall: 0.25, height: 13 } };
+  const W = { id: 'control', group, land, spots, title: 'Nilesh Ranjan Bharti', view: { from: [0, 74, 62], target: [0, 0, 0], wide: 1.75, tall: [0, 290, 132], low: [0, 0, 0] }, sky: { top: '#05070c', low: '#0d131d', power: 3.6, hemi: 0.8, wall: 0.05, height: 13 } };
   W.start = () => { spots.el.hidden = false; }; W.stop = () => { spots.el.hidden = true; }; W.update = (dt) => { if (still) return false; t += dt; rover.pose(Math.sin(t * 0.6) * 9, 0); return true; };
   W.ui = () => ({
     kind: 'Control room', hint: 'I’m a second-year B.Tech. student at IIT Bombay, in Metallurgical Engineering and Materials Science with a minor in Electrical Engineering. I build robots and the software that drives them.',

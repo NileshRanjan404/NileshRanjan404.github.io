@@ -119,7 +119,7 @@ export function roam(F, cad, { names, onArrive, onTell }) {
   const KEYS = { ArrowUp: 'up', w: 'up', W: 'up', ArrowDown: 'down', s: 'down', S: 'down', ArrowLeft: 'left', a: 'left', A: 'left', ArrowRight: 'right', d: 'right', D: 'right' };
   R.press = (k, on) => { if (on) R.keys.add(k); else R.keys.delete(k); F.stage.dirty = true; };
   R.key = (key, on) => { if (R.ride) { if (on && (key === 'Escape' || key === 'Enter' || key === ' ')) { R.skip(); return true; } return false; } const k = KEYS[key]; if (!k) return false; R.press(k, on); return true; };
-  R.tap = (p, ray) => { if (R.ride) { R.skip(); return; } const g = F.hitGround(ray.ray); if (!g || Math.hypot(g.x - X(), g.z - Z()) > 130) return; R.send(g.x, g.z); };
+  R.tap = (p, ray) => { if (R.ride) { R.skip(); return; } const g = F.hitGround(ray.ray); if (!g) return; const k = Math.min(1, 120 / Math.hypot(g.x - X(), g.z - Z())); R.send(X() + (g.x - X()) * k, Z() + (g.z - Z()) * k); };   // a far click sends it that way
   R.send = (x, z) => { R.auto = { x, z }; back = null; tries = 0; last = null; stuck = 0; tick = 1; R.tellAll('Its planner is choosing between 18 curves, shown on the ground.'); place(); };
   Object.defineProperties(R, { speed: { get: () => car.v }, yaw: { get: () => car.yaw } });
   place(); R.spots.el.hidden = true; F.roam = R; return R;

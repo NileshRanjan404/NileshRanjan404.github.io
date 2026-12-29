@@ -403,3 +403,4 @@ kbd{font:650 13px/1 inherit;font-family:inherit;display:inline-grid;place-items:
 .callouts button{width:172px}
 @media(max-width:760px){.callouts button{width:124px}.callouts b{font-size:14px;padding:0 6px;border-radius:4px;background:rgba(11,15,23,.74)}}
 @media(max-width:760px){.map .spot::before{display:none}.map .spot span{left:14px;font-size:13px;padding:4px 6px}}
+.think button{transition:none}

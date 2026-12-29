@@ -25,9 +25,9 @@ const std = (color, roughness = 0.6, metalness = 0) => new THREE.MeshStandardMat
 let maps; const pic = (k) => (maps ??= { green: board('#17603a', '#2b8a55', { seed: 7, chips: 4 }), blue: board('#0d3f86', '#2c69bd', { seed: 21, chips: 5 }), power: board('#0e3f80', '#2f6fc0', { seed: 63, chips: 2, pads: 0 }), perf: perf(), cooler: cooler() })[k];
 const textured = (k, roughness, metalness = 0) => { const m = std('#ffffff', roughness, metalness); m.map = pic(k); return m; };
 const LOOK = {
-  acrylic: () => new THREE.MeshPhysicalMaterial({ color: '#0b0c0f', roughness: 0.34, clearcoat: 1, clearcoatRoughness: 0.04, envMapIntensity: 0.55 }),
+  acrylic: () => new THREE.MeshPhysicalMaterial({ color: '#0b0c0f', roughness: 0.42, clearcoat: 0.55, clearcoatRoughness: 0.1, envMapIntensity: 0.35, specularIntensity: 0.4 }),
   red: () => std('#b3161f', 0.52), grey: () => std('#5d6269', 0.72), rim: () => std('#d3d0c8', 0.48), rubber: () => { const m = std('#191a1c', 0.86); m.envMapIntensity = 0.5; return m; },
-  steel: () => std('#a9aeb5', 0.42, 1), screw: () => std('#b9bdc3', 0.34, 1), dark: () => std('#33363c', 0.5), cool: () => textured('cooler', 0.4, 0.5), black: () => std('#141518', 0.5), gloss: () => new THREE.MeshPhysicalMaterial({ color: '#08090b', roughness: 0.18, clearcoat: 1, clearcoatRoughness: 0.05 }),
+  port: () => std('#7d838a', 0.6, 0.6), steel: () => std('#a9aeb5', 0.42, 1), screw: () => std('#8f949b', 0.5, 0.9), dark: () => std('#33363c', 0.5), cool: () => textured('cooler', 0.4, 0.5), black: () => std('#141518', 0.5), gloss: () => new THREE.MeshPhysicalMaterial({ color: '#08090b', roughness: 0.18, clearcoat: 1, clearcoatRoughness: 0.05 }),
   pcbBlue: () => textured('blue', 0.42), pcbPower: () => textured('power', 0.42), pcbGreen: () => textured('green', 0.42), perf: () => textured('perf', 0.78), orange: () => std('#e2521d', 0.45), gold: () => std('#d8a93a', 0.35, 1),
   white: () => std('#e8e8e4', 0.5), green: () => std('#48a05a', 0.55), wireRed: () => std('#c9241f', 0.5), wireBlack: () => std('#17181b', 0.55), wireBlue: () => std('#2f5fc4', 0.4), lens: () => new THREE.MeshPhysicalMaterial({ color: '#0a1020', roughness: 0.05, clearcoat: 1 }),
 };
@@ -87,7 +87,7 @@ export function buildRover(parts) {
 
   // Raspberry Pi 5 under the LiDAR plate, Arduino GIGA on the perfboard behind it
   box('pi', 'pcbGreen', [0.85, 0.016, 0.56], [0.86, 0.76, 0]);
-  for (const [z, look, h] of [[-0.19, 'steel', 0.135], [0.0, 'steel', 0.16], [0.18, 'steel', 0.16]]) box('pi', look, [0.21, h, 0.15], [1.22, 0.768 + h / 2, z]);
+  for (const [z, h] of [[-0.19, 0.135], [0.0, 0.16], [0.18, 0.16]]) box('pi', 'port', [0.21, h, 0.15], [1.22, 0.768 + h / 2, z]);
   box('pi', 'cool', [0.44, 0.07, 0.4], [0.78, 0.815, -0.06]); box('pi', 'black', [0.5, 0.085, 0.05], [0.74, 0.81, 0.245]);
   box('arduino', 'perf', [1.0, 0.016, 1.25], [-0.02, 0.73, 0]);
   box('arduino', 'pcbBlue', [0.53, 0.016, 1.01], [0.08, 0.86, -0.06]);
@@ -186,15 +186,15 @@ export function buildRover(parts) {
 function merge(group, id) {
   const sets = new Map();
   for (const m of [...group.children]) {
-    if (!m.isMesh || m.userData.lift || !/^(Box|RoundedBox|Cylinder|Tube)Geometry$/.test(m.geometry.type)) continue;
+    if (!m.isMesh || !/^(Box|RoundedBox|Cylinder|Tube)Geometry$/.test(m.geometry.type)) continue;
     m.updateMatrix();
     const g = (m.geometry.index ? m.geometry.toNonIndexed() : m.geometry.clone()).applyMatrix4(m.matrix);
     for (const name of Object.keys(g.attributes)) if (name !== 'position' && name !== 'normal' && !(name === 'uv' && m.material.map)) g.deleteAttribute(name);
-    sets.set(m.material, [...(sets.get(m.material) ?? []), g]);
+    const lift = m.userData.lift ?? 0, key = `${m.material.uuid} ${lift}`; if (!sets.has(key)) sets.set(key, { material: m.material, lift, list: [] }); sets.get(key).list.push(g);   // things that rise together stay together
     m.geometry.dispose(); group.remove(m);
   }
-  for (const [material, list] of sets) {
+  for (const { material, lift, list } of sets.values()) {
     const m = new THREE.Mesh(mergeGeometries(list), material);
-    m.castShadow = m.receiveShadow = true; m.userData.part = id; group.add(m);
+    m.castShadow = m.receiveShadow = true; m.userData.part = id; if (lift) m.userData.lift = lift; group.add(m);
   }
 }

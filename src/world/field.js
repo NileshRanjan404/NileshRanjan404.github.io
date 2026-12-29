@@ -23,7 +23,9 @@ export class Field {
     key.shadow.mapSize.set(small ? 1024 : 2048, small ? 1024 : 2048); s.shadowSize(46); Object.assign(key.shadow.camera, { near: 5, far: 150 }); key.shadow.camera.updateProjectionMatrix(); key.shadow.normalBias = 0.12; key.shadow.bias = -0.0006; key.shadow.radius = 3;
     this.hemi = new THREE.HemisphereLight('#9fb6dd', '#0a0d13', 0.5); s.scene.add(this.hemi); s.scene.fog = new THREE.FogExp2('#0d131d', 0.0085);
     this.blocks = new Blocks(s.scene, { cutsX: [-82, -80, 80, -36, -32, -6, -4, 4, 6, 32, 36, 82], cutsZ: [-105, -103, 41, -48, -25, -21, 21, 25, 43] });
-    this.wall = lightWall(this.blocks.u); s.scene.add(this.wall); this.open_ = this.blocks.raw = (x, z, b) => this.landAt(x, z, b); this.dome(); this.environment(); this.works = roadwork(s.scene, this.blocks, names, this.skyU);
+    this.wall = lightWall(this.blocks.u); s.scene.add(this.wall);
+    const under = new THREE.Mesh(new THREE.PlaneGeometry(700, 700).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#04060a', fog: false })); under.position.y = -7; s.scene.add(under);   // dark below, so that no light shows through the joints
+    this.open_ = this.blocks.raw = (x, z, b) => this.landAt(x, z, b); this.dome(); this.environment(); this.works = roadwork(s.scene, this.blocks, names, this.skyU);
     this.film = new Film(small ? 2 : 4); this.film.last.uniforms.bloom.value = 0.42; this.film.last.uniforms.exposure.value = 1.2; this.keys = new Set(); this.shift = 0; this.want = 0; this.origin = [0, 0]; this.lands = {}; this.chart = new Chart(); s.cap = small ? 1.1e6 : 2.3e6;
     s.compose = (w, h) => this.film.draw(s.scene, s.camera, w, h, (scene, cam, ready) => { ready(); renderInto(scene, cam, w, h); });
     s.onResize = (w, h) => this.frame(w, h); s.update = (dt) => this.update(dt); s.solo = true; s.before = () => this.world?.before?.(); s.after = () => { this.world?.after?.(); this.world?.spots?.place(); };
