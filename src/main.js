@@ -1,6 +1,7 @@
 // Cursor effects: one dot field behind the whole page, in plain WebGL. World units are CSS pixels at z = 0.
 import DOTS from './dots.js';
 import { startUi } from './ui.js';
+import { dress } from './icons.js';
 
 const $ = (s) => document.querySelector(s), $$ = (s) => [...document.querySelectorAll(s)];
 const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -159,7 +160,7 @@ function start() {
   requestAnimationFrame(frame);
 }
 
-startUi();
+dress(); startUi();
 try { start(); } catch (err) { console.error(err); document.body.classList.add('flat'); }
 
 // The cursor mark would cover what you point at in the 3D scenes.
@@ -167,7 +168,7 @@ document.addEventListener('pointerover', (e) => document.body.classList.toggle('
 
 // The 3D scenes are a separate, larger file. It is fetched once the page itself is up.
 if (!document.body.classList.contains('flat')) {
-  const load = () => { const s = document.createElement('script'); s.type = 'module'; s.src = 'assets/lab.js?v=21'; s.onerror = () => document.body.classList.add('flat'); document.body.append(s); };
+  const load = () => { const s = document.createElement('script'); s.type = 'module'; s.src = 'assets/lab.js?v=22'; s.onerror = () => document.body.classList.add('flat'); document.body.append(s); };
   if (document.readyState === 'complete') load(); else addEventListener('load', load);
 }
 

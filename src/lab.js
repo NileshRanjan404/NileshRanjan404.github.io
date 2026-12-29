@@ -117,6 +117,8 @@ async function hero(cad) {
     free, use, approach, start: () => { top.classList.add('away'); box.hidden = true; top.classList.remove('noted'); if (lab.place) { lab.place = null; marks.mark(null, new Set()); lab.calm(); } },
     prompt: (o) => { shown = o; prompt.hidden = !o; if (!o) return; say.key.textContent = fingers ? 'Tap' : 'E'; say.verb.textContent = o.t.verb; say.line.textContent = o.t.line; },
   });
+  // Pointed at from the row of places at the top: the thing itself lights up, and its marker shows its name.
+  lab.point = (id) => { const o = id && free() ? lab.things.items.find((q) => q.id === id) : null; ex.lit = !!id && free() && (id === 'robot' || id === 'robot/apart'); lab.things.focus(o); for (const m of marks.items) m.b.classList.toggle('pointed', m.id === id); stage.dirty = true; };
   const quit = walk.stop.bind(walk); walk.stop = () => { quit(); walk.focus(null); top.classList.remove('away', 'noted'); };
   prompt.addEventListener('click', () => { if (shown) use(shown); });
   const hold = () => { if (!shown) return; if (!free() || stage.host.clientWidth === 0) { prompt.hidden = true; return; } prompt.hidden = false; const w = host.clientWidth, h = host.clientHeight; v3.copy(shown.top).project(stage.camera); const pw = prompt.offsetWidth, ph = prompt.offsetHeight, near = v3.z < 1; const x = near ? Math.max(14, Math.min(w - pw - 14, ((v3.x + 1) / 2) * w - pw / 2)) : (w - pw) / 2, up = ((1 - v3.y) / 2) * h - ph - 14, y = near && up > 130 && shown.id !== 'arena' ? Math.min(h - ph - (fingers ? 96 : 74), up) : h * (h > w ? 0.68 : 0.7); prompt.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px)`; };
@@ -311,7 +313,9 @@ const guard = (run, host) => async (cad) => { try { await run(cad); } catch (err
   const where = $('#where'), index = $('#index'), open = (v) => { index.hidden = !v; where.setAttribute('aria-expanded', v); };
   where?.addEventListener('click', () => { open(index.hidden); if (!index.hidden) $('[aria-current]', index)?.focus({ preventScroll: true }); }); index?.addEventListener('click', (e) => { if (e.target.closest('a')) open(false); });
   addEventListener('keydown', (e) => { if (e.key === 'Escape' && !index.hidden) { open(false); where.focus(); e.stopPropagation(); } }, true); addEventListener('pointerdown', (e) => { if (!index.hidden && !e.target.closest('#index, #where')) open(false); });
-  const b = $('#sound'), paint = () => { b.textContent = sound.on ? 'Sound on' : 'Sound off'; b.setAttribute('aria-pressed', sound.on); }; b?.addEventListener('click', () => { sound.set(!sound.on); paint(); if (sound.on) sound.play('yes'); });
+  // The row of places. Pointing at one also shows where it stands: in the lab the thing itself lights up.
+  for (const a of $$('#rail a')) { const id = a.hash.slice(2), on = () => { window.universe?.rail(a); window.universe?.hint(id); }, off = () => { window.universe?.rail(); window.universe?.hint(null); }; a.addEventListener('pointerenter', on); a.addEventListener('focus', on); a.addEventListener('pointerleave', off); a.addEventListener('blur', off); }
+  const b = $('#sound'), paint = () => { $('span', b).textContent = sound.on ? 'Sound on' : 'Sound off'; b.setAttribute('aria-pressed', sound.on); }; b?.addEventListener('click', () => { sound.set(!sound.on); paint(); if (sound.on) sound.play('yes'); });
   // Browsers allow sound only after a click, so a visitor who had it on gets it back with their first one.
   let kept = ''; try { kept = localStorage.getItem('sound'); } catch { /* private window */ } if (kept) addEventListener('pointerdown', (e) => { if (!sound.on && !e.target.closest('#sound')) { sound.set(true); paint(); } }, { once: true });
 }

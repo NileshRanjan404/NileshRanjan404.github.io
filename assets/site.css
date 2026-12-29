@@ -404,3 +404,42 @@ kbd{font:650 13px/1 inherit;font-family:inherit;display:inline-grid;place-items:
 @media(max-width:760px){.callouts button{width:124px}.callouts b{font-size:14px;padding:0 6px;border-radius:4px;background:rgba(11,15,23,.74)}}
 @media(max-width:760px){.map .spot::before{display:none}.map .spot span{left:14px;font-size:13px;padding:4px 6px}}
 .think button{transition:none}
+
+/* ---- icons: plain lines are the machine, .live is the part that works. It lights up and moves when pointed at */
+.ico{width:24px;height:24px;flex:none;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;overflow:visible}.ico.mark{width:20px;height:20px;fill:currentColor;stroke:none}
+.ico .live{transition:stroke .18s}a:hover>.ico .live,a:focus-visible>.ico .live,button:hover>.ico .live,[aria-current]>.ico .live,#where>.ico .live,[aria-pressed=true]>.ico .live{stroke:var(--accent)}
+.ico g,.ico path{transform-box:view-box}.ico .wheel{transition:rotate .7s cubic-bezier(.3,.1,.2,1)}.ico .lamp{transform-origin:12px 3px}.ico .up,.ico .down,.ico .mast,.ico .fore,.ico .box,.ico .foe,.ico .who,.ico .puck{transition:transform .28s cubic-bezier(.3,.1,.2,1)}.ico .fore{transform-origin:6.7px 7.6px}.ico .mast{transform-origin:13.2px 9px}.ico .box{transform-origin:12px 12px}
+.ico .ray{opacity:0;transition:opacity .2s}.ico .dash{stroke-dasharray:2.8 3.4}.i-sound .mute{transition:opacity .15s}[aria-pressed=true]>.i-sound .mute,[aria-pressed=false]>.i-sound .waves{opacity:0}
+@media(prefers-reduced-motion:no-preference){
+:is(a,button):is(:hover,:focus-visible)>.ico .lamp{animation:lamp .8s ease-in-out}:is(a,button):is(:hover,:focus-visible)>.ico .wheel{rotate:180deg}:is(a,button):is(:hover,:focus-visible)>.ico .ray{opacity:1}
+:is(a,button):is(:hover,:focus-visible)>.ico .up{transform:translateY(-1.6px)}:is(a,button):is(:hover,:focus-visible)>.ico .down{transform:translateY(1.6px)}
+:is(a,button):is(:hover,:focus-visible)>.ico .fore{transform:rotate(-24deg)}:is(a,button):is(:hover,:focus-visible)>.ico .mast{transform:rotate(-13deg)}:is(a,button):is(:hover,:focus-visible)>.ico .box{transform:scale(.88)}
+:is(a,button):is(:hover,:focus-visible)>.ico .draw{stroke-dasharray:1;animation:draw .5s ease-out}:is(a,button):is(:hover,:focus-visible)>.ico .dash{animation:dash .5s linear 2}:is(a,button):is(:hover,:focus-visible)>.ico .hop{animation:hop .42s ease-out 2}
+:is(a,button):is(:hover,:focus-visible)>.ico .shot{animation:shot .45s ease-in}:is(a,button):is(:hover,:focus-visible)>.ico .foe{animation:foe .45s steps(2) 1}:is(a,button):is(:hover,:focus-visible)>.ico .rec{animation:rec .5s steps(2) 2}:is(a,button):is(:hover,:focus-visible)>.ico .who{transform:translateY(-.8px)}}
+@keyframes lamp{30%{transform:rotate(-16deg)}70%{transform:rotate(16deg)}}@keyframes draw{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}@keyframes dash{to{stroke-dashoffset:-6.2}}@keyframes hop{40%{transform:translateY(-3px)}}@keyframes shot{to{transform:translateY(-5px);opacity:0}}@keyframes foe{50%{transform:translateX(1.6px)}}@keyframes rec{50%{opacity:0}}
+/* ---- the strip at the top: one instrument, with the places as its scale */
+.bar .rail{display:none}.world:not(.flat) .here{gap:0!important}#where>.ico{width:22px;height:22px;stroke-width:1.7}#where>i{display:none}#where b{font-weight:620}#where b.new{animation:name .32s ease-out}@keyframes name{from{opacity:0;transform:translateY(5px)}}
+.bar .ends{gap:2px!important}.bar .ends a,.bar .ends button{display:inline-flex;align-items:center;justify-content:center;position:relative;min-width:44px;min-height:44px;padding:0!important;color:#b6c3d4}.bar .ends :is(a,button):is(:hover,:focus-visible){color:var(--text)}
+.bar .ends span,.rail span{position:absolute;top:calc(100% + 9px);left:50%;translate:-50% 0;white-space:nowrap;font-size:14.5px;font-weight:450;line-height:1.35;color:#c3cfdf;background:#0b0f17f2;border-radius:6px;padding:7px 12px;opacity:0;visibility:hidden;transition:opacity .14s;pointer-events:none}.rail span b{color:var(--text);font-weight:650;margin-right:5px}
+.bar .ends :is(a,button):is(:hover,:focus-visible) span,.rail a:is(:hover,:focus-visible) span{opacity:1;visibility:visible}.bar .ends :last-child span{left:auto;right:0;translate:none}
+.places-list a{grid-template-columns:auto 1fr;column-gap:13px;align-items:center}.places-list .ico{grid-row:1/3;width:30px;height:30px;stroke-width:1.4;color:#b6c3d4}.places-list a:hover .ico,.places-list [aria-current] .ico{color:var(--text)}.places-list b,.places-list span{grid-column:2}.places-list b{align-self:end}.places-list span{align-self:start}
+#index .out a{display:inline-flex;align-items:center;gap:9px;text-decoration:none}#index .out a:hover{color:var(--accent)}#index .out .ico{width:20px;height:20px;color:#b6c3d4}#index .out .mark{width:17px;height:17px}
+@media(min-width:1121px){.world:not(.flat) .bar #to-lab{display:none}.world:not(.flat) .here{background:#0b0f17f5;border:1px solid var(--line);border-radius:9px;height:46px}
+.bar #where{background:none;border:0;width:158px;justify-content:flex-start;padding:0 0 0 14px;min-height:44px}#where .chev{margin-left:auto}#where>.ico{display:none}.world:not(.flat) .bar .rail{display:flex;align-items:center;gap:0;position:relative;padding:0 6px;border-left:1px solid var(--line);margin-left:12px;overflow:visible}
+.rail a{position:relative;display:grid;place-items:center;width:40px;height:44px;padding:0!important;color:#8ea0b8!important;transition:color .15s}.rail a:is(:hover,:focus-visible),.rail [aria-current]{color:var(--text)!important}.rail>i{width:1px;height:14px;background:#33425a;margin:0 5px}
+.rail em{position:absolute;left:0;bottom:-1px;width:24px;height:2px;background:var(--accent);border-radius:1px;transition:transform .32s cubic-bezier(.3,.1,.2,1)}}
+@media(max-width:1120px){.world:not(.flat) .bar #where{padding:0 11px}}
+@media(max-width:760px){.places-list a{column-gap:10px;padding:8px 6px}.places-list .ico{width:26px;height:26px}.bar #to-lab~#where b{max-width:42vw;overflow:hidden;text-overflow:ellipsis}}
+@media(prefers-reduced-motion:reduce){.rail em,.ico *{transition:none!important}}
+.places .pointed{opacity:1!important}.places .pointed span{opacity:1!important;background:var(--accent);color:var(--bg)}
+/* ---- the pointer in the 3D scenes */
+#cursor{position:fixed;left:0;top:0;z-index:19;pointer-events:none;opacity:0;transition:opacity .12s}#cursor.on{opacity:1}.aiming .view,.aiming .view:active{cursor:none!important}
+#cursor svg{position:absolute;left:-24px;top:-24px;width:48px;height:48px;overflow:visible;fill:none;stroke:#fff;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;filter:drop-shadow(0 0 1.5px #0b0f17) drop-shadow(0 0 1.5px #0b0f17)}#cursor circle{fill:#fff;stroke:none}
+#cursor g path{transition:transform .22s cubic-bezier(.2,.9,.3,1.25)}#cursor .ways{opacity:0;transition:opacity .15s}
+#cursor g path:nth-child(1){transform:translate(5px,5px)}#cursor g path:nth-child(2){transform:translate(-5px,5px)}#cursor g path:nth-child(3){transform:translate(-5px,-5px)}#cursor g path:nth-child(4){transform:translate(5px,-5px)}
+#cursor:is(.is-use,.is-drag) g path{transform:none;stroke:var(--accent)}#cursor:is(.is-use,.is-drag,.is-held,.is-go) circle{fill:var(--accent)}#cursor.is-go g{rotate:45deg}#cursor.is-go g path{stroke:var(--accent)}#cursor g{transition:rotate .22s}
+#cursor:is(.is-drag,.is-held) .ways{opacity:1;stroke:var(--accent)}#cursor:is(.is-drag) g path{opacity:0}#cursor.is-held g path{stroke:var(--accent)}#cursor:is(.is-held) .ways{opacity:0}#cursor.is-no g path{stroke:#ff6b57}#cursor.is-no circle{fill:#ff6b57}
+#cursor.down g path:nth-child(1){transform:translate(7px,7px)}#cursor.down g path:nth-child(2){transform:translate(-7px,7px)}#cursor.down g path:nth-child(3){transform:translate(-7px,-7px)}#cursor.down g path:nth-child(4){transform:translate(7px,-7px)}
+#cursor span{position:absolute;left:22px;top:12px;white-space:nowrap;font-size:14.5px;font-weight:550;line-height:1.3;color:#fff;background:#0b0f17e8;border-radius:5px;padding:4px 9px;opacity:0;transition:opacity .14s}#cursor.says span{opacity:1}#cursor.flip span{left:auto;right:22px}#cursor.over span{top:auto;bottom:12px}#cursor.is-no span{color:#ffb4a8}
+#cursor:is(.down,.is-held) span{opacity:0}
+@media(prefers-reduced-motion:reduce){#cursor *{transition:none!important}}
