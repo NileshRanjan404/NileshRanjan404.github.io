@@ -39,14 +39,17 @@ function buildRover() {
 }
 
 export function mars(F) {
-  const group = new THREE.Group(), R = buildRover(), goal = beacon('#ffc21a', 1.3, 16), route = new Trail(group, 260, 0.16), B = F.blocks; group.add(R.g, goal); goal.visible = false;
+  const group = new THREE.Group(), R = buildRover(), goal = beacon('#ffc21a', 1.3, 16), route = new Trail(group, 260, 0.16), tracks = new THREE.InstancedMesh(new THREE.PlaneGeometry(0.3, 0.6).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#1d0d07', transparent: true, opacity: 0.5, depthWrite: false }), 1400), B = F.blocks; group.add(R.g, goal); goal.visible = false;
   const W = { id: 'terrarover', group, land: (x, z, b) => { const [h] = land(x, z, b); return [h, shade(UNKNOWN, 0.7 + b.q * 0.5), 0]; }, title: 'TerraROVER', view: { from: [-20, 25, 45], target: [0, 0, -5], wide: 1.75 }, heat: false, sky: { top: '#120a0c', low: '#5b2a17', fog: 0.007, key: '#ffd2a0', power: 2.9, from: [-34, 20, -4], hemi: 0.75, wall: 0.55, height: 9 } };
+  tracks.count = 0; tracks.layers.set(1); tracks.frustumCulled = false; group.add(tracks); let laid = 0, last = 0; const TM = new THREE.Matrix4();
   let S, seen, path, queue, wait = 0, lift = 0;
   const N = 48, X0 = -48, Z0 = -58, look = (i, j) => [X0 + (i + 0.5) * CELL, Z0 + (j + 0.5) * CELL];
   const colour = (i) => { const b = B.list[i], [h, c] = land(b.x, b.z, b); if (!W.heat) return c; const k = step(-6, 9, h); return blend(blend(rgb('#17325f'), rgb('#2f8f83'), step(0, 0.45, k)), rgb('#ffd43b'), step(0.4, 1, k)); };
   const top = (x, z) => { const i = B.find(x, z); return i < 0 ? 0 : B.h1[i]; };
-  W.reset = () => { S = { x: -6, z: 14, yaw: 0.9, v: 0, turn: 0, far: 0, stuck: 0, back: 0 }; seen = new Uint8Array(B.n); path = null; queue = []; route.clear(); goal.visible = false; W.goal = null; W.state = 'Waiting for a goal'; W.share = 0; lift = 0; if (F.world === W) for (let i = 0; i < B.n; i++) { const b = B.list[i], [, c, g = 0] = F.landAt(b.x, b.z, b); B.paint(i, ...c, g); } };
-  W.start = () => W.reset(); W.stop = () => { route.clear(); goal.visible = false; }; R.g.position.set(-6, height(-6, 14), 14); R.g.rotation.y = 0.9;
+  // wide, riding along behind, or straight down like the map in RViz
+  W.eye = (look) => { W.look = look; const s = F.stage; s.chase = null; if (look === 'wide') F.home(); else { const narrow = s.host.clientWidth < 700, at = () => new THREE.Vector3(S.x, top(S.x, S.z) + 2, S.z); s.touched = true; if (look === 'above') s.look(new THREE.Vector3(narrow ? 0 : 14, narrow ? 150 : 104, narrow ? 12 : -8), new THREE.Vector3(narrow ? 0 : 14, 0, narrow ? 11.5 : -8.5), 1.2); else { const t = at(); s.look(new THREE.Vector3(t.x - Math.cos(S.yaw - 0.5) * 19, t.y + 9, t.z + Math.sin(S.yaw - 0.5) * 19), t, 1.1); s.chase = at; } } W.changed?.(); };
+  W.reset = () => { laid = last = tracks.count = 0; S = { x: -6, z: 14, yaw: 0.9, v: 0, turn: 0, far: 0, stuck: 0, back: 0 }; seen = new Uint8Array(B.n); path = null; queue = []; route.clear(); goal.visible = false; W.goal = null; W.state = 'Waiting for a goal'; W.share = 0; lift = 0; if (F.world === W) for (let i = 0; i < B.n; i++) { const b = B.list[i], [, c, g = 0] = F.landAt(b.x, b.z, b); B.paint(i, ...c, g); } };
+  W.start = () => { W.look = 'wide'; W.reset(); }; W.stop = () => { F.stage.chase = null; route.clear(); goal.visible = false; }; R.g.position.set(-6, height(-6, 14), 14); R.g.rotation.y = 0.9;
   // ---- mapping: the depth camera reaches 14 units, 45 degrees to each side, and only while nothing higher is in between
   const map = () => {
     const eye = top(S.x, S.z) + 4.2;
@@ -57,11 +60,13 @@ export function mars(F) {
     }
   };
   // ---- planning: cheapest way over the cells, where steps cost more and steps over 0.95 are walls. Unknown ground counts as flat.
-  const grid = () => { const c = new Float32Array(N * N), h = new Float32Array(N * N), k = new Uint8Array(N * N); for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const n = B.find(...look(i, j)); k[j * N + i] = n >= 0 && seen[n] ? 1 : 0; h[j * N + i] = n < 0 ? 99 : B.h1[n]; }
+  const grid = (all) => { const c = new Float32Array(N * N), h = new Float32Array(N * N), k = new Uint8Array(N * N); for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const n = B.find(...look(i, j)); k[j * N + i] = n >= 0 && (all || seen[n]) ? 1 : 0; h[j * N + i] = n < 0 ? 99 : B.h1[n]; }
     for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { let s = 0; const n = j * N + i; if (!i || !j || i === N - 1 || j === N - 1) { c[n] = Infinity; continue; } if (k[n]) for (const d of [1, -1, N, -N]) if (k[n + d]) s = Math.max(s, Math.abs(h[n] - h[n + d])); c[n] = s > 0.95 ? Infinity : 1 + s * 4 + (k[n] ? 0 : 0.5); }
-    const fat = c.slice(); for (let j = 1; j < N - 1; j++) for (let i = 1; i < N - 1; i++) { const n = j * N + i; if (c[n] === Infinity) continue; let near = 0; for (let a = -1; a < 2; a++) for (let b = -1; b < 2; b++) if (c[n + a * N + b] === Infinity) near++; fat[n] += near * 2.6; } return fat; };
-  const plan = () => {
-    const c = grid(), id = (x, z) => [Math.floor((x - X0) / CELL), Math.floor((z - Z0) / CELL)], [si, sj] = id(S.x, S.z), [gi, gj] = id(W.goal.x, W.goal.z), s = sj * N + si, g = gj * N + gi; if (c[g] === Infinity || c[g] === undefined) return null;
+    const fat = c.slice(); for (let j = 1; j < N - 1; j++) for (let i = 1; i < N - 1; i++) { const n = j * N + i; if (c[n] === Infinity) continue; let near = 0; for (let a = -1; a < 2; a++) for (let b = -1; b < 2; b++) if (c[n + a * N + b] === Infinity) near++; fat[n] += near * 2.6; }
+    // the rover already stands here, so it may always creep off its own patch, however rough that is
+    const oi = Math.floor((S.x - X0) / CELL), oj = Math.floor((S.z - Z0) / CELL); for (let b = -2; b < 3; b++) for (let a = -2; a < 3; a++) { const i = oi + a, j = oj + b, n = j * N + i; if (i > 0 && j > 0 && i < N - 1 && j < N - 1 && fat[n] === Infinity) fat[n] = 14; } return fat; };
+  const plan = (all) => {
+    const c = grid(all), id = (x, z) => [Math.floor((x - X0) / CELL), Math.floor((z - Z0) / CELL)], [si, sj] = id(S.x, S.z), [gi, gj] = id(W.goal.x, W.goal.z), s = sj * N + si, g = gj * N + gi; if (c[g] === Infinity || c[g] === undefined) return null;
     const best = new Float32Array(N * N).fill(Infinity), from = new Int32Array(N * N).fill(-1), open = [[0, s]]; best[s] = 0; const far = (n) => Math.hypot((n % N) - gi, ((n / N) | 0) - gj);
     while (open.length) { let m = 0; for (let i = 1; i < open.length; i++) if (open[i][0] < open[m][0]) m = i; const [, n] = open.splice(m, 1)[0]; if (n === g) break; for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]]) { const q = n + dz * N + dx; if (q < 0 || q >= N * N || c[q] === Infinity || (dx && dz && (c[n + dx] === Infinity || c[n + dz * N] === Infinity))) continue; const w = best[n] + Math.hypot(dx, dz) * c[q]; if (w < best[q] - 1e-4) { best[q] = w; from[q] = n; open.push([w + far(q), q]); } } }
     if (best[g] === Infinity) return null; let p = [], n = g; while (n >= 0) { p.push(look(n % N, (n / N) | 0)); n = from[n]; } p.reverse(); p[0] = [S.x, S.z]; p[p.length - 1] = [W.goal.x, W.goal.z];
@@ -70,7 +75,7 @@ export function mars(F) {
   const replan = () => { path = plan(); W.state = path ? 'Driving' : 'No safe way there'; const pts = []; if (path) for (const [x, z] of path) pts.push({ x, y: top(x, z) + 0.45, z }); route.set(pts); W.changed?.(); };
   W.send = (x, z) => { x = Math.max(-42, Math.min(42, x)); z = Math.max(-50, Math.min(30, z)); W.goal = { x, z }; goal.position.set(x, top(x, z), z); goal.visible = true; S.stuck = 0; replan(); F.stage.dirty = true; };
   W.tap = (p, ray) => { const g = F.hitGround(ray.ray); if (g) W.send(g.x, g.z); };
-  W.surprise = () => { for (let i = 0; i < 60; i++) { const x = (Math.random() - 0.5) * 70, z = -44 + Math.random() * 66; if (Math.hypot(x - S.x, z - S.z) < 22) continue; W.goal = { x, z }; if (plan()) { W.send(x, z); return; } } };
+  W.surprise = () => { for (let i = 0; i < 60; i++) { const x = (Math.random() - 0.5) * 70, z = -44 + Math.random() * 66; if (Math.hypot(x - S.x, z - S.z) < 22) continue; W.goal = { x, z }; if (plan(true)) { W.send(x, z); return; } } };
   W.colours = () => { W.heat = !W.heat; for (let i = 0; i < B.n; i++) if (seen[i]) B.paint(i, ...colour(i)); F.stage.dirty = true; W.changed?.(); };
 
   const drive = (dt) => {
@@ -90,6 +95,7 @@ export function mars(F) {
     wait += dt; if (ready && wait > 0.2) { wait = 0; const before = queue.length; map(); if (path && queue.length > before) { const c = grid(); const bad = path.some(([x, z]) => c[Math.floor((z - Z0) / CELL) * N + Math.floor((x - X0) / CELL)] === Infinity); if (bad || S.again > 6) { S.again = 0; replan(); } else S.again = (S.again ?? 0) + 1; }
       if (path) { S.stuck = Math.hypot(S.x - (S.px ?? 99), S.z - (S.pz ?? 99)) < 0.12 ? S.stuck + 1 : 0; S.px = S.x; S.pz = S.z; if (S.stuck > 12) { S.stuck = 0; S.back = 1.2; } } W.share = seen.reduce((a, v) => a + v, 0); }
     for (const q of queue) { q[1] += dt * 2.2; const k = Math.min(1, q[1]), c = blend(shade(UNKNOWN, 0.9), colour(q[0]), step(0, 1, k)), f = Math.sin(k * Math.PI) * 0.7; B.paint(q[0], c[0] + f, c[1] + f * 0.62, c[2] + f * 0.12); } queue = queue.filter((q) => q[1] < 1);
+    if (S.far - last > 0.5) { last = S.far; const c = Math.cos(S.yaw), s = Math.sin(S.yaw); for (const z of [-2.45, 2.45]) { const x = S.x + s * z - c * 2.4, y = S.z + c * z + s * 2.4; TM.makeRotationY(S.yaw + Math.PI / 2).setPosition(x, top(x, y) + 0.05, y); tracks.setMatrixAt(laid++ % 1400, TM); } tracks.count = Math.min(1400, laid); tracks.instanceMatrix.needsUpdate = true; }
     // every wheel rests on its own block, and the body follows the wheels
     const c = Math.cos(S.yaw), s = Math.sin(S.yaw); let f = 0, b = 0, l = 0, r = 0; const base = R.wheels.map((w) => { const x = S.x + c * w.x + s * w.z, z = S.z - s * w.x + c * w.z; w.h = (w.h ?? B.height(x, z)) + (B.height(x, z) - (w.h ?? 0)) * (ready && !still ? 1 - Math.exp(-dt * 11) : 1); if (w.x > 1) f += w.h / 2; if (w.x < -1) b += w.h / 2; if (w.z < 0) l += w.h / 3; else r += w.h / 3; return w.h; });
     const mean = base.reduce((a, v) => a + v, 0) / 6, pitch = Math.atan2(f - b, 5.4), roll = Math.atan2(l - r, 4.8); R.g.position.set(S.x, mean, S.z); R.g.rotation.y = S.yaw; R.body.rotation.set(roll, 0, pitch); R.head.rotation.y = Math.sin(performance.now() / 1700) * 0.5;
@@ -98,7 +104,7 @@ export function mars(F) {
   };
   W.ui = () => ({
     kind: 'Browser simulation of a simulated rover', href: '#terrarover', code: 'https://github.com/NileshRanjan404/terrarover-ros2', hint: 'Click the ground, and the rover finds a way there.', text: 'Click anywhere on the ground. The rover plans a way there, maps the terrain as it drives, and plans again when it meets something it did not know about.',
-    rows: [{ buttons: [['Pick a goal for me', W.surprise, 'main'], [W.heat ? 'Real colours' : 'Colour by height', W.colours], ['Start over', () => W.reset()]] }, { say: () => W.state }],
+    rows: [{ buttons: [['Pick a goal for me', W.surprise, 'main'], [W.heat ? 'Real colours' : 'Colour by height', W.colours], ['Start over', () => W.reset()]] }, { switch: 'Camera', value: W.look ?? 'wide', options: [['wide', 'Wide'], ['follow', 'Follow'], ['above', 'From above']], on: (v) => W.eye(v) }, { say: () => W.state }],
     read: () => { const a = W.angles ?? [0, 0, 0, 0], v = W.speeds ?? [0, 0, 0, 0, 0, 0], one = (q) => `${Math.abs(q).toFixed(0)}`; return [['Left wheels', `${v.slice(0, 3).map(one).join(' ')} %`], ['Right wheels', `${v.slice(3).map(one).join(' ')} %`], ['Front steering', `${a[0].toFixed(0)}°, ${a[1].toFixed(0)}°`], ['Ground mapped', `${W.share} blocks`]]; },
     note: 'The wheel speeds and steering angles come from my rover’s own steering code. The planner here is a small stand-in for Nav2. No physical rover was built.',
   });

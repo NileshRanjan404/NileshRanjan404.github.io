@@ -54,7 +54,7 @@ export function arcade(F) {
   W.ui = () => ({
     kind: 'A small game built for this page', href: '#space-invaders', code: 'https://github.com/NileshRanjan404/deep-rl-space-invaders', hint: auto ? 'A script is playing. Take the cannon from it.' : G.over ? 'Game over.' : 'Left and right to move, space to fire.', text: auto ? 'The big screen shows my trained agent playing the real Atari game. The blocks are yours to play. Right now a short script is playing them, not my agent.' : G.over ? 'Game over. An agent starts out worse than this, playing at random, and learns only from the score.' : 'Left and right to move, space to fire. My agent had to work all of this out from the picture alone.',
     rows: [auto || G.over ? { buttons: [[G.over && !auto ? 'Play again' : 'Take over', () => { take(); W.changed(); }, 'main']] } : { pad: W.press, keys: ['left', 'fire', 'right'] }], read: () => [['Score here', String(G.score)], ['Lives', String(G.lives)], ['Wave', String(G.wave)], ['Player', auto ? 'script' : 'you']],
-    note: 'The towers are real averages per game: 684 over 100 games after training, 152 over 300 random games. *261 was measured during training. Scores here are not comparable.',
+    note: 'The agent is a deep Q-network. It sees the last four frames, trains on four copies of the game at once and learns from stored past moves, for 1,000,000 steps. I trained it once, so another run could score differently. The towers are real averages per game: 684 over 100 games after training, 152 over 300 random games. *261 was measured during training. Scores here are not comparable.',
   });
   return F.add(W);
 }

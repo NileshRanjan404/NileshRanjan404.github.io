@@ -10,6 +10,9 @@ import { laboratory, PLACES } from './scenes/laboratory.js';
 import { explain, scores } from './sim/explain.js';
 import { Universe, ORDER, NAMES, panel, build } from './universe.js';
 import { hud as driveHud } from './hud.js';
+import { Walk, ROBOT } from './scenes/walk.js';
+import { Inspect } from './scenes/inspect.js';
+import { sound } from './lib/sound.js';
 
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const part = (id) => $(`#parts [data-part="${id}"]`);
@@ -18,7 +21,7 @@ const near = (el, run) => { const io = new IntersectionObserver(([e]) => { if (e
 const tools = (host, stage, more = {}) => $$('[data-do]', host).forEach((b) => b.addEventListener('click', () => ({ in: () => stage.zoom(0.8), out: () => stage.zoom(1.25), home: () => stage.goHome(), ...more })[b.dataset.do]()));
 
 const tip = document.createElement('div'); tip.className = 'tip'; tip.hidden = true; document.body.append(tip);
-const hint = (id, e) => { tip.hidden = !id; if (id) { tip.textContent = name(id); tip.style.left = `${e.clientX}px`; tip.style.top = `${e.clientY}px`; } };
+const hint = (id, e) => { tip.hidden = !id || !e; if (id && e) { tip.textContent = name(id); tip.style.left = `${e.clientX}px`; tip.style.top = `${e.clientY}px`; } };
 
 const spotList = (ids, label) => ids.map((id) => ({ id, name: name(id), label }));
 
@@ -50,15 +53,16 @@ async function hero(cad) {
       ]);
     },
   });
-  const { stage } = ex;
+  const { stage } = ex; ex.asleep = true;
   stage.controls.maxPolarAngle = 1.55; stage.camera.far = 90;
+  // The robot stands right of the text (under it on narrow screens). Elsewhere the picture makes room for the panel.
+  const layout = (w, h) => {
+    const side = w > 760, tall = side && w / h < 1.25; if (lab?.awake || lab?.apart) return [w > 900 ? 186 : 0, w > 900 ? 0 : h * 0.15]; if (lab?.place) return [side ? w * 0.1 : 0, side ? 0 : h * 0.12]; if (lab?.walk?.active) return [0, 0];
+    return [side && !tall ? -w * 0.2 : 0, side ? (tall ? -h * 0.2 : -h * 0.05) : -h * 0.14];
+  };
   stage.onResize = (w, h) => {
-    // The robot stands right of the text, or under it on narrow screens.
-    const side = w > 760, tall = side && w / h < 1.25, c = stage.camera;
-    c.fov = side ? 31 : 40;
-    // At a station the text is away and the panel is on the right (below, on phones), so the picture moves over.
-    const m = lab?.shift ?? 0, mix = (a, b) => a + (b - a) * m;
-    c.setViewOffset(w, h, mix(side && !tall ? -w * 0.2 : 0, side ? Math.max(w * 0.1, lab?.apart && w > 900 ? 186 : 0) : 0), mix(side ? (tall ? -h * 0.2 : -h * 0.05) : -h * 0.14, side ? 0 : h * 0.12), w, h);
+    const side = w > 760, tall = side && w / h < 1.25, c = stage.camera; c.fov = side ? 31 + (lab?.wide ?? 0) : 40 + (lab?.wide ?? 0) * 0.8;
+    c.setViewOffset(w, h, ...(lab?.pan ?? layout(w, h)), w, h);
     if (side) stage.home.from.set(-1.9, 1.75, 8.1).multiplyScalar(tall ? 1.3 : Math.max(1, 1.5 / (w / h)));
     else stage.home.from.set(-2.6, 1.9, 7.6).multiplyScalar(1.05 * Math.max(1, 0.5 / (w / h)));
     if (!stage.touched && !stage.tween && lab && !lab.place && lab.intro === null) stage.camera.position.copy(stage.home.from);
@@ -66,22 +70,23 @@ async function hero(cad) {
   stage.resize();
 
   const texts = {
-    bench: ['Electronics bench', 'The software side', 'How the robots sense, plan and steer, drawn from their real code.', '#architecture', 'Architecture'],
-    arena: ['Test arena', 'Browser simulation', 'A dark room lit only by the robot’s LiDAR. Get in its way, lead it with a ball, or drive it yourself.', '#/arena', 'Ride there'],
+    'real-robot': ['The real robot', 'Photos and films', 'The robot I built, beside recordings of my simulations.', '#/real-robot', 'Go there'],
+    arena: ['Test arena', 'Browser simulation', 'A dark room lit only by the robot’s LiDAR. Get in its way, lead it with a ball, or drive it yourself.', '#/arena', 'Go there'],
     control: ['Control room', 'About me', 'Who I am, what I study, how to reach me, and a map of this place.', '#/control', 'Go up'],
   };
   const project = (id) => {
     const c = $(`#projects a[href="#${id}"]`).closest('.card');
-    return [$('h3', c).textContent, $('.kind', c).textContent, $('p:not(.kind):not(.tools):not(.go)', c)?.textContent ?? '', `#/${id}`, 'Enter this world', `#${id}`, 'Case study'];
+    return [$('h3', c).textContent, $('.kind', c).textContent, $('p:not(.kind):not(.tools):not(.go)', c)?.textContent ?? '', `#/${id}`, 'Go there', `#${id}`, 'Case study'];
   };
   const info = Object.fromEntries(Object.keys(PLACES).map((id) => [id, texts[id] ?? project(id)]));
   const anchors = Object.fromEntries(Object.entries(PLACES).map(([id, p]) => {
     const o = new THREE.Object3D(); o.position.copy(p.at); o.updateMatrixWorld(); return [id, o];
   }));
   const marks = new Spots($('#places'), stage, Object.keys(PLACES).map((id) => ({ id, name: info[id][0], label: true })), {
-    anchor: (id) => anchors[id], focusable: true, onPick: (id) => { if (ex.selected) ex.select(null); if (ORDER.includes(id)) location.hash = `#/${id}`; else lab.go(id); },
+    anchor: (id) => anchors[id], focusable: true, onPick: (id) => { const o = lab.things.items.find((q) => q.id === id); walk.by = 'touch'; walk.focus(o); approach(o); prompt.focus({ preventScroll: true }); },
   });
 
+  let walk = null; const prompt = $('#prompt');
   lab = await laboratory(ex, 'assets/lab/', HALL, {
     small,
     onIntro: (k) => {
@@ -89,11 +94,30 @@ async function hero(cad) {
     },
     onPlace: (id) => {
       top.classList.toggle('away', !!id); marks.mark(id, new Set());
-      if (!id) { box.hidden = !ex.selected; return; }
+      if (!id) { box.hidden = !ex.selected; return; } walk?.focus(null);
       const [title, sub, text, href, label, href2, label2] = info[id];
       card(title, sub, text, [[label, href, 'main'], ...(href2 ? [[label2, href2]] : []), ['Next stop', () => { const all = Object.keys(PLACES); lab.go(all[(all.indexOf(id) + 1) % all.length]); }], ['Back', () => lab.leave()]]);
     },
   });
+
+  const inspect = (lab.inspector = new Inspect(ex, host, name, (id) => ex.select(ex.selected === id ? null : id)));
+  lab.pan = layout(host.clientWidth, host.clientHeight); lab.panTo = layout; lab.wide = 0;
+  // ---- the objects: what you point at or stand in front of says what it does, and E or a click does it
+  const say = { key: $('kbd', prompt), verb: $('b', prompt), line: $('span', prompt) }, fingers = matchMedia('(pointer: coarse)').matches, v3 = new THREE.Vector3(); let shown = null;
+  const free = () => lab.free !== false && !lab.apart && !lab.awake && lab.intro === null && document.body.classList.contains('world') && !stage.paused;
+  const approach = (o) => {                                 // stand in front of it
+    const p = PLACES[o.id], first = !walk.active; walk.lend(); if (first) top.classList.add('away'); const c = stage.camera.position, look = p ? p.look : o.centre, d = c.clone().sub(look).setY(0); if (d.lengthSq() < 1) d.set(0, 0, 1);
+    const from = p ? p.from.clone() : look.clone().add(d.normalize().multiplyScalar(5.5)).setY(2.6); if (host.clientWidth < 700 && p) from.sub(look).multiplyScalar(1.25).add(look); stage.touched = true; stage.look(from, look, 1.2);
+  };
+  const note = (o) => { const [title, text, origin] = o.t.note; approach(o); card(title, origin, text, [['Got it', () => { box.hidden = true; top.classList.remove('noted'); }, 'main'], ...(o.id === 'console' ? [['How the robot decides', '#architecture']] : [])]); top.classList.add('noted'); };
+  const use = (o) => { if (!free()) return; walk.focus(null); sound.play('use'); if (o === ROBOT) location.hash = '#/robot'; else if (o.t.to) { lab.via = o.t.to; location.hash = `#/${o.t.to}`; } else note(o); };
+  walk = lab.walk = new Walk(ex, lab.things, {
+    free, use, approach, start: () => { top.classList.add('away'); box.hidden = true; top.classList.remove('noted'); if (lab.place) { lab.place = null; marks.mark(null, new Set()); lab.calm(); } },
+    prompt: (o) => { shown = o; prompt.hidden = !o; if (!o) return; say.key.textContent = fingers ? 'Tap' : 'E'; say.verb.textContent = o.t.verb; say.line.textContent = o.t.line; },
+  });
+  const quit = walk.stop.bind(walk); walk.stop = () => { quit(); walk.focus(null); top.classList.remove('away', 'noted'); };
+  prompt.addEventListener('click', () => { if (shown) use(shown); });
+  const hold = () => { if (!shown) return; if (!free() || stage.host.clientWidth === 0) { prompt.hidden = true; return; } prompt.hidden = false; const w = host.clientWidth, h = host.clientHeight; v3.copy(shown.top).project(stage.camera); const pw = prompt.offsetWidth, ph = prompt.offsetHeight, near = v3.z < 1; const x = near ? Math.max(14, Math.min(w - pw - 14, ((v3.x + 1) / 2) * w - pw / 2)) : (w - pw) / 2, up = ((1 - v3.y) / 2) * h - ph - 14, y = near && up > 130 && shown.id !== 'arena' ? Math.min(h - ph - (fingers ? 96 : 74), up) : h * (h > w ? 0.68 : 0.7); prompt.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px)`; };
 
   // The idle motion fades out when nobody has touched the page for a while, so the 3D stops using power.
   const parts = stage.update, start = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0);
@@ -101,55 +125,77 @@ async function hero(cad) {
   for (const e of ['pointermove', 'pointerdown', 'scroll', 'keydown']) addEventListener(e, () => { quiet = 0; stage.dirty = true; }, { passive: true });
   stage.update = (dt) => {
     const a = parts(dt), b = lab.update(dt); if (!still && Math.abs(wish - steer) > 0.02) { steer += (wish - steer) * (1 - Math.exp(-dt * 5)); ex.rover.pose(steer, 0); stage.dirty = true; }
+    walk.update(dt) && (stage.dirty = true); const wide = walk.active && walk.close ? 17 : host.clientWidth < 700 && lab.apart ? (ex.selected ? 0 : 26) : host.clientWidth < 700 && lab.awake ? 9 : 0; if (Math.abs(wide - lab.wide) > 0.05) { lab.wide += (wide - lab.wide) * (still ? 1 : 1 - Math.exp(-dt * 4)); stage.onResize(host.clientWidth, host.clientHeight); stage.camera.updateProjectionMatrix(); stage.dirty = true; } if (inspect.update(dt)) stage.dirty = true; if (lab.awake) check();
     if (!still) {
       quiet += dt; energy = Math.max(0, Math.min(1, energy + (quiet > 45 ? -dt : dt) / 2));
       stage.animate = energy > 0 || lab.intro !== null;
-      if (!stage.touched && !ex.selected && !stage.tween && !lab.place && !lab.apart && lab.intro === null) {
+      if (!stage.touched && !ex.selected && !stage.tween && !lab.place && !lab.apart && !lab.awake && !walk.active && lab.intro === null) {
         turn += dt * energy;
         stage.camera.position.copy(start.copy(stage.home.from).applyAxisAngle(up, Math.sin(turn * 0.16) * 0.2 + scrollY * 0.0005));
         stage.camera.position.y += scrollY * 0.0022;
       }
     }
-    for (const m of marks.items) m.b.classList.toggle('seen', lab.seen.has(m.id));
+    // The turning beam points out what there is to find: a marker flares up as it passes.
+    for (const m of marks.items) { m.b.classList.toggle('seen', lab.seen.has(m.id)); const p = PLACES[m.id].at, gone = (((lab.now.phase - Math.atan2(p.z, p.x)) % 6.2832) + 6.2832) % 6.2832; m.b.style.setProperty('--ping', still ? 0.5 : Math.exp(-gone * 1.4).toFixed(2)); }
     return a || b;
   };
   const after = stage.after;
   // Markers behind the text would be unreadable, so they wait until the view turns.
   const words = $('.intro');
   stage.after = () => {
-    after?.(); marks.place();
-    if (lab.place) return;
+    after?.(); marks.place(); hold(); inspect.place();
+    if (lab.place || walk.active) return;
     const w = host.clientWidth, edge = w > 760 ? words.offsetLeft + words.offsetWidth - 40 : 0, base = w > 760 ? 0 : words.offsetHeight + 10;
     for (const { b } of marks.items) { const [, x, y] = b.style.transform.match(/\(([-\d.]+)px, ?([-\d.]+)px/) ?? [0, 0, 0]; if (+x < edge || +y < base) b.style.visibility = 'hidden'; }
   };
 
   // The robot notices you: its front wheels turn towards the pointer.
   let steer = 0, wish = 0; host.addEventListener('pointermove', (e) => { const b = host.getBoundingClientRect(); wish = Math.max(-11, Math.min(11, -(((e.clientX - b.left) / b.width) * 2 - 1 - 0.3) * 13)); });
-  // Clicking the arena door opens it.
-  let press = null; stage.canvas.addEventListener('pointerdown', (e) => { press = [e.clientX, e.clientY]; }); const ray = new THREE.Raycaster(), door = new THREE.Plane(new THREE.Vector3(0, 0, 1), 35.2), atDoor = (e) => { if (lab.apart || lab.intro !== null || ex.pick(e)) return false; const q = stage.ray(e, ray).ray.intersectPlane(door, new THREE.Vector3()); return !!q && Math.abs(q.x) < 6.3 && q.y > 0 && q.y < 9.1; };
-  stage.canvas.addEventListener('pointerup', (e) => { if (press && Math.hypot(e.clientX - press[0], e.clientY - press[1]) < 7 && atDoor(e)) location.hash = '#/drive'; });
-  stage.canvas.addEventListener('pointermove', (e) => { if (e.pointerType === 'mouse' && !e.buttons && atDoor(e)) stage.canvas.style.cursor = 'pointer'; });
-
-  const fresh = () => { ex.select(null); lab.leave(); stage.touched = false; turn = 0; };
-  tools($('.hero-tools'), stage, { home: () => { if (lab.apart) { ex.select(null, false); lab.fit(); return; } fresh(); stage.goHome(); } });
-  $('#tour').addEventListener('click', () => { if (ex.selected) ex.select(null); lab.go(Object.keys(PLACES)[0]); });
+  const fresh = () => { box.hidden = true; ex.select(null, false); walk.stop(); lab.leave(); stage.touched = false; turn = 0; };
+  tools($('.hero-tools'), stage, { home: () => { fresh(); stage.goHome(); } });
+  $('#walk').addEventListener('click', () => { walk.step(); walk.go(new THREE.Vector3(-3.2, 0, -5.2)); stage.canvas.focus({ preventScroll: true }); });
+  $('#tour').addEventListener('click', () => { walk.stop(); lab.go(Object.keys(PLACES)[0]); });
   $('#skip-intro').addEventListener('click', () => lab.finish());
   $('#replay').addEventListener('click', () => { if (lab.apart) location.hash = '#/lab'; fresh(); lab.play(); });
   host.classList.add('live');
-  stage.canvas.addEventListener('keydown', (e) => { if (e.key === 'Escape') { if (lab.intro !== null) lab.finish(); else lab.leave(); } });
+  stage.canvas.addEventListener('keydown', (e) => { if (e.key === 'Escape') { if (lab.intro !== null) lab.finish(); else if (walk.active) { fresh(); stage.goHome(); } else lab.leave(); } });
   await warm(stage); stage.resize(); top.classList.add('has-lab');
   window.hero = ex; window.lab = lab;
-  // ---- the workshop view: what the panel offers while the robot is in pieces
-  const workshop = lab.workshop, slide = { id: 'robot', title: 'My robot, in pieces', ui: () => ({
-    kind: 'Real CAD, with stand-ins for the electronics', href: '#ball-following-robot', code: 'https://github.com/NileshRanjan404/obstacle-avoidance-target-following',
-    text: 'Every plate, wheel, clamp and red steering part is from my Fusion 360 files. Pick a part to see what it does and what it talks to.',
-    rows: [{ choices: ex.rover.ids.map(name), value: ex.selected && name(ex.selected), on: (n) => { const id = ex.rover.ids.find((q) => name(q) === n); ex.select(ex.selected === id ? null : id); } }, ...(ex.selected ? [{ facts: ex.selected }] : []), { range: 'Pull apart', min: 0, max: 100, value: Math.round(ex.wanted * 100), unit: ' %', on: (v) => ex.setApart(v / 100) }],
-    note: ex.selected ? '' : 'The electronics are simple shapes sized from photos. Drag to turn the robot, scroll to zoom.',
+  // ---- the robot, awake and in pieces: the panel, the names around it and the steps between
+  const workshop = lab.workshop, wake = lab.wake;
+  const link = { href: '#ball-following-robot', code: 'https://github.com/NileshRanjan404/obstacle-avoidance-target-following' };
+  const chosen = () => (ex.selected ? [{ facts: ex.selected }, { buttons: [['Show the whole robot', () => ex.select(null)]] }] : []);
+  // The start-up: each part lights up in turn, in the order the signals travel. The steering swings from stop to stop.
+  const STEPS = [['battery', 'Battery on.'], ['lidar', 'LiDAR spinning up.'], ['camera', 'Camera open.'], ['pi', 'Raspberry Pi: 18 curves to choose from, 20 times a second.'], ['arduino', 'Arduino listening.'], ['driver', 'Motor driver enabled.'], ['motor', 'Encoder at zero.'], ['steering', 'Steering: 11° left, 11° right.']];
+  let stepped = -1; const check = () => {
+    const i = Math.floor((lab.woke - 0.7) / 0.32); if (i !== stepped) { stepped = i; if (i >= 0 && i < STEPS.length) sound.play(STEPS[i][0] === 'steering' ? 'servo' : 'part'); if (i === STEPS.length) sound.play('yes'); }
+    const t = lab.woke - 0.7 - 7 * 0.32; if (!still && t > 0 && t < 1.9) { wish = 11 * Math.sin(Math.min(1, t / 1.8) * Math.PI * 2); } else if (t >= 1.9 && t < 2) wish = 0;
+  };
+  ex.pulse = (id) => { if (!lab.awake || still) return 0; const t = lab.woke - 0.7 - STEPS.findIndex((q) => q[0] === id) * 0.32; return STEPS.some((q) => q[0] === id) && t > 0 && t < 0.6 ? 1.6 * (1 - t / 0.6) : 0; };
+  const awake = { id: 'robot', title: 'My robot, awake', ui: () => ({
+    ...link, kind: 'Real CAD, with stand-ins for the electronics', hint: { parts: 'Pick any part to see what it is for.', signals: 'Follow the light: this is who talks to whom.', senses: 'Dots: what the LiDAR reaches. Blue wedge: what the camera sees.' }[inspect.view],
+    text: 'The plates, wheels and red steering parts are from my Fusion 360 files. The electronics are simple shapes sized from photos.', note: 'The start-up is staged for this page. The lines show which parts are connected, not where the cables run.',
+    rows: [{ switch: 'What to show', value: inspect.view, options: [['parts', 'Parts'], ['signals', 'Signals'], ['senses', 'Senses']], on: (v) => { inspect.look(v); ex.select(null, false); lab.senses(v === 'senses'); if (v === 'senses') stage.look(new THREE.Vector3(-7.6, 5.2, 8.6).multiplyScalar(host.clientWidth < 700 ? 1.3 : 1), new THREE.Vector3(-1, 0.4, 1.2), 1.4); else lab.closer(); awake.changed(); } },
+      ...(ex.selected ? chosen() : [{ say: () => { const i = Math.floor((lab.woke - 0.7) / 0.32); return i < 0 ? 'Waking up' : i < STEPS.length ? STEPS[i][1] : 'Ready.'; } }]),
+      { buttons: [['Take it apart', () => { location.hash = '#/robot/apart'; }, 'main'], ['Drive it', () => { location.hash = '#/drive'; }], ['Let it sleep', () => { location.hash = '#/lab'; }]] }],
+  }) };
+  const slide = { id: 'robot', title: 'My robot, in pieces', ui: () => ({
+    ...link, kind: 'Real CAD, with stand-ins for the electronics', hint: 'The dashed lines show the way each part comes off.',
+    text: 'Every plate, wheel, clamp and red steering part is from my Fusion 360 files. The electronics are simple shapes sized from photos.', note: 'Drag to turn the robot, scroll to zoom.',
+    rows: [...chosen(), ...(ex.selected ? [] : [{ say: () => { const k = ex.apart, o = ex.rover.order, n = Math.min(9, Math.floor((k - 0.02) / 0.075)); return k < 0.02 ? 'All ten parts in place.' : k > 0.99 ? 'Ten parts, taken off from the top down.' : `${n + 1} of 10: ${name(o[Math.max(0, n)])}`; } }]),
+      { range: 'Pull apart', min: 0, max: 100, value: Math.round(ex.wanted * 100), unit: ' %', live: () => Math.round(ex.apart * 100), on: (q) => ex.setApart(q / 100) },
+      { switch: 'Look from', value: lab.angle ?? 'corner', options: [['corner', 'Corner'], ['front', 'Front'], ['side', 'Side'], ['above', 'Above']], on: (q) => { ex.select(null, false); lab.see(q); slide.changed(); } },
+      { buttons: [[ex.wanted > 0.5 ? 'Put it together' : 'Take it apart', () => { const on = ex.wanted < 0.5; ex.select(null, false); ex.setApart(on ? 1 : 0, 4.6); lab.cut = 1.5; lab.want.dots = 0.9; slide.changed(); }, 'main'], ['Wake it up', () => { location.hash = '#/robot'; }]] }],
   }) };
   build.facts = ({ facts }) => { const d = $('.more dl', part(facts)).cloneNode(true), o = $('.more .origin', part(facts)).cloneNode(true), box_ = el('div', { className: 'facts' }); box_.append(o, d); return box_; };
-  const select = ex.onSelect; ex.onSelect = (id) => { if (!lab.apart) { select(id); return; } box.hidden = true; slide.changed?.(); };
-  lab.workshop = (on) => { const was = !!lab.apart; if (on) ex.select(null, false); workshop(on); if (on === was) return; top.classList.toggle('apart', on); box.hidden = true; top.classList.remove('busy'); if (on) setTimeout(() => { if (lab.apart) panel(slide); }, still ? 0 : 700); else panel(null); };
-  lab.stage = stage; lab.quiet = () => { lab.workshop(false); lab.leave(); if (lab.intro !== null) lab.finish(); };
+  const select = ex.onSelect; ex.onSelect = (id) => { if (!lab.apart && !lab.awake) { select(id); return; } box.hidden = true; if (id) sound.play('part'); (lab.apart ? slide : awake).changed?.(); };
+  const face = (mode) => { inspect.set(mode); top.classList.toggle('inspecting', !!mode); box.hidden = true; top.classList.remove('busy'); walk.stop(); const p = mode === 'apart' ? slide : awake; if (mode) setTimeout(() => { if (inspect.mode === mode) panel(p); }, still ? 0 : 500); else panel(null); };
+  lab.wake = (on, quiet) => { const was = !!lab.awake; if (on === was) return; if (on) ex.select(null, false); wake(on, quiet); stepped = -1; if (!quiet) face(on ? 'awake' : null); else inspect.set(null); };
+  lab.workshop = (on) => { const was = !!lab.apart; if (on === was) return; if (on) ex.select(null, false); workshop(on); ex.asleep = !on; face(on ? 'apart' : null); };
+  // Which of the two, by address: #/robot wakes it, #/robot/apart takes it to pieces.
+  ex.whole = () => { if (lab.apart) lab.fit(); else if (lab.awake) lab.closer(); else stage.goHome(); };
+  lab.inspect = (more) => { if (more === 'apart') lab.workshop(true); else lab.wake(true); };
+  lab.stage = stage; lab.quiet = () => { lab.workshop(false); lab.wake(false); walk.stop(); lab.leave(); if (lab.intro !== null) lab.finish(); };
   // The scan plays each time the page is opened at the lab, not when the visitor drives back to it.
   lab.open = () => { if (still || scrollY > 300 || !document.body.classList.contains('world')) lab.finish(); else lab.play(); };
   lab.finish();
@@ -253,6 +299,16 @@ function follow(cad) {
 
 // A scene that fails must not take the page down with it.
 const guard = (run, host) => async (cad) => { try { await run(cad); } catch (err) { console.error(err); const w = $('.wait', host); if (w) w.textContent = 'This 3D scene could not start in your browser.'; } };
+
+// The small line at the top: where you are, the short way to everywhere, and the sound switch.
+{
+  const where = $('#where'), index = $('#index'), open = (v) => { index.hidden = !v; where.setAttribute('aria-expanded', v); };
+  where?.addEventListener('click', () => { open(index.hidden); if (!index.hidden) $('[aria-current]', index)?.focus({ preventScroll: true }); }); index?.addEventListener('click', (e) => { if (e.target.closest('a')) open(false); });
+  addEventListener('keydown', (e) => { if (e.key === 'Escape' && !index.hidden) { open(false); where.focus(); e.stopPropagation(); } }, true); addEventListener('pointerdown', (e) => { if (!index.hidden && !e.target.closest('#index, #where')) open(false); });
+  const b = $('#sound'), paint = () => { b.textContent = sound.on ? 'Sound on' : 'Sound off'; b.setAttribute('aria-pressed', sound.on); }; b?.addEventListener('click', () => { sound.set(!sound.on); paint(); if (sound.on) sound.play('yes'); });
+  // Browsers allow sound only after a click, so a visitor who had it on gets it back with their first one.
+  let kept = ''; try { kept = localStorage.getItem('sound'); } catch { /* private window */ } if (kept) addEventListener('pointerdown', (e) => { if (!sound.on && !e.target.closest('#sound')) { sound.set(true); paint(); } }, { once: true });
+}
 
 // Everything is built only when somebody goes there.
 const once = (make) => { let p = null, v = null; return (peek) => { if (peek) return v; p ??= make().then((r) => (v = r)); return p; }; };

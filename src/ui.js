@@ -58,7 +58,7 @@ export function startUi() {
   pick(tabs[0]);
 
   // Menu highlight
-  const menu = $$('.bar div:not(.rail) a'), seen = new Map();
+  const menu = $$('.bar div:not(.here):not(.ends) a'), seen = new Map();
   const io = new IntersectionObserver((entries) => {
     for (const e of entries) seen.set(e.target.id, e.isIntersecting);
     const now = menu.filter((a) => seen.get(a.hash.slice(1))).at(-1);

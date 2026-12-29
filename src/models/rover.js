@@ -28,9 +28,11 @@ const LOOK = {
 
 // Where each part moves in the exploded view.
 const APART = {
-  lidar: [0, 1.75, 0], pi: [0.1, 0.92, 0], arduino: [-0.35, 1.15, -0.1], chassis: [0, 0, 0], camera: [1.0, 0.75, 0], steering: [0.95, 0.12, 0],
-  battery: [0, -0.02, 1.35], motor: [-0.45, 0.1, 0], driver: [-1.15, 0.25, 0], wheels: [0, 0, 0],
+  lidar: [0, 2.05, 0], pi: [0, 0.82, 0], arduino: [0, 1.55, 0], chassis: [0, 0, 0], camera: [1.15, 0, 0], steering: [0.95, 0, 0],
+  battery: [0, 0, 1.75], motor: [0, -0.8, 0], driver: [-1.25, 0, 0], wheels: [0, 0, 0],
 };
+// The order in which it comes apart: from the top down, and the drive last.
+const ORDER = ['lidar', 'camera', 'pi', 'arduino', 'wheels', 'steering', 'driver', 'battery', 'motor', 'chassis'];
 
 export function buildRover(parts) {
   const root = new THREE.Group(), groups = {}, spinners = [], pivots = [];
@@ -118,7 +120,7 @@ export function buildRover(parts) {
     const hub = new THREE.Group(); hub.position.z = front ? side * 0.71 : 0; if (side < 0) hub.rotation.y = Math.PI;
     real('wheels', 'wheel_tyre', 'rubber', spin); real('wheels', 'wheel_rim', 'rim', spin);
     hub.add(spin); outer.add(hub); groups.wheels.add(outer);
-    outer.userData.home = outer.position.clone(); outer.userData.apart = new THREE.Vector3(front ? 0.95 : -0.45, 0, side * 0.85);
+    outer.userData.home = outer.position.clone(); outer.userData.apart = new THREE.Vector3(0, 0, side * (front ? 1.15 : 0.95));
     spinners.push([spin, side]); if (front) pivots.push(outer);
     wheels.push(outer);
   }
@@ -135,6 +137,7 @@ export function buildRover(parts) {
   const lifted = []; groups.chassis.children.forEach((m) => { if (m.userData.lift) lifted.push([m, m.position.y]); });
   const rover = {
     root, groups, anchors, ids: Object.keys(APART),
+    hubs: wheels.map((w, i) => spot(w, 0, 0, i < 2 ? 0 : (i === 2 ? 0.71 : -0.71))),
     // steer in degrees, positive = left
     pose(steer, rolled) {
       const a = (steer * Math.PI) / 180;
@@ -143,12 +146,18 @@ export function buildRover(parts) {
       links.forEach((m, i) => { m.position.z = linkHome[i] + (i === 2 ? shift : -shift * 0.5); });
       for (const [w, side] of spinners) w.rotation.z = (-side * rolled) / 0.337;
     },
-    // One part leaves after another: LiDAR first, wheels last.
+    order: ORDER,
+    // One part leaves after another, each straight along its own axis.
     explode(k) {
-      const order = ['lidar', 'pi', 'arduino', 'camera', 'steering', 'driver', 'battery', 'motor', 'wheels', 'chassis'], at = (id) => { const t = Math.min(1, Math.max(0, k * 1.9 - order.indexOf(id) * 0.1)); return t * t * (3 - 2 * t); };
+      const at = (rover.at = (id) => { const t = Math.min(1, Math.max(0, (k - ORDER.indexOf(id) * 0.075) / 0.325)); return t * t * (3 - 2 * t); });
       for (const [id, g] of Object.entries(groups)) g.position.copy(g.userData.apart).multiplyScalar(at(id));
       for (const w of wheels) w.position.copy(w.userData.home).addScaledVector(w.userData.apart, at('wheels'));
-      for (const [m, y] of lifted) m.position.y = y + m.userData.lift * k;
+      for (const [m, y] of lifted) m.position.y = y + m.userData.lift * Math.max(at('lidar') * 0.25, at('chassis'), k * k);
+    },
+    // The straight line each part travels: where it starts, and how far along it is.
+    axes() {
+      const list = []; for (const [id, g] of Object.entries(groups)) if (g.userData.apart.lengthSq()) { const c = root.worldToLocal(new THREE.Box3().setFromObject(g).getCenter(new THREE.Vector3())); if (id === 'lidar') c.x = 0.845; list.push({ at: c, now: (v) => v.copy(g.userData.apart).multiplyScalar(rover.at(id)) }); }
+      for (const w of wheels) list.push({ at: w.userData.home.clone(), now: (v) => v.copy(w.userData.apart).multiplyScalar(rover.at('wheels')) }); return list;
     },
     // Fades and highlights. ghost 0..1 hides a part partly, glow 0..1 tints it yellow.
     paint(id, ghost, glow) {

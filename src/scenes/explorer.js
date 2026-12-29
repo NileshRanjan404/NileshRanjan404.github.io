@@ -19,11 +19,12 @@ export class Explorer {
 
     let down = null;
     stage.canvas.addEventListener('pointermove', (e) => {
-      if (e.pointerType === 'mouse' && !e.buttons) this.hover(this.pick(e), e);
+      if (e.pointerType === 'mouse' && !e.buttons && !this.asleep) this.hover(this.pick(e), e);
     });
     stage.canvas.addEventListener('pointerleave', () => this.hover(null));
     stage.canvas.addEventListener('pointerdown', (e) => { down = [e.clientX, e.clientY]; });
     stage.canvas.addEventListener('pointerup', (e) => {
+      if (this.onTap?.(e)) { down = null; return; }
       if (down && Math.hypot(e.clientX - down[0], e.clientY - down[1]) < 7) this.select(this.pick(e));
       down = null;
     });
@@ -55,7 +56,7 @@ export class Explorer {
     this.selected = id; this.stage.dirty = true;
     this.spots?.mark(id, this.hidden); this.onSelect?.(id);
     if (!focus) return;
-    if (id) this.focus(id); else this.stage.goHome();
+    if (id) this.focus(id); else (this.whole ?? (() => this.stage.goHome()))();
   }
   focus(id) {
     const s = this.stage, now = this.apart;            // aim at where the part will be, not where it is mid-move
@@ -72,7 +73,8 @@ export class Explorer {
     this.stage.dirty = true; this.spots?.mark(this.selected, this.hidden);
     return !this.hidden.has(id);
   }
-  setApart(k) { this.wanted = k; this.stage.dirty = true; }
+  // secs: how long the whole way takes. Without it the parts follow at once, as for a slider.
+  setApart(k, secs = 0) { this.wanted = k; this.pace = secs; this.stage.dirty = true; }
   reset() {
     this.wanted = 0;
     for (const id of [...this.hidden]) this.toggle(id);
@@ -81,9 +83,9 @@ export class Explorer {
   update(dt) {
     let busy = false;
     const k = still ? 1 : 1 - Math.exp(-dt * 7);
-    if (Math.abs(this.wanted - this.apart) > 0.001) { this.apart += (this.wanted - this.apart) * k; this.rover.explode(this.apart); busy = true; }
+    if (Math.abs(this.wanted - this.apart) > 0.001) { this.apart = this.pace && !still ? this.apart + Math.sign(this.wanted - this.apart) * Math.min(Math.abs(this.wanted - this.apart), dt / this.pace) : this.apart + (this.wanted - this.apart) * k; this.rover.explode(this.apart); busy = true; }
     for (const id of this.rover.ids) {
-      const p = this.paint[id], ghost = this.selected && this.selected !== id ? 1 : 0, glow = id === this.selected ? 0.2 : id === this.hovered ? 0.8 : 0;
+      const p = this.paint[id], ghost = this.selected && this.selected !== id ? 1 : 0, glow = Math.max(id === this.selected ? 0.2 : id === this.hovered ? 0.8 : 0, this.lit ? 0.35 : 0, this.pulse?.(id) ?? 0);
       if (Math.abs(p[0] - ghost) + Math.abs(p[1] - glow) < 0.01) continue;
       p[0] += (ghost - p[0]) * k; p[1] += (glow - p[1]) * k;
       if (Math.abs(p[0] - ghost) + Math.abs(p[1] - glow) < 0.02) { p[0] = ghost; p[1] = glow; }

@@ -19,7 +19,7 @@ const pad = (press, keys) => {
 export const build = {
   buttons: ({ buttons }) => el('div', { className: 'btns' }, ...buttons.map(([label, on, cls = '', off]) => { const b = el('button', { type: 'button', textContent: label, className: cls, disabled: !!off }); b.addEventListener('click', on); return b; })),
   links: ({ links }) => el('div', { className: 'btns stack' }, ...links.map(([label, href, cls = '']) => el('a', { className: `button ${cls}`, textContent: label, href }))),
-  switch: (r) => { const g = el('div', { className: 'switch three' }, ...r.options.map(([v, label]) => { const b = el('button', { type: 'button', textContent: label }); b.setAttribute('aria-pressed', v === r.value); b.addEventListener('click', () => r.on(v)); return b; })); g.setAttribute('role', 'group'); g.setAttribute('aria-label', r.switch); return g; },
+  switch: (r) => { const g = el('div', { className: `switch ${['', '', 'two', 'three', 'four'][r.options.length]}` }, ...r.options.map(([v, label]) => { const b = el('button', { type: 'button', textContent: label }); b.setAttribute('aria-pressed', v === r.value); b.addEventListener('click', () => r.on(v)); return b; })); g.setAttribute('role', 'group'); g.setAttribute('aria-label', r.switch); return g; },
   choices: (r) => { const g = el('div', { className: 'choices' }, ...r.choices.map((v) => { const b = el('button', { type: 'button', textContent: v }); b.setAttribute('aria-pressed', v === r.value); b.addEventListener('click', () => r.on(v)); return b; })); g.setAttribute('role', 'group'); g.setAttribute('aria-label', r.label ?? 'Object to find'); return g; },
   range: (r) => { const show = r.show ?? ((v) => `${v}${r.unit}`), out = el('output', { textContent: show(r.value) }), i = el('input', { type: 'range', min: r.min, max: r.max, value: r.value }); i.addEventListener('input', () => { out.textContent = show(+i.value); r.on(+i.value); }); if (r.live) ticks.push(() => { if (document.activeElement !== i || !i.matches(':active')) { i.value = r.live(); out.textContent = show(+i.value); } }); return el('label', { className: 'dial' }, el('span', { textContent: r.range }), out, i); },
   figure: (r) => el('figure', { className: 'cam' }, r.figure, el('figcaption', { textContent: r.caption })),
@@ -30,10 +30,11 @@ export const build = {
     return el('div', {}, g, el('p', { className: 'cap', textContent: 'The 18 curves it is choosing from, left to right. Taller is better, red would hit something.' }), p);
   },
   say: (r) => { const p = el('p', { className: 'say' }); p.setAttribute('aria-live', 'polite'); let was; ticks.push(() => { const t = r.say(); if (t !== was) p.textContent = was = t; }); return p; },
+  pipe: (r) => { const o = el('ol', { className: 'pipe' }); ticks.push(() => { const v = r.pipe(); while (o.children.length < v.length) o.append(el('li')); v.forEach(([t, on], i) => { const l = o.children[i]; if (l.textContent !== t) l.textContent = t; l.classList.toggle('on', on); }); }); return o; },
   code: (r) => { const c = el('code', { className: 'block' }); ticks.push(() => { const t = r.code(); if (c.textContent !== t) c.textContent = t; }); return c; },
   list: (r) => el('div', {}, el('h3', { textContent: r.title }), el('ul', {}, ...r.list.map((t) => el('li', { textContent: t })))),
 };
-const kind = (row) => ['facts', 'switch', 'choices', 'range', 'figure', 'pad', 'bars', 'buttons', 'links', 'list', 'code', 'say'].find((k) => k in row);
+const kind = (row) => ['facts', 'switch', 'choices', 'range', 'figure', 'pad', 'bars', 'buttons', 'links', 'list', 'code', 'pipe', 'say'].find((k) => k in row);
 export function panel(place) {
   const box = $('#world-panel'), was = document.activeElement, label = box.contains(was) ? was.textContent : null, top = current === place ? box.scrollTop : 0; current = place; ticks = [];
   if (!place) { box.hidden = true; return; }
@@ -42,7 +43,7 @@ export function panel(place) {
   const more = el('details', { className: 'more-about', open: about }, el('summary', { textContent: ui.read ? 'Readings and how it works' : 'How it works' }), ...(ui.read ? [read] : []), ...[ui.text, ui.note].filter(Boolean).map((t) => el('p', { className: 'fine', textContent: t }))); more.addEventListener('toggle', () => { about = more.open; });
   const fold = el('button', { type: 'button', className: 'fold', innerHTML: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>' }), folded = () => { box.classList.toggle('folded', shut); fold.setAttribute('aria-expanded', !shut); fold.setAttribute('aria-label', shut ? 'Show the controls' : 'Hide the controls'); }; fold.addEventListener('click', () => { shut = !shut; folded(); });
   box.replaceChildren(fold, el('p', { className: 'where', textContent: ui.kind }), el('h2', { textContent: place.title }), el('p', { className: 'hint', textContent: touch ? (ui.hint ?? ui.text).replace(/\bclick\b/g, 'tap').replace(/\bClick\b/g, 'Tap') : ui.hint ?? ui.text }), ...ui.rows.filter(Boolean).map((r) => build[kind(r)](r)), ...(ui.hint && (ui.text || ui.note) ? [more] : ui.note ? [el('p', { className: 'fine', textContent: ui.note })] : []),
-    el('p', { className: 'go' }, ...(ui.href ? [el('a', { href: ui.href, textContent: 'Case study' })] : []), ...(ui.code ? [el('a', { href: ui.code, textContent: 'Code on GitHub' })] : []), el('a', { href: '#/drive', textContent: 'Drive on', className: 'on' }), el('a', { href: '#/lab', textContent: 'Back to the lab' }), el('a', { href: `#/${next}`, textContent: 'Next place', className: 'next' }))); folded();
+    el('p', { className: 'go' }, ...(ui.href ? [el('a', { href: ui.href, textContent: 'Case study' })] : []), ...(ui.code ? [el('a', { href: ui.code, textContent: 'Code on GitHub' })] : []), ...(place.id === 'robot' ? [] : [el('a', { href: '#/drive', textContent: 'Drive on', className: 'on' })]), el('a', { href: '#/lab', textContent: 'Back to the lab' }), ...(place.id === 'robot' ? [] : [el('a', { href: `#/${next}`, textContent: 'Next place', className: 'next' })]))); folded();
   if (ui.read) ticks.push(() => { const rows = ui.read(); if (read.children.length !== rows.length) read.replaceChildren(...rows.map(() => el('div', {}, el('dt'), el('dd')))); rows.forEach(([k, v], i) => { const [a, b] = read.children[i].children; if (a.textContent !== k) a.textContent = k; if (b.textContent !== v) b.textContent = v; }); });
   box.hidden = false; box.scrollTop = top; ticks.forEach((t) => t()); if (label) [...box.querySelectorAll('button, a, summary')].find((b) => b.textContent === label)?.focus({ preventScroll: true });
 }
@@ -55,27 +56,29 @@ export class Universe {
   // A link to a section of the text page switches to the text page first.
   leaveWorld(e) { const a = e.target.closest?.('a[href^="#"]'); if (!a || !this.isWorld() || a.hash.startsWith('#/') || a.hash.length < 2) return; const t = document.getElementById(a.hash.slice(1)); if (t?.closest('main')) this.text(); }
   text() { document.body.classList.remove('world', 'roaming'); panel(null); this.show('lab', true); this.getLab(true)?.quiet?.(); }
-  mark(id) { document.querySelectorAll('.rail a').forEach((a) => { if (a.hash === `#/${id}`) { a.setAttribute('aria-current', 'page'); const s = a.parentElement; if (s.scrollWidth > s.clientWidth) s.scrollTo({ left: a.offsetLeft - s.clientWidth / 2 + a.offsetWidth / 2, behavior: still ? 'auto' : 'smooth' }); } else a.removeAttribute('aria-current'); }); }
+  mark(id) { document.querySelectorAll('#index .places-list a').forEach((a) => { if (a.hash === `#/${id}`) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); }); $('#where b').textContent = this.title(id); $('#to-lab').hidden = id === 'lab'; }
+  title(id) { return { lab: 'The lab', robot: 'My robot', drive: 'Outside' }[id] ?? NAMES[id] ?? id; }
   show(which, instant) { const lab = which === 'lab', f = this.getField(true); document.body.classList.toggle('in-field', !lab); if (f) f.stage.paused = lab; const l = this.getLab(true); if (l) l.stage.paused = !lab; void instant; }
   wait(on, text = 'Building this place') { document.body.classList.toggle('building', on); if (on) $('#hero-load').lastChild.textContent = text; }
   async route() {
     const id = this.place(); if (id === null) return; if (id === 'text') { this.text(); this.at = null; scrollTo(0, 0); return; }
     if (!document.body.classList.contains('world')) { document.body.classList.add('world'); scrollTo(0, 0); }
-    if (this.busy) { this.queued = true; return; } if (id === this.at) { this.enter?.(this.more); return; }
+    if (this.busy) { this.queued = true; return; } if (id === this.at) { if (LAB.includes(id)) { const lab = this.getLab(true); if (id === 'robot') lab?.inspect(this.more); } else this.enter?.(this.more); return; }
     this.busy = true; const from = this.at; this.at = id; this.mark(id);
     try { if (LAB.includes(id)) await this.toLab(id, from); else await this.toWorld(id, from); } catch (err) { console.error(err); this.wait(false); document.body.classList.remove('world'); }
-    this.busy = false; document.title = id === 'lab' ? 'Nilesh Ranjan Bharti | Robotics projects' : `${$(`.rail a[href="#/${id}"]`)?.textContent ?? id} | Nilesh Ranjan Bharti`; if (this.queued) { this.queued = false; if (this.place() !== this.at) this.route(); }
+    this.busy = false; document.title = id === 'lab' ? 'Nilesh Ranjan Bharti | Robotics projects' : `${this.title(id)} | Nilesh Ranjan Bharti`; if (this.queued) { this.queued = false; if (this.place() !== this.at) this.route(); }
   }
   async toLab(id, from) {
     const f = this.getField(true), inField = document.body.classList.contains('in-field'); panel(null);
-    if (inField && f && !still) { if (f.world !== f.roam) f.leave(); this.roaming(true); await new Promise((ok) => { this.home = ok; f.roam.travel('lab'); }); this.home = null; if (this.place() !== id && !LAB.includes(this.place())) { this.at = null; this.queued = true; return; }
+    const back = this.dived && from === this.dived && id === 'lab' ? this.dived : null; this.dived = null;
+    if (inField && f && !still) { if (!back) { if (f.world !== f.roam) f.leave(); this.roaming(true); await new Promise((ok) => { this.home = ok; f.roam.travel('lab'); }); this.home = null; if (this.place() !== id && !LAB.includes(this.place())) { this.at = null; this.queued = true; return; } }
       const u = f.film.last.uniforms.flood; await new Promise((ok) => { const t0 = performance.now(); const go = () => { const k = Math.min(1, (performance.now() - t0) / 260); u.value = k * k; f.stage.dirty = true; if (k < 1) setTimeout(go, 12); else ok(); }; go(); }); u.value = 0; }
-    if (!this.getLab(true)) this.wait(true, 'Powering up the lab'); const lab = await this.getLab(); this.wait(false); if (inField) { f?.world?.stop?.(); this.roaming(false); this.show('lab'); lab.arrive(); } lab.workshop(id === 'robot'); if (id === 'lab' && from === null) lab.open();
+    if (!this.getLab(true)) this.wait(true, 'Powering up the lab'); const lab = await this.getLab(); this.wait(false); if (inField) { f?.world?.stop?.(); this.roaming(false); this.show('lab'); lab.arrive(back); } if (id === 'robot') lab.inspect(this.more); else { lab.workshop(false); lab.wake(false); } if (id === 'lab' && from === null) lab.open();
   }
   async toWorld(id, from) {
     const inField = document.body.classList.contains('in-field'), lab = this.getLab(true); panel(null);
     if (inField) { const f = await this.getField(); if (f.world !== f.roam) f.leave(); this.roaming(true); if (id !== 'drive') f.roam.travel(id); return; }
-    document.body.classList.add('leaving'); const out = lab && from !== null, gone = out ? new Promise((ok) => lab.exit('arena', ok)) : null; if (!gone) this.wait(true); const [f] = await Promise.all([this.getField(), gone]).finally(() => document.body.classList.remove('leaving')); this.wait(false); this.show('field');
+    document.body.classList.add('leaving'); const via = lab?.via === id && id !== 'arena' ? id : null, out = lab && from !== null && !via, gone = out || via ? new Promise((ok) => lab.exit(via ?? 'arena', ok)) : null; if (lab) lab.via = null; this.dived = via; if (!gone) this.wait(true); const [f] = await Promise.all([this.getField(), gone]).finally(() => document.body.classList.remove('leaving')); this.wait(false); this.show('field');
     if (!still) f.film.last.uniforms.flood.value = 1; if (out || id === 'drive') { f.roam.begin(0, -80); this.roaming(true); if (id !== 'drive') f.roam.travel(id); } else { f.settle(...f.map[id]); this.arrive(id, null); } lab?.arrive();
   }
   // The robot has reached a place.

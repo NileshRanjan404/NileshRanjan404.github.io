@@ -1,6 +1,6 @@
 # nileshranjan404.github.io
 
-My robotics page, built as one 3D world. It opens in a laboratory with my ball-following robot in the middle. You can take the robot apart, or drive it out of the door. Outside is one piece of land with a place for each project, a dark test arena lit only by the robot's LiDAR, and screens with photos and recordings of the real robot. The land is made of steel blocks that rise as the robot comes near, and its simulated LiDAR draws the map. The same content is also a normal page, under "Text version".
+My robotics page, built as one 3D world. It opens in a laboratory with my ball-following robot in the middle. You walk around the lab and use the things in it: wake the robot, take it apart, or go through an exhibit into its project. You can also drive the robot out of the door. Outside is one piece of land with a place for each project, a dark test arena lit only by the robot's LiDAR, and screens with photos and recordings of the real robot. The land is made of steel blocks that rise as the robot comes near, and its simulated LiDAR draws the map. The same content is also a normal page, under "Text version".
 
 Live at https://nileshranjan404.github.io/
 
@@ -13,6 +13,9 @@ Live at https://nileshranjan404.github.io/
 - `tools/build_robot_model.py`: makes `assets/models/robot.glb` from the robot's CAD files. The plates, clamps, wheels, servo and steering come from the CAD. The electronics are simple stand-ins drawn in `src/models/rover.js`.
 - `src/scenes/hall.js`, `laboratory.js`, `screens.js`: the laboratory, its opening, the scan and the stations. The lab is imagined; the robot in it is built from its CAD files.
 - `tools/build_lab.py`, `tools/pack_lab.py`: model the laboratory in Blender, bake its lighting into `assets/lab/`, and shrink the result. Six lighting circuits share two pictures, so each one can be dimmed on its own.
+- `src/scenes/walk.js`, `things.js`, `inspect.js`: walking in the lab, the things you can use there, and the labels, signals and guide lines on the robot.
+- `src/world/think.js`: one planner decision shown step by step, from the simulated scan to the chosen curve.
+- `src/lib/sound.js`: every sound is made in the browser, and all of it is off until you turn it on.
 - `play/`: an old address that now leads to the driving part.
 - `src/universe.js`: the addresses (`#/arena`, `#/terrarover` and so on), the panel with each place's controls, and the way between places.
 - `src/world/`: the floor of blocks (`blocks.js`), where everything stands and the streets between (`land.js`), driving, rides and the LiDAR map (`roam.js`), the light and the camera (`field.js`), and one file per place. `arm.js` uses my inverse kinematics formula, `mars.js` my rover's wheel speed and steering formulas. All of them are browser simulations and say so on the page.

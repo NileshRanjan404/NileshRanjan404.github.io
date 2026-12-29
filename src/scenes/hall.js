@@ -15,8 +15,15 @@ const COMMON = /* glsl */`
   #define PI 3.14159265
   uniform float level[6]; uniform vec3 tint[6]; uniform vec3 eye, beamColor;
   uniform samplerCube env, range; uniform sampler2D grain;
-  uniform float envLevel, dots, line, phase, swept, sector, aim, fogAmount;
+  uniform float envLevel, dots, line, phase, swept, sector, aim, fogAmount, pickOn, clock; uniform mat4 pickBox;
   float sq(float v) { return v * v; }
+  // The object somebody is looking at: thin level slices, as a scanner would take them, and one bright slice that climbs.
+  vec3 picked(vec3 P, vec3 N, vec3 c) {
+    if (pickOn < .004) return c; vec3 q = (pickBox * vec4(P, 1.)).xyz; if (any(greaterThan(abs(q), vec3(.5)))) return c;
+    float f = fwidth(P.y) + 1e-4, y = abs(fract(P.y / .16) - .5) * .16, slices = (1. - smoothstep(.006, .006 + f * 1.3, y)) * (1. - abs(N.y)) * clamp(.09 / f, 0., 1.) * .55;
+    float top = fract(clock * .34) * 1.5 - .75, sweep = exp(-sq((q.y - top) * 26.)), wake = exp(-max(top - q.y, 0.) * 7.) * step(q.y, top);
+    return c * (1. + .35 * pickOn) + beamColor * pickOn * (slices * (.1 + .9 * wake) + sweep * .5);
+  }
   vec3 baked(sampler2D a, sampler2D b, vec2 uv, float gain[6]) {
     vec3 p = texture2D(a, uv).rgb, q = texture2D(b, uv).rgb; p *= p; q *= q;
     return tint[0] * p.r * gain[0] * level[0] + tint[1] * p.g * gain[1] * level[1] + tint[2] * p.b * gain[2] * level[2]
@@ -69,7 +76,7 @@ const SURFACE = /* glsl */`
     vec3 F = f0 + (max(vec3(1. - rough), f0) - f0) * pow(1. - nv, 5.);
     float open = clamp(dot(light, vec3(.5)) * 2.2, .06, 1.);
     vec3 c = base * light * (metal ? .55 : 1.) + room(P, reflect(-v, n), rough) * F * open * 1.5;
-    c += scan(P, n);
+    c += scan(P, n); c = picked(P, n, c);
     if (open > .001) { float d = P.z + 36.; vec3 L = vec3(clamp(P.x, -6.2 * open, 6.2 * open), clamp(P.y, 0., 9.), -36.) - P; float q = dot(L, L); c += beamColor * open * base * max(dot(n, normalize(L + 1e-4)), 0.) * 26. / (6. + q) * step(.0, d); }
     gl_FragColor = vec4(haze(c, distance(cameraPosition, P)), 1.);
     #include <tonemapping_fragment>
@@ -176,7 +183,7 @@ export class Hall {
     const u = (this.u = {
       level: { value: [0, 0, 0, 0, 0, 0] }, tint: { value: TINTS.map((c) => new THREE.Color(c)) }, eye: { value: EYE.clone() }, beamColor: { value: YELLOW },
       env: { value: null }, range: { value: null }, grain: { value: grainTexture() }, envLevel: { value: 0 }, dots: { value: 0 }, line: { value: 0 }, phase: { value: 0 }, swept: { value: 0 },
-      sector: { value: 0 }, aim: { value: 0 }, fogAmount: { value: 0 }, ring: { value: 0 }, power: { value: 0 }, mirror: { value: null }, mirrorOn: { value: 0 }, mirrorMatrix: { value: new THREE.Matrix4() }, body: { value: new THREE.Vector3() }, map: { value: null }, open: { value: 0 },
+      sector: { value: 0 }, aim: { value: 0 }, fogAmount: { value: 0 }, ring: { value: 0 }, power: { value: 0 }, mirror: { value: null }, mirrorOn: { value: 0 }, mirrorMatrix: { value: new THREE.Matrix4() }, body: { value: new THREE.Vector3() }, map: { value: null }, open: { value: 0 }, pickOn: { value: 0 }, clock: { value: 0 }, pickBox: { value: new THREE.Matrix4() },
     });
     const make = (fragmentShader, more = {}, set = {}) => new THREE.ShaderMaterial({ uniforms: { ...u, ...more }, vertexShader: VERT, fragmentShader, ...set });
     const gains = (name) => ({ value: CIRCUITS.map((_, i) => light[name + i] * GAIN[i]) });
@@ -186,7 +193,7 @@ export class Hall {
     };
     this.group = new THREE.Group(); this.mesh = {};
     for (const [name, m] of Object.entries(mesh)) { if (!looks[name]) continue; const o = new THREE.Mesh(m.geometry, looks[name]); m.matrixWorld.decompose(o.position, o.quaternion, o.scale); o.frustumCulled = false; this.group.add(o); this.mesh[name] = o; }
-    this.door(); stage.scene.add(this.group);
+    this.door(); this.clear(); stage.scene.add(this.group);
     this.measure(); this.portrait();
     this.air();
     this.mirrorCamera = stage.camera.clone(); this.target = null;
@@ -203,6 +210,13 @@ export class Hall {
     const u = this.u, way = new THREE.Mesh(new THREE.PlaneGeometry(12.7, 9.2).translate(0, 4.6, 0), new THREE.ShaderMaterial({ uniforms: { open: u.open, beamColor: u.beamColor, grain: u.grain, phase: u.phase }, vertexShader: 'varying vec3 P; void main(){ vec4 w = modelMatrix * vec4(position, 1.); P = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }',
       fragmentShader: 'varying vec3 P; uniform float open; uniform vec3 beamColor; uniform sampler2D grain; void main(){ float s = texture2D(grain, vec2(P.x * .03, P.y * .4)).b * .6 + texture2D(grain, vec2(P.x * .09, P.y * .9)).g * .4; float h = P.y / 9.; gl_FragColor = vec4(mix(vec3(1., .5, .05), beamColor, h) * open * (.7 + 1.5 * s + 2. * exp(-(1. - h) * 9.)), 1.); }' }));
     way.position.z = -35.95; way.frustumCulled = false; this.group.add(way); this.way = way;
+  }
+
+  // Takes the still arm off its pedestal: a moving one stands there. The guard rail around it stays.
+  clear() {
+    const m = this.mesh.lab, g = m.geometry, p = g.attributes.position, ix = g.index, keep = [], v = new THREE.Vector3(), inv = new THREE.Matrix4().makeTranslation(8.7, 0, -14.2).multiply(new THREE.Matrix4().makeRotationY((-12 * Math.PI) / 180)).invert();
+    const inside = (i) => { v.fromBufferAttribute(p, i).applyMatrix4(m.matrix).applyMatrix4(inv); return v.y > 1.53 && v.y < 8.6 && Math.hypot(v.x, v.z) < 4 && !(Math.abs(v.x) > 2.5 && Math.abs(v.z) < 2.75 && v.y < 3.02 && Math.abs(Math.abs(v.x) - 2.6) < 0.08); };
+    for (let i = 0; i < ix.count; i += 3) { const t = [0, 1, 2].map((k) => ix.getX(i + k)); if (!t.every(inside)) keep.push(...t); } g.setIndex(keep);
   }
 
   // Distance from the LiDAR to every surface around it, so that the beam cannot pass through things.

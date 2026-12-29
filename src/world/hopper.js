@@ -51,7 +51,7 @@ export function hopper(F) {
   W.ui = () => ({
     kind: 'A toy version that really learns', href: '#eureka-lite', code: 'https://github.com/NileshRanjan404/Eureka-lite-WiDS', hint: 'You write the reward. Twelve robots learn from it.', text: 'You write the reward and twelve one-legged robots learn from it. The four with the most points shape the next round. Reward only staying up, and see what they work out.',
     rows: [{ code: () => `reward = ${f(W.w[0])} * forward_speed\n       + ${f(W.w[1])} * still_up\n       - ${f(W.w[2])} * effort` }, ...['Moving forward', 'Staying up', 'Effort'].map((n, i) => ({ range: n, min: 0, max: 30, value: W.w[i] * 10, unit: '', show: (v) => f(v / 10), on: (v) => W.weigh(i, v / 10) })),
-      { buttons: [['Skip 5 rounds', W.skip, 'main'], ['Only staying up', () => W.preset([0, 1, 0])], ['Forward and up', () => W.preset([1.5, 1, 0])], ['Start over', W.restart]] }],
+      { buttons: [['Skip 5 rounds', W.skip, 'main'], ['Reward only staying up', () => W.preset([0, 1, 0])], ['Forward and up', () => W.preset([1.5, 1, 0])], ['Start over', W.restart]] }],
     read: () => { const up = G.pack.filter((h) => !h.down).length; return [['Round', String(G.gen + 1)], ['Still up', `${up} of ${N}`], ['Best last round', G.last ? `${G.last.x.toFixed(1)} m` : '–']]; },
     note: 'These hoppers have four settings each and improve by trial and selection. In the course, students train neural networks in MuJoCo with PPO, and an LLM writes the reward.',
   });
