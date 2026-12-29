@@ -23,7 +23,7 @@ export const PLACES = {
 };
 const HEAD = (240 * Math.PI) / 180;                         // the robot looks towards the text
 
-export async function laboratory(explorer, base, version, { small, onPlace, onIntro, onScanned }) {
+export async function laboratory(explorer, base, version, { small, onPlace, onIntro }) {
   const { stage, rover } = explorer, data = await loadHall(base, version);
   const hall = new Hall(data, stage, { small }), film = new Film(small ? 2 : 4);
   const lab = { hall, film, place: null, seen: new Set(), intro: null, shift: 0 };
@@ -64,8 +64,8 @@ export async function laboratory(explorer, base, version, { small, onPlace, onIn
   stage.route = (p, k) => { const r = Math.hypot(p.x, p.z), clear = 4.2; if (r < clear && r > 0.01) { p.x *= clear / r; p.z *= clear / r; } p.y += Math.sin(k * Math.PI) * 0.7; };
   stage.controls.addEventListener('change', () => { const p = stage.camera.position; p.x = Math.max(-13, Math.min(13, p.x)); p.z = Math.max(-33, Math.min(13.4, p.z)); p.y = Math.max(0.25, Math.min(10.5, p.y)); });
 
-  // ---- the opening: a dot of light, a scan in the dark, then the lights come on one circuit at a time
-  const LENGTH = 6.2;
+  // ---- the opening: a dot of light, one full scan in the dark that finds every station, then the lights come on
+  const LENGTH = 7;
   const path = (t) => {                                     // from the far left corner round to the front of the robot
     const k = slow(t / (LENGTH - 0.4)), a = stage.home.from, r1 = Math.hypot(a.x, a.z), a1 = Math.atan2(a.z, a.x), a0 = a1 + 1.45;
     const r = THREE.MathUtils.lerp(11.2, r1, k), an = THREE.MathUtils.lerp(a0, a1, k);
@@ -74,35 +74,27 @@ export async function laboratory(explorer, base, version, { small, onPlace, onIn
   };
   lab.play = () => {
     if (still) { lab.finish(); return; }
-    lab.leave(); lab.intro = 0; lab.scanTime = null; stage.tween = null; stage.controls.enabled = false; Object.assign(now, { level: [0, 0, 0, 0, 0, 0], dots: 0, line: 0, ring: 0, power: 0, led: 0, phase: -2.4, swept: 0 }); onIntro(0);
+    lab.leave(); lab.seen.clear(); lab.intro = 0; stage.tween = null; stage.controls.enabled = false; Object.assign(now, { level: [0, 0, 0, 0, 0, 0], dots: 0, line: 0, ring: 0, power: 0, led: 0, phase: -2.4, swept: 0 }); onIntro(0);
   };
   const direct = (dt) => {
     const t = (lab.intro += dt), L = now.level;
     now.led = t < 0.7 ? (t % 0.35 < 0.18 && t > 0.1 ? 1.4 : 0.1) : 1.2;
-    const turn = slow((t - 0.6) / 3.1); now.phase = -2.4 + turn * TURN * 1.15; now.swept = turn * TURN * 1.15; now.dots = ease((t - 0.6) / 0.35) * (1 - ease((t - 4.0) / 1.5)); now.line = now.dots * 0.7;
-    L[2] = relay(t - 2.9); L[1] = relay(t - 3.35); L[4] = L[5] = relay(t - 3.6); L[3] = relay(t - 3.15); L[0] = relay(t - 4.05);
-    now.ring = relay(t - 3.9); now.power = relay(t - 3.7); path(t); onIntro(ease((t - 4.0) / 1.0));
+    const turn = ease((t - 0.6) / 3.4); now.phase = -2.4 + turn * TURN * 1.15; now.swept = turn * TURN * 1.15; now.dots = ease((t - 0.6) / 0.35) * (1 - ease((t - 4.5) / 1.4)); now.line = now.dots * 0.7;
+    for (const [id, p] of Object.entries(PLACES)) if ((((Math.atan2(p.at.z, p.at.x) + 2.4) % TURN) + TURN) % TURN < now.swept) lab.seen.add(id);
+    L[2] = relay(t - 3.7); L[3] = relay(t - 3.95); L[1] = relay(t - 4.15); L[4] = L[5] = relay(t - 4.4); L[0] = relay(t - 4.8);
+    now.ring = relay(t - 4.6); now.power = relay(t - 4.4); path(t); onIntro(ease((t - 4.7) / 1.0));
     if (t >= LENGTH) lab.finish();
   };
   lab.finish = () => {
-    lab.intro = null; stage.controls.enabled = true; now.swept = TURN; now.level.fill(1); Object.assign(now, { ring: 1, power: 1, led: 1, dots: 0 }); now.phase %= TURN;
+    lab.intro = null; Object.keys(PLACES).forEach((id) => lab.seen.add(id)); stage.controls.enabled = true; now.swept = TURN; now.level.fill(1); Object.assign(now, { ring: 1, power: 1, led: 1, dots: 0 }); now.phase %= TURN;
     if (!stage.touched) { stage.camera.position.copy(stage.home.from); stage.controls.target.copy(stage.home.target); } stage.controls.update(); onIntro(1); stage.dirty = true; apply();
   };
 
-  // ---- the scan: lights down, one full turn, every station that the beam meets lights up
-  const SCAN = 4.6;
-  lab.scan = () => { if (lab.intro !== null) lab.finish(); lab.leave(); lab.seen.clear(); lab.scanTime = still ? SCAN : 0; lab.from = now.phase; now.swept = 0; stage.dirty = true; onPlace(null); };
-  const sweep = (dt) => {
-    const t = (lab.scanTime += dt), k = ease((t - 0.35) / 3.2); now.phase = lab.from + k * TURN; now.swept = k * TURN;
-    want.dots = t < 3.7 ? 1 : 0; want.line = 0.8; want.level = t < 3.75 ? [0.05, 0.035, 0.03, 0.06, 0.05, 0.05] : [1, 1, 1, 1, 1, 1]; want.ring = t < 3.7 ? 0.35 : 1; want.power = t < 3.7 ? 0.35 : 1;
-    for (const [id, p] of Object.entries(PLACES)) { const gone = (((now.phase - Math.atan2(p.at.z, p.at.x)) % TURN) + TURN) % TURN; if (gone < now.swept) lab.seen.add(id); }
-    if (t >= SCAN) { lab.scanTime = null; Object.keys(PLACES).forEach((id) => lab.seen.add(id)); now.swept = TURN; rest(); onScanned(); }
-  };
   const rest = () => { Object.assign(want, { level: [1, 1, 1, 1, 1, 1], dots: 0, line: 0.4, ring: 1, power: 1, sector: 0 }); };
 
   // ---- the beam turns to a station and the camera follows it
   lab.go = (id) => {
-    if (lab.intro !== null) lab.finish(); lab.scanTime = null; const p = PLACES[id]; lab.place = id; Object.keys(PLACES).forEach((k) => lab.seen.add(k)); now.swept = TURN;
+    if (lab.intro !== null) lab.finish(); const p = PLACES[id]; lab.place = id; now.swept = TURN;
     const level = [0.7, 0.65, 0.65, 0.7, 0.6, 0.6]; level[p.circuit] = 1.35; if (id === 'arena') level[3] = 1; if (p.at.z < -20) level[2] = Math.max(level[2], 1.1); else if (p.at.z < -8) level[1] = 1;
     Object.assign(want, { level, dots: 0.7, line: 0.8, ring: 0.7, sector: 0.3, aim: Math.atan2(p.at.z, p.at.x) }); now.aim = want.aim; now.hold = 0; stage.controls.maxDistance = 34;
     const wide = stage.camera.aspect < 0.8 ? 1.25 : 1; stage.look(p.from.clone().sub(p.look).multiplyScalar(wide).add(p.look), p.look, 2.1); onPlace(id); stage.dirty = true;
@@ -111,7 +103,7 @@ export async function laboratory(explorer, base, version, { small, onPlace, onIn
 
   // ---- the workshop: the robot rises off its turntable and comes apart while the beam passes through it
   lab.workshop = (on) => {
-    if (lab.intro !== null) lab.finish(); if (on === !!lab.apart) return; if (lab.place) lab.leave(); lab.apart = on; lab.scanTime = null; lab.cut = on ? 1.5 : 0; stage.dirty = true; explorer.setApart(on ? 1 : 0);
+    if (lab.intro !== null) lab.finish(); if (on === !!lab.apart) return; if (lab.place) lab.leave(); lab.apart = on; lab.cut = on ? 1.5 : 0; stage.dirty = true; explorer.setApart(on ? 1 : 0);
     if (on) { Object.assign(want, { level: [1.15, 0.24, 0.16, 0.3, 0.22, 0.22], dots: 0.9, line: 0.8, ring: 1.2, power: 0.5, sector: 0 }); stage.touched = true; lab.fit(); } else { rest(); explorer.select(null, false); stage.touched = false; stage.goHome(); }
   };
   lab.fit = () => { const { clientWidth: w, clientHeight: h } = stage.host, a = (w > 900 ? w - 372 : w) / h, k = w < 700 ? 2.15 : Math.max(1, 1.3 / a); stage.look(V(4.6, 4.4, 8.6).multiplyScalar(k), V(0, 1.85, 0), 1.7); };
@@ -136,8 +128,7 @@ export async function laboratory(explorer, base, version, { small, onPlace, onIn
     const side = lab.place || lab.apart ? 1 : 0; if (Math.abs(side - lab.shift) > 0.001) { lab.shift += (side - lab.shift) * (still ? 1 : 1 - Math.exp(-dt * 3)); stage.onResize(stage.host.clientWidth, stage.host.clientHeight); stage.camera.updateProjectionMatrix(); stage.dirty = true; }
     if (!lab.place && !stage.tween && !out) stage.controls.maxDistance = lab.apart ? 19 : 11.5;
     if (lab.intro !== null) { direct(dt); apply(); return true; }
-    if (lab.scanTime !== null && lab.scanTime !== undefined) sweep(dt);
-    else if (lab.place) {
+    if (lab.place) {
       const gap = (((want.aim + 0.35 * Math.sin((now.hold += dt) * 1.3) - now.phase + Math.PI) % TURN) + TURN) % TURN - Math.PI; now.phase += gap * (1 - Math.exp(-dt * 4)); if (now.hold > 1.9) { want.dots = 0; want.line = 0.35; }
     } else now.phase += dt * now.spin;
     let moving = 0; const k = still ? 1 : 1 - Math.exp(-dt * 6);

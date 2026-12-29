@@ -15,7 +15,7 @@
 <meta property="og:image:height" content="627">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="assets/robot.png">
-<link rel="stylesheet" href="assets/site.css?v=9">
+<link rel="stylesheet" href="assets/site.css?v=10">
 <link rel="preload" href="assets/models/robot.glb" as="fetch" crossorigin>
 <script type="application/ld+json">{"@context": "https://schema.org", "@type": "Person", "name": "Nilesh Ranjan Bharti", "url": "https://nileshranjan404.github.io/", "description": "Metallurgical Engineering student at IIT Bombay who builds robots", "affiliation": {"@type": "CollegeOrUniversity", "name": "Indian Institute of Technology Bombay"}, "knowsAbout": ["ROS 2", "Motion planning", "Robot perception", "State estimation", "Reinforcement learning"], "email": "mailto:25b2498@iitb.ac.in", "sameAs": ["https://github.com/NileshRanjan404", "https://www.linkedin.com/in/nilesh-ranjan-bharti-792163369/"]}</script>
 </head>
@@ -40,14 +40,13 @@
     <div class="links">
       <a class="button main only3d" href="#/drive">Drive my robot</a>
       <a class="button only3d" href="#/robot">Take it apart</a>
-      <button type="button" class="only3d" id="scan">Scan the lab</button>
       <a class="button in-text" href="#projects">View projects</a>
     </div>
     <p class="also"><a href="https://github.com/NileshRanjan404">GitHub</a><a href="https://www.linkedin.com/in/nilesh-ranjan-bharti-792163369/">LinkedIn</a><a href="mailto:25b2498@iitb.ac.in">Email</a><a href="#projects">All projects</a></p>
   </div>
   <div id="robot" role="img" aria-label="My ball-following robot standing in the laboratory."></div>
-  <button type="button" class="only3d" id="skip-intro">Skip intro</button>
-  <div class="only3d hero-tools"><p>The robot is built from its CAD files. The lab is imagined.</p><div class="tools-3d"><button type="button" id="tour" class="main" hidden>Take the tour</button><button type="button" data-do="in" aria-label="Zoom in">+</button><button type="button" data-do="out" aria-label="Zoom out">−</button><button type="button" data-do="home">Reset view</button><button type="button" id="replay">Replay intro</button></div></div>
+  <button type="button" class="only3d" id="skip-intro">Skip the scan</button>
+  <div class="only3d hero-tools"><p>The robot is built from its CAD files. The lab is imagined.</p><div class="tools-3d"><button type="button" id="tour" class="main">Take the tour</button><button type="button" data-do="in" aria-label="Zoom in">+</button><button type="button" data-do="out" aria-label="Zoom out">−</button><button type="button" data-do="home">Reset view</button><button type="button" id="replay">Scan again</button></div></div>
   <p id="hero-load" class="only3d load" role="status"><i></i>Powering up the lab</p>
   <aside id="hero-part" class="panel" aria-live="polite" hidden></aside>
   <div id="world3d" class="stage3d only3d"></div>
@@ -412,6 +411,6 @@ alive = 1.0 if (height &gt; 0.7 and abs(angle) &lt; 0.2) else 0.0</code></p></li
   </div>
 </dialog>
 <noscript><style>.only3d{display:none!important}</style></noscript>
-<script src="assets/main.js?v=18" defer></script>
+<script src="assets/main.js?v=19" defer></script>
 </body>
 </html>

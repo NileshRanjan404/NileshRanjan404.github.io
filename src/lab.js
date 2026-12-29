@@ -86,7 +86,6 @@ async function hero(cad) {
     small,
     onIntro: (k) => {
       title3d.style.setProperty('--lit', `${k * 112 - 6}%`); top.classList.toggle('opening', k < 1);
-      if (k >= 1) sessionStorage.setItem('lab', '1');
     },
     onPlace: (id) => {
       top.classList.toggle('away', !!id); marks.mark(id, new Set());
@@ -94,7 +93,6 @@ async function hero(cad) {
       const [title, sub, text, href, label, href2, label2] = info[id];
       card(title, sub, text, [[label, href, 'main'], ...(href2 ? [[label2, href2]] : []), ['Next stop', () => { const all = Object.keys(PLACES); lab.go(all[(all.indexOf(id) + 1) % all.length]); }], ['Back', () => lab.leave()]]);
     },
-    onScanned: () => { $('#tour').hidden = false; $('.hero-tools p').textContent = 'The dots show every surface the beam can reach. The real robot’s LiDAR reads only the bright flat line.'; },
   });
 
   // The idle motion fades out when nobody has touched the page for a while, so the 3D stops using power.
@@ -112,7 +110,6 @@ async function hero(cad) {
         stage.camera.position.y += scrollY * 0.0022;
       }
     }
-    top.classList.toggle('scanning', lab.scanTime != null);
     for (const m of marks.items) m.b.classList.toggle('seen', lab.seen.has(m.id));
     return a || b;
   };
@@ -121,7 +118,7 @@ async function hero(cad) {
   const words = $('.intro');
   stage.after = () => {
     after?.(); marks.place();
-    if (lab.place || top.classList.contains('opening')) return;
+    if (lab.place) return;
     const w = host.clientWidth, edge = w > 760 ? words.offsetLeft + words.offsetWidth - 40 : 0, base = w > 760 ? 0 : words.offsetHeight + 10;
     for (const { b } of marks.items) { const [, x, y] = b.style.transform.match(/\(([-\d.]+)px, ?([-\d.]+)px/) ?? [0, 0, 0]; if (+x < edge || +y < base) b.style.visibility = 'hidden'; }
   };
@@ -135,7 +132,6 @@ async function hero(cad) {
 
   const fresh = () => { ex.select(null); lab.leave(); stage.touched = false; turn = 0; };
   tools($('.hero-tools'), stage, { home: () => { if (lab.apart) { ex.select(null, false); lab.fit(); return; } fresh(); stage.goHome(); } });
-  $('#scan').addEventListener('click', () => { if (ex.selected) ex.select(null); box.hidden = true; $('#tour').hidden = true; lab.scan(); scrollTo({ top: 0, behavior: still ? 'auto' : 'smooth' }); });
   $('#tour').addEventListener('click', () => { if (ex.selected) ex.select(null); lab.go(Object.keys(PLACES)[0]); });
   $('#skip-intro').addEventListener('click', () => lab.finish());
   $('#replay').addEventListener('click', () => { if (lab.apart) location.hash = '#/lab'; fresh(); lab.play(); });
@@ -154,8 +150,8 @@ async function hero(cad) {
   const select = ex.onSelect; ex.onSelect = (id) => { if (!lab.apart) { select(id); return; } box.hidden = true; slide.changed?.(); };
   lab.workshop = (on) => { const was = !!lab.apart; if (on) ex.select(null, false); workshop(on); if (on === was) return; top.classList.toggle('apart', on); box.hidden = true; top.classList.remove('busy'); if (on) setTimeout(() => { if (lab.apart) panel(slide); }, still ? 0 : 700); else panel(null); };
   lab.stage = stage; lab.quiet = () => { lab.workshop(false); lab.leave(); if (lab.intro !== null) lab.finish(); };
-  // The opening plays once per visit, and only when the visitor arrives at the lab.
-  lab.open = () => { if (still || scrollY > 300 || sessionStorage.getItem('lab') || !document.body.classList.contains('world')) lab.finish(); else lab.play(); };
+  // The scan plays each time the page is opened at the lab, not when the visitor drives back to it.
+  lab.open = () => { if (still || scrollY > 300 || !document.body.classList.contains('world')) lab.finish(); else lab.play(); };
   lab.finish();
   return lab;
 }

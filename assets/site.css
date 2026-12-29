@@ -53,8 +53,8 @@ dl{margin:0}dd{margin:0}
 .load i{width:9px;height:9px;border-radius:50%;background:var(--accent);box-shadow:0 0 14px 3px #ffd43b88;animation:load .7s steps(2,jump-none) infinite alternate}
 @keyframes load{from{opacity:.15}to{opacity:1}}
 #skip-intro{font-size:15px;position:absolute;z-index:4;right:max(20px,calc((100vw - 1240px)/2));bottom:26px;background:#0b0f17cc}
-#tour[hidden]{display:none}.hero-tools .tools-3d #tour{background:var(--accent);color:var(--bg);border-color:var(--accent)}
-.hero:not(.opening) #skip-intro,.opening .hero-tools,.opening .spots,body:not(.ready) #skip-intro{display:none}
+.hero-tools .tools-3d #tour{background:var(--accent);color:var(--bg);border-color:var(--accent)}
+.hero:not(.opening) #skip-intro,.opening .hero-tools,.opening #hero-spots,body:not(.ready) #skip-intro{display:none}
 body:not(.ready) .hero-tools,body:not(.ready) .spots,.ready .load,html:not(.js) .load{display:none}
 .spots{position:absolute;inset:0;z-index:1;pointer-events:none;overflow:hidden}
 .spot{position:absolute;left:-22px;top:-22px;width:44px;height:44px;min-height:0;padding:0;border:0;background:none;pointer-events:auto;transition:opacity .2s}
@@ -63,7 +63,7 @@ body:not(.ready) .hero-tools,body:not(.ready) .spots,.ready .load,html:not(.js) 
 .spot span{position:absolute;left:34px;top:50%;translate:0 -50%;white-space:nowrap;font-size:14px;font-weight:600;color:var(--text);background:#0b0f17d9;border-radius:6px;padding:4px 9px}
 /* stations: shown once the beam has met them */
 .places .spot{opacity:0;visibility:hidden;transition:opacity .4s,visibility .4s}.places .seen{opacity:1;visibility:visible}.places .spot::before{width:9px;height:9px;border-width:2px;border-radius:2px;rotate:45deg}
-.places .spot span{left:32px;background:#0b0f17b8;font-size:14px}.places .spot:hover span,.places .spot:focus-visible span{background:var(--accent);color:var(--bg)}.scanning #hero-spots,.busy .places,.away .spots .spot{opacity:0;visibility:hidden}
+.places .spot span{left:32px;background:#0b0f17b8;font-size:14px}.places .spot:hover span,.places .spot:focus-visible span{background:var(--accent);color:var(--bg)}.busy .places,.away .spots .spot{opacity:0;visibility:hidden}
 .tip{position:fixed;z-index:25;pointer-events:none;background:var(--text);color:var(--bg);font-weight:600;font-size:14px;border-radius:7px;padding:4px 10px;translate:14px 16px}
 
 /* sections */
@@ -292,7 +292,7 @@ dialog video,dialog img{display:block;width:100%;height:auto;max-height:52vh;obj
   .empty p{margin:0}.empty .path{display:none}
   .body .path{flex-direction:column;gap:22px}.path li:not(:last-child)::after{left:14px!important;top:calc(100% + 6px)!important;rotate:90deg}
   .hero-tools{position:relative;right:auto;bottom:auto;padding:0 20px 14px;gap:8px;flex-direction:column;align-items:stretch}.hero-tools p{font-size:13.5px}.hero-tools .tools-3d{order:0;display:flex;gap:8px}.hero-tools .tools-3d button{flex:1;padding:0 8px;font-size:14.5px;background:#151c28cc;white-space:nowrap}.hero-tools .tools-3d [data-do=in],.hero-tools .tools-3d [data-do=out]{flex:0 0 46px}
-  #tour:not([hidden])~[data-do=in],#tour:not([hidden])~[data-do=out]{display:none}
+  #tour~[data-do=in],#tour~[data-do=out]{display:none}
   .panel{top:auto;bottom:14px;right:20px;left:20px;width:auto}.away .hero-tools,.busy .hero-tools{visibility:hidden}
   .cards>div{grid-column:1/-1}main>section{padding-top:76px}
   .photos{grid-template-columns:1fr 1fr}.chain{grid-template-columns:1fr;gap:18px}
@@ -309,7 +309,7 @@ dialog video,dialog img{display:block;width:100%;height:auto;max-height:52vh;obj
   #world-panel .pad:not(.line){grid-template-columns:repeat(4,1fr);grid-template-areas:"l u d r"}
   #chart{width:132px;right:12px;bottom:14px;padding:7px}#found{font-size:13px;margin-top:5px}#tell{max-width:calc(100vw - 28px);width:max-content;font-size:14.5px;padding:8px 12px;top:10px;bottom:auto}#skip-ride{bottom:auto;top:78px}
   #world-panel{left:0;right:0;bottom:0;top:auto;width:auto;max-height:36%;border-radius:16px 16px 0 0;border-width:1px 0 0;gap:10px;padding:14px 18px 18px}#world-panel h2{font-size:20px}#world-panel p{font-size:15px}
-  .intro .fields{font-size:14px;margin-bottom:8px}.intro .who{font-size:15.5px;margin-bottom:12px}.intro .links .main{grid-column:1/-1}.field-spots .spot span{font-size:13px}
+  .intro .fields{font-size:14px;margin-bottom:8px}.intro .who{font-size:15.5px;margin-bottom:12px}.field-spots .spot span{font-size:13px}
   .hero.apart .hero-tools{position:absolute;left:0;top:8px;padding:0 14px}.hero.apart #hero-spots .spot span{display:none}
 }
 @media(max-height:700px) and (min-width:761px){.intro{padding-top:20px}.intro .who{margin-bottom:14px}}
