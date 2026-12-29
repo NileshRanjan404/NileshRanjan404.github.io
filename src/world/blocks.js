@@ -152,7 +152,7 @@ export class Blocks {
           if (!up) { float c = fract(bL.y / 2.2) * 2.2; seam = (1. - smoothstep(.03, .03 + fwidth(bL.y) * 1.4, min(c, 2.2 - c))) * .8; }
           diffuseColor.rgb *= 1. - .62 * seam;`)
         .replace('#include <normal_fragment_maps>', soil ? '#include <normal_fragment_maps>\n normal = normalize(normal - (viewMatrix * vec4(bump.x, 0., bump.y, 0.)).xyz);' : '#include <normal_fragment_maps>')
-        .replace('#include <roughnessmap_fragment>', road ? 'float roughnessFactor = clamp(.78 - .3 * worn - .12 * paint + (g2.g - .5) * .2, .3, 1.);' : soil ? 'float roughnessFactor = .95;' : prop ? 'float roughnessFactor = clamp(roughness + (g2.b - .5) * .3, .15, 1.);' : 'float roughnessFactor = clamp(roughness * (.75 + .5 * g0.b) + (g5.r - .5) * .3, .25, 1.);')
+        .replace('#include <roughnessmap_fragment>', road ? 'float roughnessFactor = clamp(.9 - .16 * worn - .1 * paint + (g2.g - .5) * .16, .5, 1.);' : soil ? 'float roughnessFactor = .95;' : prop ? 'float roughnessFactor = clamp(roughness + (g2.b - .5) * .3, .15, 1.);' : 'float roughnessFactor = clamp(roughness * (.75 + .5 * g0.b) + (g5.r - .5) * .3, .25, 1.);')
         .replace('#include <opaque_fragment>', `
           vec3 v_ = normalize(cameraPosition - bP); vec3 n_ = normalize(bN ${soil ? '- vec3(bump.x, 0., bump.y)' : ''} + (up ? vec3((g2.r - .5) * .05, 0., (g2.g - .5) * .05) : vec3(0.)));
           float floor_ = up ? 1. : clamp(1. + bL.y * .07, .25, 1.);

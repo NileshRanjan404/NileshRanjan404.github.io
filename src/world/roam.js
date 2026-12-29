@@ -99,7 +99,7 @@ export function roam(F, cad, { names, onArrive, onTell, onRace }) {
     R.settling = Math.max(0, (R.settling ?? 0) - dt); t.lerp(p, 1 - Math.exp(-dt * (R.ride ? 16 : R.settling > 0 ? 5 : 11))); c.position.set(t.x + Math.sin(az) * Math.cos(el) * len, t.y + Math.sin(el) * len, t.z + Math.cos(az) * Math.cos(el) * len);
   };
 
-  const pose = (dt) => { const [ax, ay] = car.toWorld(0.07, 0), h = still ? 1 : 1 - Math.exp(-dt * 12), q = B.height(ax * 10, -ay * 10), g = Math.abs(q) < 0.13 ? -0.04 : Math.min(4, q); u.body.value.set(X(), Z(), car.yaw, 1); R.y += (Math.max(-6, g) - R.y) * h; rover.root.position.set(X(), Math.max(0, R.y) === R.y ? R.y : R.y, Z()); rover.root.rotation.y = car.yaw; rover.pose(car.steer, rolled); };
+  const pose = (dt) => { const [ax, ay] = car.toWorld(0.07, 0), h = still ? 1 : 1 - Math.exp(-dt * 12), q = B.height(ax * 10, -ay * 10), g = Math.abs(q) < 0.13 ? -0.04 : Math.min(4, q); u.body.value.set(X(), Z(), car.yaw, 1); F.grass?.(X() + F.gx, Z() + F.gz); R.y += (Math.max(-6, g) - R.y) * h; rover.root.position.set(X(), Math.max(0, R.y) === R.y ? R.y : R.y, Z()); rover.root.rotation.y = car.yaw; rover.pose(car.steer, rolled); };
   R.start = (from) => {
     const s = F.stage; if (from) { put(from.x, from.z, from.yaw); } car.v = 0; rover.root.visible = true; R.auto = null; last = null; R.keys.clear(); away = placeAt(...R.here()); R.settling = 1.6; drag = 0; s.controls.enabled = true; s.controls.minDistance = 9; s.controls.maxDistance = 70; s.controls.maxPolarAngle = 1.45; s.touched = true; R.spots.el.hidden = false; cloud.points.visible = true; R.cx = null; B.list.forEach((b) => { b.lit = true; }); u.sight.value = 0; place(); R.tellAll('');
   };
@@ -138,5 +138,5 @@ export function roam(F, cad, { names, onArrive, onTell, onRace }) {
   R.cue = (p, ray) => { if (R.ride) return ['use', 'Skip the ride']; if (R.racing) return ['look']; const g = F.hitGround(ray.ray); return g ? ['go', R.auto ? '' : 'Drive here', g, 2] : ['look']; };
   R.send = (x, z) => { R.auto = { x, z }; back = null; tries = 0; last = null; stuck = 0; tick = 1; R.tellAll('Its planner is choosing between 18 curves, shown on the ground.'); place(); };
   Object.defineProperties(R, { speed: { get: () => car.v }, yaw: { get: () => car.yaw } });
-  place(); R.spots.el.hidden = true; F.roam = R; F.works.plant(F.lands); return R;
+  place(); R.spots.el.hidden = true; F.roam = R; F.grass = F.works.plant(F.lands); return R;
 }

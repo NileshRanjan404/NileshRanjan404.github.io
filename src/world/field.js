@@ -22,7 +22,7 @@ export class Field {
     const s = (this.stage = new Stage(host, { from: [0, 30, 50], target: [0, 0, 0], fov: 32, min: 8, max: 130, floor: 0, light: 1, label: 'A floor of steel blocks that turns into each project. Drag to look around. The controls are in the panel.' }));
     s.paused = true; s.camera.near = 0.4; s.camera.far = 420; s.controls.maxPolarAngle = 1.5; s.canvas.style.touchAction = 'none'; s.controls.enableZoom = true; s.scene.background = null;
     this.lamps = s.scene.children.filter((o) => o.isDirectionalLight); const [key, rim, fill] = this.lamps; rim.color.set('#ffc85a'); fill.intensity = 0;
-    key.shadow.mapSize.set(small ? 1024 : 2048, small ? 1024 : 2048); s.shadowSize(46); Object.assign(key.shadow.camera, { near: 5, far: 150 }); key.shadow.camera.updateProjectionMatrix(); key.shadow.normalBias = 0.12; key.shadow.bias = -0.0006; key.shadow.radius = 3;
+    key.shadow.mapSize.set(small ? 1024 : 2048, small ? 1024 : 2048); s.shadowSize(46); Object.assign(key.shadow.camera, { near: 5, far: 150 }); key.shadow.camera.updateProjectionMatrix(); key.shadow.normalBias = 0.35; key.shadow.bias = -0.0006; key.shadow.radius = 3;
     this.hemi = new THREE.HemisphereLight('#9fb6dd', '#0a0d13', 0.5); s.scene.add(this.hemi); s.scene.fog = new THREE.FogExp2('#0d131d', 0.0085);
     this.blocks = new Blocks(s.scene, { cutsX: [-82, -80, 80, -36, -32, -6, -4, 4, 6, 32, 36, 82], cutsZ: [-105, -103, 41, -48, -25, -21, 21, 25, 43] });
     this.wall = lightWall(this.blocks.u); s.scene.add(this.wall);

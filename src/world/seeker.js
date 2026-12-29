@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { still, snapshot } from '../lib/stage.js';
 import { std, mesh, rgb, shade, bank, plate } from './field.js';
 
-const FLOOR = rgb('#333d4d'), VW = 320, VH = 240, FOV = 1.06, U = 10, FAST = 3;
+const FLOOR = rgb('#5d5a55'), VW = 320, VH = 240, FOV = 1.06, U = 10, FAST = 3;
 export const land = (x, z, b) => { const out = Math.max(Math.abs(x) - 36, Math.abs(z) - 29); if (out < 0) return [-0.04, shade(FLOOR, 0.94 + b.q * 0.12), 0]; return bank(out, x, z, z > 18 ? 0.3 : 0.9); };
 
 function things() {

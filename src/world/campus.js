@@ -77,6 +77,15 @@ const THING = {
   pipes: (k, x, z, t) => { k.at(x, 0, z, t); for (const [y, n] of [[0.75, 4], [1.95, 3], [3.15, 2]]) for (let i = 0; i < n; i++) k.put(new THREE.CylinderGeometry(0.66, 0.66, 11, 16, 1, true).rotateZ(Math.PI / 2).translate(0, y, (i - (n - 1) / 2) * 1.36), INK.steel); for (const s of [-3.6, 3.6]) k.box(0.4, 0.2, 6, s, 0, 0, INK.wood); for (const s of [-3.6, 3.6]) for (const v of [-2.9, 2.9]) k.box(0.3, 3, 0.3, s, 0, v, INK.yellow); return [11, 6, 3.8]; },
 };
 
+// The lab's own street side: ribs, a canopy with lights over the door, pipes, and the plant on its roof.
+function labFront(k) {
+  const z = -48; k.at(0, 0, 0);
+  for (const s of [-1, 1]) { for (let x = 11; x <= 33; x += 5.5) k.box(0.7, 15.2, 0.8, s * x, 0, z - 0.3, INK.char); k.box(1, 9.6, 1.2, s * 6.7, 0, z - 0.5, INK.yellow); k.box(24, 1.1, 0.6, s * 22, 0, z - 0.25, INK.concrete); k.box(24, 0.35, 0.5, s * 22, 8.3, z - 0.3, INK.steel); k.tube(0.28, 14.6, s * 32.2, 0, z - 0.9, INK.steel, 12); k.tube(0.28, 14.6, s * 31.4, 0, z - 0.9, INK.steel, 12); for (const x of [13.7, 24.7]) { k.box(1.6, 0.35, 1.5, s * x, 7.2, z - 0.9, INK.dark); k.glow(1.3, 0.1, 0.9, s * x, 7.1, z - 0.95, '#ffe2b8', 3); } }
+  k.box(17, 0.5, 5, 0, 9.7, z - 2.4, INK.dark); k.box(17.2, 0.3, 0.3, 0, 10.1, z - 4.9, INK.yellow); for (const x of [-5, 0, 5]) k.glow(2.6, 0.1, 0.5, x, 9.6, z - 3, '#fff0d8', 3); for (const s of [-1, 1]) k.beam([s * 7.6, 10.2, z - 4.6], [s * 7.6, 14, z], 0.22, INK.steel);
+  k.box(68.6, 0.7, 0.8, 0, 14.9, z - 0.1, INK.steel); for (const [x, q] of [[-20, 0], [-8, 1], [9, 0], [20, 1]]) { if (q) { k.tube(1.7, 2.2, x, 19, -34, INK.steel, 24); k.tube(1.3, 0.3, x, 21.2, -34, INK.dark, 24); } else { k.box(6, 2.8, 4, x, 19, -33, INK.pale); for (let i = 0; i < 6; i++) k.box(0.3, 2, 0.2, x - 2.2 + i * 0.86, 19.4, -35.1, INK.dark); } }
+  k.beam([-24, 19, -30], [-24, 33, -30], 0.3, INK.pale); k.glow(0.5, 0.5, 0.5, -24, 33, -30, '#ff3a22', 4);
+}
+
 // ---- cones
 const spin = new THREE.Quaternion(), axis = new THREE.Vector3();
 class Cones {
@@ -116,7 +125,10 @@ function grass(group, blocks, lands, small) {
   const at = [], f = ground(lands), want = small ? 7000 : 20000; for (let t = 0; t < want * 14 && at.length < want; t++) { const x = WEST - 9 + r() * (EAST - WEST + 18), z = TOP - 9 + r() * (BOTTOM - TOP + 18), [d] = nearest(x, z); if (d < W + 0.9 || d > W + 30) continue; const thick = noise(x * 0.09, z * 0.09) * 0.7 + noise(x * 0.35 + 9, z * 0.35) * 0.3; if (thick < 0.45 + step(W + 4, W + 26, d) * 0.3) continue; const q = f(x, z, { q: 0.5, r: 0.5 }); if (!q[3]) continue; at.push([x, (q[4] ?? q[0]) - 0.06, z, thick]); }
   const m = new THREE.MeshStandardMaterial({ roughness: 1, side: THREE.DoubleSide, envMapIntensity: 0.4 }); blocks.dress(m, true, 'prop'); const dress = m.onBeforeCompile;
   m.onBeforeCompile = (s) => { dress(s); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform vec4 body; uniform float clock;').replace('vec3 transformed = position;', 'vec2 root_ = (modelMatrix * instanceMatrix * vec4(0., 0., 0., 1.)).xz; vec3 transformed = position * smoothstep(64., 34., distance(root_, body.xy)); transformed.xz += vec2(sin(clock * 1.3 + root_.x * .21 + root_.y * .13), cos(clock * 1.1 + root_.x * .17)) * .07 * position.y;'); }; m.customProgramCacheKey = () => 'grass';
-  const o = new THREE.InstancedMesh(g, m, at.length); at.forEach(([x, y, z, k], i) => { const s = 0.55 + k * 0.7 * r() + r() * 0.25; M.compose(new THREE.Vector3(x, y, z), Q.setFromAxisAngle(UP, r() * 6.3), new THREE.Vector3(s, s * (0.8 + r() * 0.5), s)); o.setMatrixAt(i, M); o.setColorAt(i, C.set(r() < 0.5 ? '#7a7350' : r() < 0.6 ? '#8d7f55' : '#565c42')); }); o.receiveShadow = true; o.frustumCulled = false; group.add(o); return o;
+  // in tiles, so that only the few around the robot are drawn
+  const tiles = new Map(); for (const q of at) { const key = `${Math.floor(q[0] / 44)},${Math.floor(q[2] / 40)}`; if (!tiles.has(key)) tiles.set(key, []); tiles.get(key).push(q); } const out = [];
+  for (const [key, list] of tiles) { const o = new THREE.InstancedMesh(g, m, list.length); list.forEach(([x, y, z, k], i) => { const s = 0.55 + k * 0.7 * r() + r() * 0.25; M.compose(new THREE.Vector3(x, y, z), Q.setFromAxisAngle(UP, r() * 6.3), new THREE.Vector3(s, s * (0.8 + r() * 0.5), s)); o.setMatrixAt(i, M); o.setColorAt(i, C.set(r() < 0.5 ? '#7a7350' : r() < 0.6 ? '#8d7f55' : '#565c42')); }); o.receiveShadow = true; group.add(o); const [i, j] = key.split(',').map(Number); out.push({ o, x: (i + 0.5) * 44, z: (j + 0.5) * 40 }); }
+  return (x, z) => { for (const t of out) t.o.visible = Math.hypot(t.x - x, t.z - z) < 90; };
 }
 
 export function campus(group, blocks, { small }) {
@@ -124,6 +136,7 @@ export function campus(group, blocks, { small }) {
   // one mesh for each side of the campus, so that only what is in view gets drawn
   for (const side of [0, 1, 2, 3]) { const k = new Kit(); for (const [type, x, z, turn, ...size] of SITES) if (turn === side) { k.at(x, -0.6, z, (turn * Math.PI) / 2); B[type](k, ...size); } k.mesh(group, steel, light); }
   const yards = new Map(); for (const y of YARDS) { const key = Math.round(y.x / PX) + ',' + Math.round(y.z / PZ); if (!yards.has(key)) yards.set(key, new Kit()); const k = yards.get(key); for (const [type, dx, dz, turn, ...more] of y.things) { const x = y.x + dx, z = y.z + dz, t = (turn * Math.PI) / 180, [w, d, h] = THING[type](k, x, z, t, ...more); solids.push({ x, z, c: Math.cos(t), s: Math.sin(t), w: w / 2, d: d / 2, h, r: Math.hypot(w, d) / 2 }); } } for (const k of yards.values()) k.mesh(group, steel, light);
+  { const k = new Kit(); labFront(k); k.mesh(group, steel, light); }
   const cones = new Cones(group, steel); return { cones, plant: (lands) => grass(group, blocks, lands, small) };
 }
 // Height of whatever solid thing stands at a point of the land, or 0.

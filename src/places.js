@@ -5,6 +5,7 @@ export const PLACES = {
   'lab-thinks': ['#/show', 'The lab thinks', 'In half a minute: my robot wakes up, drives out of the lab and picks one of 18 paths, using the same planning steps as the real one.'],
   arena: ['#/arena', 'Watch a robot think', 'Scan, generate, collision check, score, select, move: one decision of my 18-curve planner, slowed down so you can follow it.'],
   drive: ['#/drive', 'Drive my robot', 'Drive a 3D model of my robot between my projects, or let its own planner steer.'],
+  race: ['#/drive/race', 'Race my planner', 'A new course every day. Drive it by hand against a ghost: my robot’s own 18-curve planner on the same course, at the same top speed.'],
   'real-robot': ['#/real-robot', 'The real robot', 'Photos and films of the ball-following robot I built, next to its 3D model.'],
   terrarover: ['#/terrarover', 'TerraROVER on Mars', 'Send a simulated six-wheel rover across Mars and watch it plan its route and map the ground.'],
   'rover-arm': ['#/rover-arm', 'Move a robot arm', 'Drag a target and see the triangle maths that brings the arm to it.'],
