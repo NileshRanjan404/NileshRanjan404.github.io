@@ -146,11 +146,11 @@ export class Field {
   // Before the click: what is under the pointer, and what would happen there. A world's cue() returns [state, words, spot, size].
   cue(e, world, p) {
     const s = this.stage, ray = s.ray(e, caster), g = world?.grab?.(ray, e, true); if (g) { s.canvas.style.cursor = 'grab'; cursor.set('drag', world.grip?.(g) ?? 'Drag me'); this.aim(g.at ? g.at : null, 2.2); return; }
-    const q = world?.cue?.(p, ray) ?? ['look']; s.canvas.style.cursor = q[0] === 'look' ? 'default' : 'pointer'; cursor.set(q[0], q[1]); this.aim(q[2] ?? null, q[3], q[0] === 'no');
+    const q = world?.cue?.(p, ray) ?? ['look']; s.canvas.style.cursor = q[0] === 'look' ? 'default' : 'pointer'; cursor.set(q[0], q[1]); this.aim(q[2] ?? null, q[3], q[0] === 'no', q[4]);
   }
   // A ring on the ground where the click would land.
-  aim(p, r = 1.6, bad = false) {
-    const m = (this.mark ??= (() => { const o = new THREE.Mesh(new THREE.RingGeometry(0.93, 1, 64).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, opacity: 0.95 })); o.renderOrder = 9; o.layers.set(1); o.visible = false; this.stage.scene.add(o); return o; })());
+  aim(p, r = 1.6, bad = false, square = false) {
+    const m = (this.mark ??= (() => { const o = new THREE.Mesh(new THREE.RingGeometry(0.93, 1, 64).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, opacity: 0.95 })); o.renderOrder = 9; o.layers.set(1); o.visible = false; o.userData.shape = [o.geometry, new THREE.RingGeometry(0.965, 1, 4, 1, Math.PI / 4).rotateX(-Math.PI / 2)]; this.stage.scene.add(o); return o; })()); m.geometry = m.userData.shape[square ? 1 : 0];
     if (!p) { if (m.visible) { m.visible = false; this.stage.dirty = true; } return; } m.visible = true; m.position.set(p.x, (p.y ?? 0) + 0.12, p.z); m.scale.setScalar(r); m.material.color.set(bad ? '#ff5a45' : '#ffc21a').multiplyScalar(1.5); this.stage.dirty = true;
   }
   hitGround(ray) { const p = V(); for (let t = 5; t < 260; t += 0.7) { ray.at(t, p); const h = this.blocks.height(p.x, p.z); if (p.y <= h) return p.setY(h); } return null; }
