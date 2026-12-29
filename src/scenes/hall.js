@@ -89,6 +89,8 @@ const SURFACE = /* glsl */`
 
 const FLOOR = /* glsl */`
   varying vec3 P, N; varying vec4 C; varying vec2 U; uniform sampler2D lightA, lightB, mirror; uniform float gain[6], ring, mirrorOn; uniform mat4 mirrorMatrix; uniform vec3 body;
+  // A single glint in the reflection must not flash across the floor.
+  vec3 seen(sampler2D t, vec2 p, float l){ return min(textureLod(t, p, l).rgb, vec3(1.6)); }
   ${COMMON}
   float ln(float d, float w, float aa) { return 1. - smoothstep(w - aa, w + aa, abs(d)); }
   void main() {
@@ -122,8 +124,8 @@ const FLOOR = /* glsl */`
     vec3 R = reflect(-v, n); R.xz += (h.rg - .5) * .05 * rough; vec3 spec = room(P, normalize(R), rough);
     if (mirrorOn > .5) {
       vec4 m = mirrorMatrix * vec4(P.x + (k.r - .5) * .05 * rough, 0., P.z + (k.g - .5) * .05 * rough, 1.); vec2 uv = m.xy / m.w; float lod = rough * 5.5, s = rough * .02;
-      vec3 a = textureLod(mirror, uv, lod).rgb * .34;
-      a += (textureLod(mirror, uv + vec2(s, s * 1.8), lod).rgb + textureLod(mirror, uv + vec2(-s, s * 1.8), lod).rgb + textureLod(mirror, uv + vec2(s, -s * 1.8), lod).rgb + textureLod(mirror, uv + vec2(-s, -s * 1.8), lod).rgb) * .165;
+      vec3 a = seen(mirror, uv, lod) * .34;
+      a += (seen(mirror, uv + vec2(s, s * 1.8), lod) + seen(mirror, uv + vec2(-s, s * 1.8), lod) + seen(mirror, uv + vec2(s, -s * 1.8), lod) + seen(mirror, uv + vec2(-s, -s * 1.8), lod)) * .165;
       spec = a;
     }
     vec3 c = base * light + spec * F * mix(1., ao, .35);
